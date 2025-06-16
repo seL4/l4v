@@ -53,7 +53,8 @@ lemma upto0_7_def:
 lemma loadWord_storeWord_is_return:
   "p && mask 3 = 0 \<Longrightarrow> (do w \<leftarrow> loadWord p; storeWord p w od) = return ()"
   by (auto simp: loadWord_def storeWord_def bind_def assert_def return_def word_rsplit_rcat_size
-                 modify_def gets_def get_def eval_nat_numeral put_def upto0_7_def word_size)
+                 modify_def gets_def get_def eval_nat_numeral put_def upto0_7_def word_size
+           intro!: mstate_cong_unit)
 
 consts' memory_regions :: "(paddr \<times> paddr) list"
 definition getMemoryRegions :: "(paddr * paddr) list machine_monad" where
@@ -153,16 +154,16 @@ type_synonym user_regs = "register \<Rightarrow> machine_word"
 
 datatype user_context = UserContext (user_fpu_state : fpu_state) (user_regs : user_regs)
 
-type_synonym 'a user_monad = "(user_context, 'a) nondet_monad"
+type_synonym 'a user_monad = "(unit, user_context, 'a) nondet_monad"
 
 definition getRegister :: "register \<Rightarrow> machine_word user_monad" where
-  "getRegister r \<equiv> gets (\<lambda>s. user_regs s r)"
+  "getRegister r \<equiv> gets ((\<lambda>s. user_regs s r) \<circ> mstate)"
 
 definition modify_registers :: "(user_regs \<Rightarrow> user_regs) \<Rightarrow> user_context \<Rightarrow> user_context" where
   "modify_registers f uc \<equiv> UserContext (user_fpu_state uc) (f (user_regs uc))"
 
 definition setRegister :: "register \<Rightarrow> machine_word \<Rightarrow> unit user_monad" where
-  "setRegister r v \<equiv> modify (\<lambda>s. UserContext (user_fpu_state s) ((user_regs s) (r := v)))"
+  "setRegister r v \<equiv> modify (map_state (\<lambda>s. UserContext (user_fpu_state s) ((user_regs s) (r := v))))"
 
 definition getRestartPC :: "machine_word user_monad" where
   "getRestartPC \<equiv> getRegister FaultIP"
@@ -174,10 +175,10 @@ definition setNextPC :: "machine_word \<Rightarrow> unit user_monad" where
 subsection "FPU-related"
 
 definition getFPUState :: "fpu_state user_monad" where
-  "getFPUState \<equiv> gets user_fpu_state"
+  "getFPUState \<equiv> gets (user_fpu_state \<circ> mstate)"
 
 definition setFPUState :: "fpu_state \<Rightarrow> unit user_monad" where
-  "setFPUState fc \<equiv> modify (\<lambda>s. UserContext fc (user_regs s))"
+  "setFPUState fc \<equiv> modify (map_state (\<lambda>s. UserContext fc (user_regs s)))"
 
 \<comment> \<open>This function touches the CPACR_EL1 register, which is used to enable/disable the FPU for EL0 and
    EL1 and is generally controlled by the VM. seL4 only modifies it when unconditionally enabling it

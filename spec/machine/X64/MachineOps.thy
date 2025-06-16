@@ -74,9 +74,9 @@ lemma upto0_7_def:
 
 lemma loadWord_storeWord_is_return:
   "p && mask 3 = 0 \<Longrightarrow> (do w \<leftarrow> loadWord p; storeWord p w od) = return ()"
-  by (simp add: loadWord_def storeWord_def upto0_7_def word_rsplit_rcat_size word_size
-                simpler_gets_def simpler_modify_def bind_def return_def fun_eq_iff)
-
+  by (auto simp: loadWord_def storeWord_def bind_def assert_def return_def word_rsplit_rcat_size
+                 modify_def gets_def get_def eval_nat_numeral put_def upto0_7_def word_size
+           intro!: mstate_cong_unit)
 
 text \<open>This instruction is required in the simulator, only.\<close>
 definition storeWordVM :: "machine_word \<Rightarrow> machine_word \<Rightarrow> unit machine_monad" where
@@ -188,16 +188,16 @@ type_synonym user_regs = "register \<Rightarrow> machine_word"
 
 datatype user_context = UserContext (user_fpu_state : fpu_state) (user_regs : user_regs)
 
-type_synonym 'a user_monad = "(user_context, 'a) nondet_monad"
+type_synonym 'a user_monad = "(unit, user_context, 'a) nondet_monad"
 
 definition getRegister :: "register \<Rightarrow> machine_word user_monad" where
-  "getRegister r \<equiv> gets (\<lambda>s. user_regs s r)"
+  "getRegister r \<equiv> gets ((\<lambda>s. user_regs s r) \<circ> mstate)"
 
 definition modify_registers :: "(user_regs \<Rightarrow> user_regs) \<Rightarrow> user_context \<Rightarrow> user_context" where
   "modify_registers f uc \<equiv> UserContext (user_fpu_state uc) (f (user_regs uc))"
 
 definition setRegister :: "register \<Rightarrow> machine_word \<Rightarrow> unit user_monad" where
-  "setRegister r v \<equiv> modify (\<lambda>s. UserContext (user_fpu_state s) ((user_regs s) (r := v)))"
+  "setRegister r v \<equiv> modify (map_state (\<lambda>s. UserContext (user_fpu_state s) ((user_regs s) (r := v))))"
 
 definition getRestartPC :: "machine_word user_monad" where
   "getRestartPC \<equiv> getRegister FaultIP"
@@ -206,11 +206,13 @@ definition setNextPC :: "machine_word \<Rightarrow> unit user_monad" where
   "setNextPC \<equiv> setRegister NextIP"
 
 
+subsection "FPU-related"
+
 definition getFPUState :: "fpu_state user_monad" where
-  "getFPUState \<equiv> gets user_fpu_state"
+  "getFPUState \<equiv> gets (user_fpu_state \<circ> mstate)"
 
 definition setFPUState :: "fpu_state \<Rightarrow> unit user_monad" where
-  "setFPUState fc \<equiv> modify (\<lambda>s. UserContext fc (user_regs s))"
+  "setFPUState fc \<equiv> modify (map_state (\<lambda>s. UserContext fc (user_regs s)))"
 
 (* The FPU state is opaque; the null state is a constant snapshot taken after initialisation *)
 consts' FPUNullState :: fpu_state
@@ -219,7 +221,7 @@ consts' readFpuState_val :: "machine_state_rest \<Rightarrow> fpu_state"
 definition readFpuState :: "fpu_state machine_monad" where
   "readFpuState \<equiv> do
      state_assert fpu_enabled;
-     machine_rest_lift $ gets readFpuState_val
+     machine_rest_lift $ gets (readFpuState_val \<circ> mstate)
    od"
 
 consts' writeFpuState_impl :: "fpu_state \<Rightarrow> unit machine_rest_monad"
