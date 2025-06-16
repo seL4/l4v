@@ -61,7 +61,7 @@ end
 
 qualify ARM (in Arch)
 
-record machine_state =
+record machine_state = "unit monad_state_record" +
   irq_masks :: "ARM.irq \<Rightarrow> bool"
   irq_state :: nat
   underlying_memory :: "word32 \<Rightarrow> word8"
@@ -92,7 +92,8 @@ consts' default_exclusive_state :: exclusive_monitors
 
 text \<open>We leave open the underspecified rest of the machine state in the initial state.\<close>
 definition init_machine_state :: machine_state where
-  "init_machine_state \<equiv> \<lparr> irq_masks = init_irq_masks,
+  "init_machine_state \<equiv> \<lparr> env = (),
+                          irq_masks = init_irq_masks,
                           irq_state = 0,
                           underlying_memory = init_underlying_memory,
                           device_state = Map.empty,

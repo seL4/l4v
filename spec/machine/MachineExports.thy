@@ -50,7 +50,7 @@ arch_requalify_consts
 
 (* Needs to be done here after plain type names are exported *)
 translations
-  (type) "'a user_monad" <= (type) "user_context \<Rightarrow> ('a \<times> user_context) set \<times> bool"
+  (type) "'a user_monad" <= (type) "(unit, user_context, 'a) nondet_monad"
 
 
 (* HERE IS THE PLACE FOR GENERIC WORD LEMMAS FOR ALL ARCHITECTURES *)
