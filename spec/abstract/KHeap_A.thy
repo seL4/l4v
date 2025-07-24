@@ -332,7 +332,7 @@ where
   "as_user tptr f \<equiv> do
     tcb \<leftarrow> gets_the $ get_tcb tptr;
     uc \<leftarrow> return $ arch_tcb_context_get (tcb_arch tcb);
-    (a, uc') \<leftarrow> select_f $ f uc;
+    (a, uc') \<leftarrow> select_f $ f (monad_state () uc);
     new_tcb \<leftarrow> return $ tcb \<lparr> tcb_arch := arch_tcb_context_set uc' (tcb_arch tcb)\<rparr>;
     set_object tptr (TCB new_tcb);
     return a

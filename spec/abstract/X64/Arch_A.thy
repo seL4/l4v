@@ -19,7 +19,7 @@ context Arch begin arch_global_naming (A)
 definition "page_bits \<equiv> pageBits"
 
 definition
-  update_irq_state :: "irq \<Rightarrow> X64IRQState \<Rightarrow> ('a abstract_state_scheme, unit) nondet_monad" where
+  update_irq_state :: "irq \<Rightarrow> X64IRQState \<Rightarrow> (unit,'z::state_ext) s_monad" where
   "update_irq_state irq irqState \<equiv> do
      irq_states \<leftarrow> gets (x64_irq_state o arch_state);
      modify (\<lambda>s. s \<lparr>arch_state := (arch_state s) \<lparr>x64_irq_state := irq_states (irq := irqState)\<rparr>\<rparr>)

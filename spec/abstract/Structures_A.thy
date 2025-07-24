@@ -552,6 +552,9 @@ type_synonym domain_duration = "domain_duration_len word"
 definition max_domain_duration :: ticks where
   "max_domain_duration \<equiv> mask LENGTH(domain_duration_len)"
 
+record const_state =
+  cpu_index :: nat
+
 text \<open>The kernel state includes a heap, a capability derivation tree
 (CDT), a bitmap used to determine if a capability is the original
 capability to that object, a pointer to the current thread, a pointer
@@ -567,7 +570,7 @@ C, this all lives in a single array. In the abstract spec though, to prove
 security, we can't have a single object accessible by everyone. Hence the need
 to separate irq handlers.
 \<close>
-record abstract_state =
+record abstract_state = "const_state monad_state_record" +
   kheap              :: kheap
   cdt                :: cdt
   is_original_cap    :: "cslot_ptr \<Rightarrow> bool"
@@ -586,25 +589,30 @@ record abstract_state =
   arch_state         :: arch_state
 
 text \<open>The following record extends the abstract kernel state with extra
-state of type @{typ "'a"}. The specification operates over states of
-this extended type. By choosing an appropriate concrete type for @{typ "'a"}
+state of type @{typ "'z"}. The specification operates over states of
+this extended type. By choosing an appropriate concrete type for @{typ "'z"}
 we may obtain different \emph{instantiations} of the kernel specifications
 at differing levels of abstraction. See \autoref{c:ext-spec} for further
 information.
 \<close>
-record 'a state = abstract_state + exst :: 'a
+record 'z state = abstract_state + exst :: 'z
 
 section \<open>Helper functions\<close>
+
+type_synonym 'z state_fields = "(('z, unit) state_ext) abstract_state_ext"
+
+text \<open>The basic kernel monad without faults, interrupts, or errors.\<close>
+type_synonym ('a,'z) s_monad = "(const_state, 'z state_fields, 'a) nondet_monad"
 
 text \<open>This wrapper lifts monadic operations on the underlying machine state to
 monadic operations on the kernel state.\<close>
 definition
-  do_machine_op :: "(machine_state, 'a) nondet_monad \<Rightarrow> ('z state, 'a) nondet_monad"
+  do_machine_op :: "'a machine_monad \<Rightarrow> ('a, 'z) s_monad"
 where
  "do_machine_op mop \<equiv> do
     ms \<leftarrow> gets machine_state;
     (r, ms') \<leftarrow> select_f (mop ms);
-    modify (\<lambda>state. state \<lparr> machine_state := ms' \<rparr>);
+    modify (\<lambda>state. state \<lparr> machine_state := monad_state () ms' \<rparr>);
     return r
   od"
 

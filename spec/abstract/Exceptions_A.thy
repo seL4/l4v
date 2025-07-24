@@ -17,9 +17,6 @@ begin
 text \<open>This theory contains abbreviations for the monadic types used
 in the specification and a number of lifting functions between them.\<close>
 
-text \<open>The basic kernel monad without faults, interrupts, or errors.\<close>
-type_synonym ('a,'z) s_monad = "('z state, 'a) nondet_monad"
-
 text \<open>The fault monad: may throw a @{text fault} exception which
 will usually be reported to the current thread's fault handler.\<close>
 type_synonym ('a,'z) f_monad = "(fault + 'a,'z) s_monad"

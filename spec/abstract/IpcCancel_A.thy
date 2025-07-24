@@ -245,7 +245,7 @@ capability to the object is deleted.\<close>
 definition
   is_final_cap' :: "cap \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
  "is_final_cap' cap s \<equiv>
-    \<exists>cref. {cref. \<exists>cap'. fst (get_cap cref s) = {(cap', s)}
+    \<exists>cref. {cref. \<exists>cap'. fst (get_cap cref s) = {(cap', mstate s)}
                        \<and> (gen_obj_refs cap \<inter> gen_obj_refs cap' \<noteq> {})}
          = {cref}"
 

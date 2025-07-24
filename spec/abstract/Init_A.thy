@@ -69,6 +69,7 @@ definition init_ioc :: "cslot_ptr \<Rightarrow> bool" where
 
 definition init_A_st :: "'z::state_ext state" where
   "init_A_st \<equiv> \<lparr>
+     env = \<lparr> cpu_index = 0 \<rparr>,
      kheap = init_kheap,
      cdt = init_cdt,
      is_original_cap = init_ioc,

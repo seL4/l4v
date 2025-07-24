@@ -48,6 +48,7 @@ definition trans_state :: "('a \<Rightarrow> 'b) \<Rightarrow> 'a state \<Righta
 
 (*<*)
 lemma trans_state[simp]:
+  "env (trans_state t s) = env s"
   "kheap (trans_state t s) = kheap s"
   "cdt (trans_state t s) = cdt s"
   "is_original_cap (trans_state t s) = is_original_cap s"
@@ -68,6 +69,10 @@ lemma trans_state[simp]:
   "exst (trans_state (\<lambda>_. e) s) = e"
   by (simp add: trans_state_def abstract_state.defs state.defs)+
 
+lemma env_machine_state_update[simp]:
+  "env (machine_state_update f s) = env s"
+  by (cases s) simp
+
 lemma trans_state_update[simp]:
   "trans_state t (kheap_update f s) = kheap_update f (trans_state t s)"
   "trans_state t (cdt_update g s) = cdt_update g (trans_state t s)"
@@ -85,7 +90,6 @@ lemma trans_state_update[simp]:
   "trans_state t (domain_time_update f2 s) = domain_time_update f2 (trans_state t s)"
   "trans_state t (ready_queues_update g2 s) = ready_queues_update g2 (trans_state t s)"
   by (simp add: trans_state_def abstract_state.defs)+
-
 
 lemma trans_state_update':
   "trans_state f = exst_update f"
@@ -143,7 +147,7 @@ abbreviation
 abbreviation
   "cdt_list_update f (s::det_state) \<equiv> trans_state (cdt_list_internal_update f) s"
 
-type_synonym 'a det_ext_monad = "(det_state,'a) nondet_monad"
+type_synonym 'a det_ext_monad = "('a, det_ext) s_monad"
 
 
 section \<open>Type Class\<close>
@@ -157,8 +161,8 @@ text \<open>
 class state_ext =
  fixes unwrap_ext :: "'a state \<Rightarrow> det_ext state"
  fixes wrap_ext :: "(det_ext \<Rightarrow> det_ext) \<Rightarrow> ('a \<Rightarrow> 'a)"
- fixes wrap_ext_op :: "unit det_ext_monad \<Rightarrow> ('a state,unit) nondet_monad"
- fixes wrap_ext_bool :: "bool det_ext_monad \<Rightarrow> ('a state,bool) nondet_monad"
+ fixes wrap_ext_op :: "unit det_ext_monad \<Rightarrow> (unit, 'a) s_monad"
+ fixes wrap_ext_bool :: "bool det_ext_monad \<Rightarrow> (bool, 'a) s_monad"
  fixes select_switch :: "'a \<Rightarrow> bool"
  fixes ext_init :: "'a"
 
@@ -172,16 +176,11 @@ begin
 
 definition "unwrap_ext_det_ext_ext == (\<lambda>x. x) :: det_ext state \<Rightarrow> det_ext state"
 
-definition "wrap_ext_det_ext_ext == (\<lambda>x. x) ::
-  (det_ext \<Rightarrow> det_ext) \<Rightarrow> det_ext \<Rightarrow> det_ext"
+definition "wrap_ext_det_ext_ext == (\<lambda>x. x) :: (det_ext \<Rightarrow> det_ext) \<Rightarrow> det_ext \<Rightarrow> det_ext"
 
-definition "wrap_ext_op_det_ext_ext == (\<lambda>x. x) ::
-  (det_ext state \<Rightarrow> ((unit \<times> det_ext state) set) \<times> bool)
-  \<Rightarrow> det_ext state  \<Rightarrow> ((unit \<times> det_ext state) set) \<times> bool"
+definition "wrap_ext_op_det_ext_ext == (\<lambda>x. x) :: unit det_ext_monad \<Rightarrow> unit det_ext_monad"
 
-definition "wrap_ext_bool_det_ext_ext == (\<lambda>x. x) ::
-  (det_ext state \<Rightarrow> ((bool \<times> det_ext state) set) \<times> bool)
-  \<Rightarrow> det_ext state \<Rightarrow> ((bool \<times> det_ext state) set) \<times> bool"
+definition "wrap_ext_bool_det_ext_ext == (\<lambda>x. x) :: bool det_ext_monad \<Rightarrow> bool det_ext_monad"
 
 definition "select_switch_det_ext_ext == (\<lambda>_. True)  :: det_ext\<Rightarrow> bool"
 
@@ -207,12 +206,9 @@ definition "unwrap_ext_unit == (\<lambda>_. undefined) :: unit state \<Rightarro
 
 definition "wrap_ext_unit == (\<lambda>f s. ()) :: (det_ext \<Rightarrow> det_ext) \<Rightarrow> unit \<Rightarrow> unit"
 
+definition "wrap_ext_op_unit == (\<lambda>m. return ()) :: unit det_ext_monad \<Rightarrow> (unit, unit) s_monad"
 
-definition "wrap_ext_op_unit == (\<lambda>m. return ()) ::
-  (det_ext state \<Rightarrow> ((unit \<times> det_ext state) set) \<times> bool) \<Rightarrow> unit state \<Rightarrow> ((unit \<times> unit state) set) \<times> bool"
-
-definition "wrap_ext_bool_unit == (\<lambda>m. select UNIV) ::
-  (det_ext state \<Rightarrow> ((bool \<times> det_ext state ) set) \<times> bool) \<Rightarrow> unit state \<Rightarrow> ((bool \<times> unit state) set) \<times> bool"
+definition "wrap_ext_bool_unit == (\<lambda>m. select UNIV) :: bool det_ext_monad \<Rightarrow> (bool, unit) s_monad"
 
 definition "select_switch_unit == (\<lambda>s. False) :: unit \<Rightarrow> bool"
 
@@ -225,14 +221,14 @@ end
 
 section \<open>Basic Deterministic Monadic Accessors\<close>
 
-definition set_cdt_list :: "cdt_list \<Rightarrow> (det_state, unit) nondet_monad" where
+definition set_cdt_list :: "cdt_list \<Rightarrow> unit det_ext_monad" where
   "set_cdt_list t \<equiv> do
     s \<leftarrow> get;
     put $ s\<lparr> cdt_list := t \<rparr>
   od"
 
 definition
-  update_cdt_list :: "(cdt_list \<Rightarrow> cdt_list) \<Rightarrow> (det_state, unit) nondet_monad"
+  update_cdt_list :: "(cdt_list \<Rightarrow> cdt_list) \<Rightarrow> unit det_ext_monad"
 where
   "update_cdt_list f \<equiv> do
      t \<leftarrow> gets cdt_list;
@@ -385,40 +381,46 @@ text \<open>Run an extended operation over the extended state without
 \<close>
 lemmas ext_init_def = ext_init_det_ext_ext_def ext_init_unit_def
 
-definition OR_choice :: "bool det_ext_monad \<Rightarrow> ('z::state_ext state,'a) nondet_monad \<Rightarrow> ('z state,'a) nondet_monad \<Rightarrow> ('z state,'a) nondet_monad" where
-"OR_choice c f g \<equiv>
-  do
-    ex \<leftarrow> get;
-    (rv,_) \<leftarrow> select_f (mk_ef ((wrap_ext_bool c) ex));
-    if rv then f else g
-  od"
+definition OR_choice ::
+  "bool det_ext_monad \<Rightarrow> ('a, 'z::state_ext) s_monad \<Rightarrow> ('a, 'z) s_monad \<Rightarrow> ('a, 'z) s_monad" where
+  "OR_choice c f g \<equiv>
+   do
+     ex \<leftarrow> get;
+     (rv,_) \<leftarrow> select_f (mk_ef ((wrap_ext_bool c) ex));
+     if rv then f else g
+   od"
 
-definition OR_choiceE :: "bool det_ext_monad \<Rightarrow> ('z::state_ext state,'e + 'a) nondet_monad \<Rightarrow> ('z state,'e + 'a) nondet_monad \<Rightarrow> ('z state,'e + 'a) nondet_monad" where
-"OR_choiceE c f g \<equiv>
-  doE
-    ex \<leftarrow> liftE get;
-    (rv,_) \<leftarrow> liftE $ select_f (mk_ef ((wrap_ext_bool c) ex));
-    if rv then f else g
-  odE"
+definition OR_choiceE ::
+  "bool det_ext_monad \<Rightarrow> ('e + 'a, 'z::state_ext) s_monad \<Rightarrow> ('e + 'a, 'z) s_monad \<Rightarrow>
+   ('e + 'a, 'z) s_monad"
+  where
+  "OR_choiceE c f g \<equiv>
+   doE
+     ex \<leftarrow> liftE get;
+     (rv,_) \<leftarrow> liftE $ select_f (mk_ef ((wrap_ext_bool c) ex));
+     if rv then f else g
+   odE"
 
 text \<open>Run an extended operation over the extended state to update the
   extended state, ignoring any return value that the extended operation might
   yield.
 \<close>
 
-definition do_extended_op :: "unit det_ext_monad \<Rightarrow> ('z::state_ext state,unit) nondet_monad" where
- "do_extended_op eop \<equiv> do
-                         ex \<leftarrow> get;
-                         (_,es') \<leftarrow> select_f (mk_ef ((wrap_ext_op eop) ex));
-                         modify (\<lambda> state. state\<lparr>exst := (exst es')\<rparr>)
-                        od"
+definition do_extended_op :: "unit det_ext_monad \<Rightarrow> (unit, 'z::state_ext) s_monad" where
+  "do_extended_op eop \<equiv> do
+     ex \<leftarrow> get;
+     (_,es') \<leftarrow> select_f (mk_ef ((wrap_ext_op eop) ex));
+     \<comment> \<open>@{term es'} has no @{const const} component to get the right type for @{const exst}.
+         We provide @{const undefined} below and @{const exst} immediately discards it.\<close>
+     modify (\<lambda>state. state\<lparr>exst := exst (monad_state undefined es')\<rparr>)
+   od"
 
 text \<open>
   Use the extended state to choose a value from a bounding set @{term S} when
   @{term select_switch} is true. Otherwise just select from @{term S}.
 \<close>
 definition select_ext ::
-  "(det_ext state \<Rightarrow> 'd) \<Rightarrow> 'd set \<Rightarrow> ('a::state_ext state,'d) nondet_monad" where
+  "(det_ext state \<Rightarrow> 'd) \<Rightarrow> 'd set \<Rightarrow> ('d, 'a::state_ext) s_monad" where
   "select_ext a S \<equiv> do
      s \<leftarrow> get;
      x \<leftarrow> if select_switch (exst s)
