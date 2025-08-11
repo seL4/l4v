@@ -853,7 +853,7 @@ lemma failE_wp:
   by (simp add: validE_def fail_wp)
 
 lemma chaosE_wp:
-  "\<lbrace>\<lambda>_. (\<forall>rv s. Q rv s) \<and> (\<forall>e s. E e s)\<rbrace> chaos \<lbrace>Q\<rbrace>, \<lbrace>E\<rbrace>"
+  "\<lbrace>\<lambda>s. (\<forall>rv s'. Q rv (with_env_of s s')) \<and> (\<forall>e s'. E e (with_env_of s s'))\<rbrace> chaos \<lbrace>Q\<rbrace>, \<lbrace>E\<rbrace>"
   unfolding validE_def
   by (wp chaos_wp) (simp split: sum.split)
 
