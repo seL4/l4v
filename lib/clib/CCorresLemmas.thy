@@ -30,7 +30,7 @@ lemma ccorres_nohs:
 lemma ccorres_from_vcg_throws:
   "(\<forall>\<sigma>. \<Gamma> \<turnstile> {s. P \<sigma> \<and> s \<in> P' \<and> (\<sigma>, s) \<in> srel}
   c
-  {}, {s. \<exists>(rv, \<sigma>') \<in> fst (a \<sigma>). (\<sigma>', s) \<in> srel \<and> arrel rv (axf s)})
+  {}, {s. \<exists>(rv, \<sigma>') \<in> fst (a \<sigma>). (with_env_of \<sigma> \<sigma>', s) \<in> srel \<and> arrel rv (axf s)})
   \<Longrightarrow> ccorres_underlying srel \<Gamma> r xf arrel axf P P' (SKIP # hs) a c"
   apply (rule ccorresI')
   apply (drule_tac x = s in spec)
@@ -49,7 +49,7 @@ lemma ccorres_from_vcg_throws:
 
 lemma ccorres_from_vcg_throws_nofail:
   "\<forall>\<sigma>. \<Gamma>\<turnstile> {s. P \<sigma> \<and> s \<in> P' \<and> (\<sigma>, s) \<in> srel} c {},
-  {s. \<not>snd (a \<sigma>) \<longrightarrow> (\<exists>(rv, \<sigma>')\<in>fst (a \<sigma>). (\<sigma>', s) \<in> srel \<and> arrel rv (axf s))} \<Longrightarrow>
+  {s. \<not>snd (a \<sigma>) \<longrightarrow> (\<exists>(rv, \<sigma>')\<in>fst (a \<sigma>). (with_env_of \<sigma> \<sigma>', s) \<in> srel \<and> arrel rv (axf s))} \<Longrightarrow>
   ccorres_underlying srel \<Gamma> r xf arrel axf P P' (SKIP # hs) a c"
   apply (rule ccorresI')
   apply (drule_tac x = s in spec)
@@ -1046,7 +1046,7 @@ lemma ccorres_from_vcg_split_throws:
   "\<lbrakk> \<Gamma> \<turnstile>\<^bsub>/UNIV\<^esub> R' c {},UNIV;
      \<And>\<sigma>. \<Gamma> \<turnstile> {s. P \<sigma> \<and> s \<in> P' \<and> (\<sigma>, s) \<in> sr}
               c UNIV,
-         {s. \<exists>(rv, \<sigma>') \<in> fst (a \<sigma>). (\<sigma>', s) \<in> sr \<and> arrel rv (axf s)} \<rbrakk>
+         {s. \<exists>(rv, \<sigma>') \<in> fst (a \<sigma>). (with_env_of \<sigma> \<sigma>', s) \<in> sr \<and> arrel rv (axf s)} \<rbrakk>
     \<Longrightarrow> ccorres_underlying sr \<Gamma> r xf arrel axf P (P' \<inter> R') (SKIP # hs) a (c ;; d)"
   apply (rule ccorres_guard_imp2)
    apply (rule ccorres_split_throws[rotated], assumption)
@@ -1184,7 +1184,7 @@ proof -
               \<and> \<not> snd (whileLoop (\<lambda>r s. the (C r s)) B r s))
              \<longrightarrow> (\<exists>t'. Normal t' = xstate'
                        \<and> (\<exists>rv s'. (rv, s') \<in> fst (whileLoop (\<lambda>r s. the (C r s)) B r s)
-                                   \<and> (s', t') \<in> srel \<and> rrel rv (xf t')))"
+                                   \<and> (with_env_of s s', t') \<in> srel \<and> rrel rv (xf t')))"
     apply (erule exec_While_final_inv''; simp)
         apply (fastforce simp: whileLoop_cond_fail return_def)
        apply (find_goal \<open>match premises in \<open>\<Gamma> \<turnstile> \<langle>B';; cond, Normal t\<rangle> \<Rightarrow> Normal _\<close> for t \<Rightarrow> \<open>-\<close>\<close>)
@@ -1211,7 +1211,7 @@ proof -
     apply clarsimp
     apply (rename_tac rv' s')
     apply (drule_tac x=rv' in spec)
-    apply (drule_tac x=s' in spec)
+    apply (drule_tac x="with_env_of s s'" in spec)
     apply (elim impE)
      apply (frule hoarep_isNormal_exec_handlers[where c=cond])
       apply fastforce
@@ -1260,9 +1260,9 @@ lemma add_remove_return:
 
 lemma ccorres_call_getter_setter_dc:
   assumes cul: "ccorresG sr \<Gamma> r' xf' P (i ` P') [] getter (Call f)"
-    and   gsr: "\<And>x x' s t rv.
-                 \<lbrakk> (x, t) \<in> sr; r' rv (xf' t); ((), x') \<in> fst (setter rv x) \<rbrakk>
-                 \<Longrightarrow> (x', g s t (clean s t)) \<in> sr"
+    and   gsr: "\<And>x (x' :: 's) (y :: (_, 's) monad_state) s t rv.
+                \<lbrakk>(with_env_of y x, t) \<in> sr; r' rv (xf' t); ((), x') \<in> fst (setter rv (with_env_of y x))\<rbrakk>
+                \<Longrightarrow> (with_env_of y x', g s t (clean s t)) \<in> sr"
     and   ist: "\<And>x s. (x, s) \<in> sr \<Longrightarrow> (x, i s) \<in> sr"
     and    ef: "\<And>val. empty_fail (setter val)"
   shows "ccorresG sr \<Gamma> dc xfdc P P' hs
