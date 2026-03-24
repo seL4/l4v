@@ -6,7 +6,7 @@
 
 theory Kernel_C
 imports
-  "ExecSpec.MachineTypes"
+  "ExecSpec.MachineMonad"
   "CLib.CTranslationNICTA"
   "AsmRefine.CommonOps"
 begin

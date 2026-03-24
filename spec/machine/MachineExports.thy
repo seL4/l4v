@@ -48,6 +48,11 @@ arch_requalify_consts
   pageBits
   init_machine_state
 
+(* Needs to be done here after plain type names are exported *)
+translations
+  (type) "'a user_monad" <= (type) "user_context \<Rightarrow> ('a \<times> user_context) set \<times> bool"
+
+
 (* HERE IS THE PLACE FOR GENERIC WORD LEMMAS FOR ALL ARCHITECTURES *)
 
 lemma Suc_unat_mask_div_obfuscated:
