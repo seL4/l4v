@@ -22,7 +22,9 @@ arch_requalify_consts
   machine_state_rest
   machine_state_rest_update
 
-text \<open>The machine monad is used for operations on the state defined above.\<close>
+text \<open>
+  The machine monad is used for operations on @{typ machine_state}, defined in
+  @{theory ExecSpec.MachineTypes}.\<close>
 type_synonym 'a machine_monad = "(machine_state, 'a) nondet_monad"
 
 translations

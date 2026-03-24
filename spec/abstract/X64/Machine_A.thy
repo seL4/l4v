@@ -13,8 +13,6 @@ chapter "x64 Machine Instantiation"
 
 theory Machine_A
 imports
-  "Monads.Nondet_Monad"
-  "ExecSpec.MachineTypes"
   "ExecSpec.MachineOps"
 begin
 

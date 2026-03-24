@@ -93,16 +93,6 @@ end_qualify
 
 context Arch begin arch_global_naming
 
-text \<open>The machine monad is used for operations on the state defined above.\<close>
-type_synonym 'a machine_monad = "(machine_state, 'a) nondet_monad"
-
-end
-
-translations
-  (type) "'c AARCH64.machine_monad" <= (type) "(AARCH64.machine_state, 'c) nondet_monad"
-
-context Arch begin arch_global_naming
-
 #INCLUDE_HASKELL SEL4/Machine/Hardware/AARCH64.hs CONTEXT AARCH64 ONLY \
   PT_Type \
   VMFaultType HypFaultType vmFaultTypeFSR VMPageSize pageBits ptTranslationBits \

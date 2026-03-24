@@ -14,10 +14,6 @@ theory MiscMachine_A
 imports Machine_A "ExecSpec.MachineExports"
 begin
 
-arch_requalify_types
-  user_context
-  user_monad
-
 arch_requalify_types (A)
   data
   obj_ref
@@ -53,10 +49,6 @@ arch_requalify_consts (A)
   data_to_16
   data_to_cptr
   combine_ntfn_badges
-
-(* Needs to be done here after plain type names are exported *)
-translations
-  (type) "'a user_monad" <= (type) "user_context \<Rightarrow> ('a \<times> user_context) set \<times> bool"
 
 definition
   asid_high_bits :: nat

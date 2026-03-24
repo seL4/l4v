@@ -440,8 +440,4 @@ definition setNextPC :: "machine_word \<Rightarrow> unit user_monad" where
 
 end
 
-translations
-  (type) "'a ARM.user_monad" <= (type) "(ARM.register \<Rightarrow> machine_word, 'a) nondet_monad"
-
-
 end

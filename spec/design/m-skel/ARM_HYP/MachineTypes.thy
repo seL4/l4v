@@ -83,16 +83,6 @@ end_qualify
 
 context Arch begin arch_global_naming
 
-text \<open>The machine monad is used for operations on the state defined above.\<close>
-type_synonym 'a machine_monad = "(machine_state, 'a) nondet_monad"
-
-end
-
-translations
-  (type) "'c ARM_HYP.machine_monad" <= (type) "(ARM_HYP.machine_state, 'c) nondet_monad"
-
-context Arch begin arch_global_naming
-
 text \<open>After kernel initialisation all IRQs are masked.\<close>
 definition init_irq_masks :: "irq \<Rightarrow> bool" where
   "init_irq_masks \<equiv> \<lambda>_. True"
