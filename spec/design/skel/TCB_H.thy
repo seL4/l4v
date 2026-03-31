@@ -39,7 +39,7 @@ abbreviation "mapMaybe \<equiv> option_map"
 defs asUser_def:
 "asUser tptr f\<equiv> (do
         uc \<leftarrow> threadGet  (atcbContextGet o tcbArch) tptr;
-        (a, uc') \<leftarrow> select_f (f uc);
+        (a, uc') \<leftarrow> select_f $ f (monad_state () uc);
         threadSet (\<lambda> tcb. tcb \<lparr> tcbArch := atcbContextSet uc' (tcbArch tcb)\<rparr>) tptr;
         return a
 od)"

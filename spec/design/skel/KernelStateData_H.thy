@@ -23,6 +23,9 @@ requalify_types (in Arch)
 
 subsection "The Kernel State"
 
+record const_state' =
+  cpuIndex :: nat
+
 type_synonym ready_queue = tcb_queue
 
 text \<open>We pull a fast one on haskell here ... although Haskell expects
@@ -30,7 +33,7 @@ a KernelMonad which is a StateT monad in KernelData that wraps a MachineMonad,
 we push the extra MachineMonad data into the KernelState. Fortunately the
 update and accessor functions all still work.\<close>
 
-record kernel_state =
+record kernel_state = "const_state' monad_state_record" +
   ksPSpace             :: pspace
   gsUserPages          :: "machine_word \<Rightarrow> vmpage_size option"
   gsCNodes             :: "machine_word \<Rightarrow> nat option"
@@ -58,22 +61,28 @@ requalify_types KernelStateData_H.kernel_state
 end
 end
 
-type_synonym 'a kernel = "(kernel_state, 'a) nondet_monad"
+type_synonym 'a kernel = "(const_state', unit kernel_state_ext, 'a) nondet_monad"
 
-translations
-  (type) "'c kernel" <= (type) "(kernel_state, 'c) nondet_monad"
+print_translation \<open>
+  let
+    fun kernel_tr' [Const (@{type_syntax const_state'_ext}, _) $ Const (@{type_syntax unit}, _),
+                    Const (@{type_syntax kernel_state_ext}, _) $ Const (@{type_syntax unit}, _),
+                    rv] =
+      Syntax.const @{type_syntax kernel} $ rv
+  in [(@{type_syntax nondet_monad}, K kernel_tr')] end
+\<close>
 
 subsection "Kernel Functions"
 
 subsubsection "Initial Kernel State"
 
 definition
-  doMachineOp :: "(machine_state, 'a) nondet_monad  \<Rightarrow> 'a kernel"
+  doMachineOp :: "'a machine_monad  \<Rightarrow> 'a kernel"
 where
  "doMachineOp mop \<equiv> do
     ms \<leftarrow> gets ksMachineState;
     (r, ms') \<leftarrow> select_f (mop ms);
-    modify (\<lambda>ks. ks \<lparr> ksMachineState := ms' \<rparr>);
+    modify (\<lambda>ks. ks \<lparr> ksMachineState := monad_state () ms' \<rparr>);
     return r
   od"
 

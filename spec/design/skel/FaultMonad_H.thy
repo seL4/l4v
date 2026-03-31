@@ -68,10 +68,11 @@ where
 
 subsection "Preemption"
 
-type_synonym 'a kernel_p = "(irq + 'a) kernel"
+type_synonym 'a kernel_p = "(irq, 'a) kernel_f"
 
+(*FIXME: is not applied becase the raw value type is seen instead of irq*)
 translations
-  (type) "'a kernel_p" <= (type) "(irq + 'a) kernel"
+  (type) "'a kernel_p" <= (type) "(irq, 'a) kernel_f"
 
 definition
   withoutPreemption :: "'a kernel \<Rightarrow> 'a kernel_p"

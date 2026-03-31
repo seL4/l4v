@@ -51,6 +51,7 @@ consts
 defs
 newKernelState_def:
 "newKernelState data_start \<equiv> \<lparr>
+        env = \<lparr> cpuIndex = 0 \<rparr>,
         ksPSpace = newPSpace,
         gsUserPages = (\<lambda>x. None),
         gsCNodes = (\<lambda>x. None),
