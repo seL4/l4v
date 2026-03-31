@@ -49,22 +49,25 @@ type_synonym ('c, 's, 'a) tmonad = "('c, 's) monad_state \<Rightarrow> ((tmid \<
 
 text \<open>
   Print the type @{typ "('c, 's, 'a) tmonad"} instead of its unwieldy expansion.
-  Needs an AST translation in code, because it needs to check that the state variable
+  Needs a translation in code, because it needs to check that the state variable
   @{typ 's} occurs three times. This comparison is not guaranteed to always work as expected
-  (AST instances might have different decoration), but it does seem to work here.\<close>
-print_ast_translation \<open>
+  (instances might have different decoration), but it does seem to work here.
+  This is implemented as a print translation instead of an AST translation so that it
+  triggers before other related translations, such as ones from the record package that
+  can rewrite the expected @{typ "('c, 's) monad_state_record_ext"}.\<close>
+print_translation \<open>
   let
-    fun tmonad_tr _ [Ast.Appl [Ast.Constant @{type_syntax monad_state_record_scheme}, env, st],
-                     Ast.Appl [Ast.Constant @{type_syntax set},
-                          Ast.Appl [Ast.Constant @{type_syntax prod},
-                            Ast.Appl [Ast.Constant @{type_syntax list},
-                              Ast.Appl [Ast.Constant @{type_syntax prod},
-                                Ast.Constant @{type_syntax tmid}, st']],
-                            Ast.Appl [Ast.Constant @{type_syntax tmres}, st'', rv]]]] =
+    fun tmonad_tr' [Const (@{type_syntax monad_state_record_ext}, _) $ env $ st,
+                   Const (@{type_syntax set}, _) $
+                     (Const (@{type_syntax prod}, _) $
+                        (Const (@{type_syntax list}, _) $
+                           (Const (@{type_syntax prod}, _) $ Const (@{type_syntax tmid}, _) $ st')) $
+                        (Const (@{type_syntax tmres}, _) $ st'' $ rv))] =
       if st = st' andalso st = st''
-      then Ast.Appl [Ast.Constant @{type_syntax "tmonad"}, env, st, rv]
+      then Syntax.const @{type_syntax tmonad} $ env $ st $ rv
       else raise Match
-  in [(@{type_syntax "fun"}, tmonad_tr)] end\<close>
+  in [(@{type_syntax fun}, K tmonad_tr')] end
+\<close>
 
 
 text \<open>Returns monad results, ignoring failures and traces.\<close>
