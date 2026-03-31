@@ -23,7 +23,7 @@ arch_requalify_consts (H)
   newContext
 
 lemma projectKO_eq2:
-  "((obj,s') \<in> fst (projectKO ko s)) = (projectKO_opt ko = Some obj \<and> s' = s)"
+  "((obj,s') \<in> fst (projectKO ko s)) = (projectKO_opt ko = Some obj \<and> s' = mstate s)"
   by (auto simp: projectKO_def fail_def return_def split: option.splits)
 
 

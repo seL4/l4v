@@ -14,7 +14,7 @@ text \<open>This is a similar way of getting around StateT as with the kernel
 state, we add an extra field to the record that Haskell expects to store the
 inner monad state.\<close>
 
-record init_data =
+record init_data = "unit monad_state_record" +
   initFreeMemory   :: "region list"
   initSlotPosCur :: "machine_word"
   initSlotPosMax   :: "machine_word"
@@ -22,15 +22,21 @@ record init_data =
   initBootInfoFrame       :: paddr
   initKernelState :: kernel_state
 
-type_synonym 'a kernel_init_state = "(init_data, 'a) nondet_monad"
+type_synonym 'a kernel_init_state = "(unit, unit init_data_ext, 'a) nondet_monad"
 
-translations
-  (type) "'c kernel_init_state" <= (type) "(init_data, 'c) nondet_monad"
+print_translation \<open>
+  let
+    fun kernel_init_state_tr' [Const (@{type_syntax unit}, _),
+                               Const (@{type_syntax init_data_ext}, _) $ Const (@{type_syntax unit}, _),
+                               rv] =
+      Syntax.const @{type_syntax kernel_init_state} $ rv
+  in [(@{type_syntax nondet_monad}, K kernel_init_state_tr')] end
+\<close>
 
 type_synonym 'a kernel_init = "(init_failure + 'a) kernel_init_state"
 
 translations
-  (type) "'a kernel_init" <= (type) "(init_failure + 'a) kernel_init"
+  (type) "'a kernel_init" <= (type) "(init_failure + 'a) kernel_init_state"
 
 definition
   noInitFailure :: "'a kernel_init_state \<Rightarrow> 'a kernel_init"
@@ -46,7 +52,7 @@ where
  "doKernelOp kop \<equiv> doE
     ms \<leftarrow> liftE $ gets initKernelState;
     (r, ms') \<leftarrow> liftE $ select_f (kop ms);
-    liftE $ modify (\<lambda>ks. ks \<lparr> initKernelState := ms' \<rparr>);
+    liftE $ modify (\<lambda>ks. ks \<lparr> initKernelState := with_env_of ms ms' \<rparr>);
     returnOk r
   odE"
 
@@ -72,7 +78,8 @@ definition
 where
   "runInit initOffset doInit \<equiv> do
     ks \<leftarrow> get;
-    initData \<leftarrow> return \<lparr> initFreeMemory = [],
+    initData \<leftarrow> return \<lparr> env = (),
+                   initFreeMemory = [],
                    initSlotPosCur = 0,
                    initSlotPosMax = bit (pageBits),
                    initBootInfo = nopBIFrameData,
