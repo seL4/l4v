@@ -28,8 +28,14 @@ text \<open>
   @{theory ExecSpec.MachineTypes}.\<close>
 type_synonym 'a machine_monad = "(unit, unit machine_state_ext, 'a) nondet_monad"
 
-translations (* FIXME reader: this does not work, because unit machine_state_ext is expanded *)
-  (type) "'c machine_monad" <= (type) "machine_state \<Rightarrow> ('c \<times> unit machine_state_ext) set \<times> bool"
+print_translation \<open>
+  let
+    fun machine_monad_tr' [Const (@{type_syntax unit}, _),
+                           Const (@{type_syntax machine_state_ext}, _) $ Const (@{type_syntax unit}, _),
+                           rv] =
+      Syntax.const @{type_syntax machine_monad} $ rv
+  in [(@{type_syntax nondet_monad}, K machine_monad_tr')] end
+\<close>
 
 type_synonym 'a machine_rest_monad = "(unit, machine_state_rest, 'a) nondet_monad"
 

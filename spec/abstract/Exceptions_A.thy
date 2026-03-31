@@ -41,8 +41,17 @@ type_synonym ('a,'z) p_monad = "(unit + 'a,'z) s_monad"
 text \<open>
   Printing abbreviations for the above types.
 \<close>
+print_translation \<open>
+  let
+    fun s_monad_tr' [Const (@{type_syntax const_state_ext}, _) $ Const (@{type_syntax unit}, _),
+                     Const (@{type_syntax abstract_state_ext}, _) $
+                       (Const (@{type_syntax state_ext}, _) $ exst $ Const (@{type_syntax unit}, _)),
+                     rv] =
+      Syntax.const @{type_syntax s_monad} $ rv $ exst
+  in [(@{type_syntax nondet_monad}, K s_monad_tr')] end
+\<close>
+
 translations
-  (type) "'a s_monad" <= (type) "state \<Rightarrow> (('a \<times> state) \<Rightarrow> bool) \<times> bool"
   (type) "'a f_monad" <= (type) "(fault + 'a) s_monad"
   (type) "'a se_monad" <= (type) "(syscall_error + 'a) s_monad"
   (type) "'a lf_monad" <= (type) "(lookup_failure + 'a) s_monad"
