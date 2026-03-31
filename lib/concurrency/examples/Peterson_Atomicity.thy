@@ -61,6 +61,15 @@ record ('b, 'c) p_state = "unit monad_state_record" +
 
 type_synonym ('b, 'c, 'a) pmonad = "(unit, ('b, 'c, unit) p_state_ext, 'a) tmonad"
 
+print_translation \<open>
+  let
+    fun pmonad_tr' [Const (@{type_syntax unit}, _),
+                    Const (@{type_syntax p_state_ext}, _) $ cs1 $ cs2 $ Const (@{type_syntax unit}, _),
+                    rv] =
+      Syntax.const @{type_syntax pmonad} $ cs1 $ cs2 $ rv
+  in [(@{type_syntax tmonad}, K pmonad_tr')] end
+\<close>
+
 locale mx_locale =
   fixes cs1 :: "'b \<Rightarrow> 'a"
     and cs2 :: "('a, 'b, unit) pmonad"

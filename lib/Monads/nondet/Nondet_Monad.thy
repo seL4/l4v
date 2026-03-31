@@ -39,20 +39,23 @@ type_synonym ('c, 's, 'a) nondet_monad = "('c, 's) monad_state \<Rightarrow> ('a
 
 text \<open>
   Print the type @{typ "('c, 's, 'a) nondet_monad"} instead of its unwieldy expansion.
-  Needs an AST translation in code, because it needs to check that the state variable
+  Needs a translation in code, because it needs to check that the state variable
   @{typ 's} occurs twice. This comparison is not guaranteed to always work as expected
-  (AST instances might have different decoration), but it does seem to work here.\<close>
-print_ast_translation \<open>
+  (instances might have different decoration), but it does seem to work here.
+  This is implemented as a print translation instead of an AST translation so that it
+  triggers before other related translations, such as ones from the record package that
+  can rewrite the expected @{typ "('c, 's) monad_state_record_ext"}.\<close>
+print_translation \<open>
   let
-    fun monad_tr _ [Ast.Appl [Ast.Constant @{type_syntax monad_state}, env, st],
-                    Ast.Appl [Ast.Constant @{type_syntax prod},
-                          Ast.Appl [Ast.Constant @{type_syntax set},
-                            Ast.Appl [Ast.Constant @{type_syntax prod}, rv, st']],
-                          Ast.Constant @{type_syntax bool}]] =
+    fun monad_tr' [Const (@{type_syntax monad_state_record_ext}, _) $ env $ st,
+                   Const (@{type_syntax prod}, _) $
+                     (Const (@{type_syntax set}, _) $
+                        (Const (@{type_syntax prod}, _) $ rv $ st')) $
+                     (Const (@{type_syntax bool}, _))] =
       if st = st'
-      then Ast.Appl [Ast.Constant @{type_syntax "nondet_monad"}, env, st, rv]
+      then Syntax.const @{type_syntax nondet_monad} $ env $ st $ rv
       else raise Match
-  in [(@{type_syntax "fun"}, monad_tr)] end
+  in [(@{type_syntax fun}, K monad_tr')] end
 \<close>
 
 text \<open>
