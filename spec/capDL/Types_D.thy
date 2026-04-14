@@ -13,6 +13,7 @@ theory Types_D
     Intents_D
     Lib.Lib
     Lib.SplitRule
+    Monads.Env_State
     "HOL-Combinatorics.Transposition" (* for Fun.swap *)
     ExecSpec.Arch_Kernel_Config_Lemmas
 begin
@@ -264,6 +265,9 @@ type_synonym cdl_heap = "cdl_object_id \<Rightarrow> cdl_object option"
 translations
   (type) "cdl_heap" <=(type) "32 word \<Rightarrow> cdl_object option"
 
+record cdl_const_state =
+  cdl_cpu_index :: nat
+
 (* The current state of the system.
 
    The state record contains the following primary pieces of information:
@@ -301,7 +305,7 @@ translations
 
    Since scheduling in capDL is fully non-deterministic, we do not need to model the current index
    in the domain schedule. *)
-record cdl_state =
+record cdl_state = "cdl_const_state monad_state_record" +
   cdl_arch           :: cdl_arch
   cdl_objects        :: cdl_heap
   cdl_cdt            :: cdl_cdt

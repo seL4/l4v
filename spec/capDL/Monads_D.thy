@@ -14,22 +14,22 @@ theory Monads_D
 begin
 
 (* Kernel state monad *)
-type_synonym 'a k_monad = "(cdl_state, 'a) nondet_monad"
+type_synonym 'a k_monad = "(cdl_const_state, unit cdl_state_ext, 'a) nondet_monad"
 
 datatype cdl_except_error = ExceptError
 datatype cdl_preempt_error = PreemptError
 datatype cdl_fault_error = FaultError
 
 (* Exception monad, no further exception information *)
-type_synonym 'a except_monad = "(cdl_state, cdl_except_error + 'a) nondet_monad"
+type_synonym 'a except_monad = "(cdl_except_error + 'a) k_monad"
 
 (* Preemption monad *)
-type_synonym 'a preempt_monad = "(cdl_state, cdl_preempt_error + 'a) nondet_monad"
+type_synonym 'a preempt_monad = "(cdl_preempt_error + 'a) k_monad"
 
 (* Fault monad, no further fault information *)
-type_synonym 'a fault_monad =  "(cdl_state, cdl_fault_error + 'a) nondet_monad"
+type_synonym 'a fault_monad =  "(cdl_fault_error + 'a) k_monad"
 
-abbreviation throw :: "(cdl_state, 'a + 'b) nondet_monad" where
+abbreviation throw :: "('a + 'b) k_monad" where
   "throw == throwError undefined"
 
 (* Convert a fault monad into an exception monad. *)
