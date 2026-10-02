@@ -10,6 +10,10 @@ theory Schedule_R
 imports SchedContext_R InterruptAcc_R
 begin
 
+arch_requalify_facts (* FIXME arch-split: Machine_AI *)
+  no_irq_setDeadline
+  setDeadline_underlying_memory_inv
+
 (* FIXME: review which of these are necessary/redundant and move *)
 declare hoare_weak_lift_imp[wp_split del]
 declare sts_rel_idle[simp]
@@ -502,6 +506,9 @@ locale Schedule_R =
        ksReadyQueuesL2Bitmap s (d, invertL1Index (word_log2 (ksReadyQueuesL1Bitmap s d))) !!
          word_log2 (ksReadyQueuesL2Bitmap s
                       (d, invertL1Index (word_log2 (ksReadyQueuesL1Bitmap s d)))))"
+  assumes setDeadline_corres[corres]:
+    "\<And>P P' dl dl'.
+       dl = dl' \<Longrightarrow> corres_underlying Id False True dc P P' (setDeadline dl) (setDeadline dl')"
 begin
 
 crunch switchToThread, switchToIdleThread
@@ -1326,12 +1333,15 @@ lemma machine_op_lift_underlying_memory_invar:
   "(x, b) \<in> fst (machine_op_lift a m) \<Longrightarrow> underlying_memory b = underlying_memory m"
   by (clarsimp simp: in_monad machine_op_lift_def machine_rest_lift_def select_f_def)
 
-lemma setNextInterrupt_invs'[wp]:
-  "setNextInterrupt \<lbrace>invs'\<rbrace>"
-  unfolding setNextInterrupt_def
-  apply (wpsimp wp: dmo_invs' RISCV64.setDeadline_irq_masks threadGet_wp getReleaseQueue_wp)
-  apply (clarsimp simp: obj_at'_real_def ko_wp_at'_def)
-  by (auto simp: in_monad RISCV64.setDeadline_def machine_op_lift_underlying_memory_invar) (*FIXME arch-split RT*)
+lemma resetTimer_invs'[wp]:
+  "doMachineOp (setDeadline d) \<lbrace>invs'\<rbrace>"
+  apply (wpsimp wp: dmo_invs' no_irq no_irq_setDeadline)
+  apply (force dest: use_valid[OF _ setDeadline_underlying_memory_inv])
+  done
+
+crunch setNextInterrupt
+  for invs'[wp]: invs'
+  (wp: crunch_wps ignore: doMachineOp)
 
 lemma setCurSc_invs'[wp]:
   "setCurSc v \<lbrace>invs'\<rbrace>"
@@ -2584,11 +2594,6 @@ lemma awaken_corres:
   apply (fastforce intro!: awaken_terminates)
   done
 
-(*FIXME arch-split RT*)
-lemma setDeadline_corres[corres]:
-  "dl = dl' \<Longrightarrow> corres_underlying Id False True dc \<top> \<top> (setDeadline dl) (setDeadline dl')"
-  by (simp, rule corres_underlying_trivial_gen; wpsimp simp: RISCV64.setDeadline_def RISCV64.no_fail_machine_op_lift)
-
 lemma threadGet_wp':
   "\<lbrace>\<lambda>s. tcb_at' t s \<longrightarrow> (\<exists>tcb. ko_at' tcb t s \<and> P (f tcb) s)\<rbrace>
    threadGet f t
@@ -2616,94 +2621,6 @@ lemma getDomainTime_sp:
 lemma active_sc_tcb_at_tcb_at:
   "active_sc_tcb_at tcb_ptr s \<Longrightarrow> tcb_at tcb_ptr s"
   by (clarsimp simp: vs_all_heap_simps obj_at_def is_tcb_def)
-
-lemma setNextInterrupt_corres:
-  "corres dc
-     ((\<lambda>s. active_sc_tcb_at (cur_thread s) s)
-      and (\<lambda>s. \<forall>t \<in> set (release_queue s). active_sc_tcb_at t s)
-      and active_scs_valid and valid_objs and pspace_aligned and pspace_distinct)
-     valid_objs'
-     set_next_interrupt setNextInterrupt"
-  apply add_pspace_adb'
-  apply (clarsimp simp: setNextInterrupt_def set_next_interrupt_def)
-  apply (rule corres_stateAssert_add_assertion[rotated])
-   apply (fastforce dest: curthread_relation intro!: tcb_at_cross
-                    simp: cur_tcb'_def vs_all_heap_simps obj_at_kh_kheap_simps is_tcb_def)
-  apply (rule corres_stateAssert_ignore)
-   apply (fastforce intro: ksReleaseQueue_asrt_cross)
-  apply (rule corres_split_forwards'[OF _ gets_sp getCurTime_sp])
-   apply corres
-  apply (rule corres_split_forwards'[OF _ gets_sp getCurThread_sp])
-   apply corres
-  apply (rule corres_split_forwards'[OF _ gsc_sp threadGet_sp, where r'="(=)"])
-   apply (corres corres: get_tcb_obj_ref_corres')
-     apply (clarsimp simp: tcb_relation_def)
-    apply (fastforce simp: cur_tcb'_def vs_all_heap_simps obj_at_kh_kheap_simps is_tcb_def)
-   apply simp
-  apply (rule corres_assert_opt_assume_lhs[rotated])
-   apply (fastforce simp: vs_all_heap_simps obj_at_kh_kheap_simps)
-  apply clarsimp
-  apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ scActive_sp, rotated]; (solves wpsimp)?)
-   apply wpsimp
-   apply (clarsimp simp: ex_abs_def)
-   apply (fastforce dest: tcb_ko_at_valid_objs_valid_tcb' simp: valid_tcb'_def)
-  apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ assert_sp, rotated]; (solves wpsimp)?)
-   apply wpsimp
-   apply (fastforce dest!: active_sc_tcb_at_cross
-                     simp: ex_abs_def obj_at'_def active_sc_tcb_at'_def opt_pred_def opt_map_def)
-  apply (rule corres_split_forwards'[OF _ get_refill_head_sp getRefillHead_sp])
-   apply (corres corres: getRefillHead_corres)
-    apply (fastforce elim!: active_scs_validE[rotated]
-                    intro!: sc_at_pred_n_sc_at valid_refills_nonempty_refills
-                      simp: vs_all_heap_simps obj_at_kh_kheap_simps)
-   apply fastforce
-  apply (rule corres_split_skip[where r'="(=)"]; (solves wpsimp)?)
-    apply wpsimp
-    apply (clarsimp simp: obj_at'_def)
-   apply (rule corres_if_strong')
-     apply fastforce
-    apply (rule corres_split_forwards'[OF _ gets_sp getDomainTime_sp])
-     apply corres
-    apply (clarsimp simp: refill_map_def)
-    apply (metis refill.select_convs(2))
-   apply (clarsimp simp: refill_map_def)
-   apply (metis refill.select_convs(2))
-  apply (rule corres_split_forwards'[OF _ gets_sp getReleaseQueue_sp])
-   apply (corres corres: getReleaseQueue_corres)
-  apply (rule corres_split_skip[where r'="(=)"]; (solves wpsimp)?)
-     apply (wpsimp wp: hoare_drop_imps)
-    apply (wpsimp wp: hoare_drop_imps)
-    apply (fastforce simp: vs_all_heap_simps obj_at_kh_kheap_simps)
-   apply (rule corres_if_strong')
-     apply (clarsimp simp: tcbQueueEmpty_def)
-    apply fastforce
-   apply (rule corres_split_forwards'[OF _ gsc_sp threadGet_sp, where r'="(=)"])
-    apply (corres corres: get_tcb_obj_ref_corres')
-      apply (clarsimp simp: tcb_relation_def)
-     apply (fastforce dest: hd_in_set intro: active_sc_tcb_at_tcb_at)
-    apply fastforce
-   apply (rule corres_assert_opt_assume_lhs[rotated])
-    apply (fastforce dest: hd_in_set simp: vs_all_heap_simps obj_at_kh_kheap_simps)
-   apply clarsimp
-   apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ scActive_sp, rotated]; (solves wpsimp)?)
-    apply wpsimp
-    apply (clarsimp simp: ex_abs_def)
-    apply (fastforce dest: tcb_ko_at_valid_objs_valid_tcb' simp: valid_tcb'_def)
-   apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ assert_sp, rotated]; (solves wpsimp)?)
-    apply wpsimp
-    apply (force dest!: hd_in_set bspec active_sc_tcb_at_cross
-                  simp: ex_abs_def obj_at'_def active_sc_tcb_at'_def opt_pred_def opt_map_def)
-   apply (rule corres_split_forwards'[OF _ get_refill_head_sp getRefillHead_sp])
-    apply (corres corres: getRefillHead_corres)
-     apply (fastforce dest: hd_in_set
-                     elim!: active_scs_validE[rotated]
-                    intro!: sc_at_pred_n_sc_at valid_refills_nonempty_refills
-                      simp: vs_all_heap_simps obj_at_kh_kheap_simps)
-    apply fastforce
-   apply (clarsimp simp: refill_map_def)
-   apply (metis refill.select_convs(1))
-  apply (corres corres: corres_machine_op)
-  done
 
 (* refillUnblockCheck_corres *)
 
@@ -4120,6 +4037,96 @@ crunch schedule_choose_new_thread
   for sc_at[wp]: "sc_at sc_ptr"
   (wp: crunch_wps dxo_wp_weak simp: crunch_simps)
 
+context Schedule_R begin
+
+lemma setNextInterrupt_corres:
+  "corres dc
+     ((\<lambda>s. active_sc_tcb_at (cur_thread s) s)
+      and (\<lambda>s. \<forall>t \<in> set (release_queue s). active_sc_tcb_at t s)
+      and active_scs_valid and valid_objs and pspace_aligned and pspace_distinct)
+     valid_objs'
+     set_next_interrupt setNextInterrupt"
+  apply add_pspace_adb'
+  apply (clarsimp simp: setNextInterrupt_def set_next_interrupt_def)
+  apply (rule corres_stateAssert_add_assertion[rotated])
+   apply (fastforce dest: curthread_relation intro!: tcb_at_cross
+                    simp: cur_tcb'_def vs_all_heap_simps obj_at_kh_kheap_simps is_tcb_def)
+  apply (rule corres_stateAssert_ignore)
+   apply (fastforce intro: ksReleaseQueue_asrt_cross)
+  apply (rule corres_split_forwards'[OF _ gets_sp getCurTime_sp])
+   apply corres
+  apply (rule corres_split_forwards'[OF _ gets_sp getCurThread_sp])
+   apply corres
+  apply (rule corres_split_forwards'[OF _ gsc_sp threadGet_sp, where r'="(=)"])
+   apply (corres corres: get_tcb_obj_ref_corres')
+     apply (clarsimp simp: tcb_relation_def)
+    apply (fastforce simp: cur_tcb'_def vs_all_heap_simps obj_at_kh_kheap_simps is_tcb_def)
+   apply simp
+  apply (rule corres_assert_opt_assume_lhs[rotated])
+   apply (fastforce simp: vs_all_heap_simps obj_at_kh_kheap_simps)
+  apply clarsimp
+  apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ scActive_sp, rotated]; (solves wpsimp)?)
+   apply wpsimp
+   apply (clarsimp simp: ex_abs_def)
+   apply (fastforce dest: tcb_ko_at_valid_objs_valid_tcb' simp: valid_tcb'_def)
+  apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ assert_sp, rotated]; (solves wpsimp)?)
+   apply wpsimp
+   apply (fastforce dest!: active_sc_tcb_at_cross
+                     simp: ex_abs_def obj_at'_def active_sc_tcb_at'_def opt_pred_def opt_map_def)
+  apply (rule corres_split_forwards'[OF _ get_refill_head_sp getRefillHead_sp])
+   apply (corres corres: getRefillHead_corres)
+    apply (fastforce elim!: active_scs_validE[rotated]
+                    intro!: sc_at_pred_n_sc_at valid_refills_nonempty_refills
+                      simp: vs_all_heap_simps obj_at_kh_kheap_simps)
+   apply fastforce
+  apply (rule corres_split_skip[where r'="(=)"]; (solves wpsimp)?)
+    apply wpsimp
+    apply (clarsimp simp: obj_at'_def)
+   apply (rule corres_if_strong')
+     apply fastforce
+    apply (rule corres_split_forwards'[OF _ gets_sp getDomainTime_sp])
+     apply corres
+    apply (clarsimp simp: refill_map_def)
+    apply (metis refill.select_convs(2))
+   apply (clarsimp simp: refill_map_def)
+   apply (metis refill.select_convs(2))
+  apply (rule corres_split_forwards'[OF _ gets_sp getReleaseQueue_sp])
+   apply (corres corres: getReleaseQueue_corres)
+  apply (rule corres_split_skip[where r'="(=)"]; (solves wpsimp)?)
+     apply (wpsimp wp: hoare_drop_imps)
+    apply (wpsimp wp: hoare_drop_imps)
+    apply (fastforce simp: vs_all_heap_simps obj_at_kh_kheap_simps)
+   apply (rule corres_if_strong')
+     apply (clarsimp simp: tcbQueueEmpty_def)
+    apply fastforce
+   apply (rule corres_split_forwards'[OF _ gsc_sp threadGet_sp, where r'="(=)"])
+    apply (corres corres: get_tcb_obj_ref_corres')
+      apply (clarsimp simp: tcb_relation_def)
+     apply (fastforce dest: hd_in_set intro: active_sc_tcb_at_tcb_at)
+    apply fastforce
+   apply (rule corres_assert_opt_assume_lhs[rotated])
+    apply (fastforce dest: hd_in_set simp: vs_all_heap_simps obj_at_kh_kheap_simps)
+   apply clarsimp
+   apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ scActive_sp, rotated]; (solves wpsimp)?)
+    apply wpsimp
+    apply (clarsimp simp: ex_abs_def)
+    apply (fastforce dest: tcb_ko_at_valid_objs_valid_tcb' simp: valid_tcb'_def)
+   apply (rule corres_symb_exec_r_conj_ex_abs_forwards[OF _ assert_sp, rotated]; (solves wpsimp)?)
+    apply wpsimp
+    apply (force dest!: hd_in_set bspec active_sc_tcb_at_cross
+                  simp: ex_abs_def obj_at'_def active_sc_tcb_at'_def opt_pred_def opt_map_def)
+   apply (rule corres_split_forwards'[OF _ get_refill_head_sp getRefillHead_sp])
+    apply (corres corres: getRefillHead_corres)
+     apply (fastforce dest: hd_in_set
+                     elim!: active_scs_validE[rotated]
+                    intro!: sc_at_pred_n_sc_at valid_refills_nonempty_refills
+                      simp: vs_all_heap_simps obj_at_kh_kheap_simps)
+    apply fastforce
+   apply (clarsimp simp: refill_map_def)
+   apply (metis refill.select_convs(1))
+  apply (corres corres: corres_machine_op)
+  done
+
 lemma scAndTimer_corres:
   "corres dc (\<lambda>s. valid_state s \<and> cur_tcb s \<and> sc_at (cur_sc s) s
                   \<and> active_scs_valid s \<and> valid_release_q s
@@ -4143,6 +4150,8 @@ lemma scAndTimer_corres:
    apply (clarsimp simp: valid_state_def valid_release_q_def)
   apply fastforce
   done
+
+end (* Schedule_R *)
 
 lemma tcb_sched_action_valid_state[wp]:
   "tcb_sched_action action thread \<lbrace>valid_state\<rbrace>"
