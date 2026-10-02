@@ -112,6 +112,10 @@ lemma no_fail_ackInterrupt[wp]:
   "no_fail \<top> (ackInterrupt irq)"
   by (simp add: ackInterrupt_def)
 
+lemma no_fail_ackDeadlineIRQ[wp]:
+  "no_fail \<top> ackDeadlineIRQ"
+  by (wpsimp simp: ackDeadlineIRQ_def)
+
 lemma no_fail_maskInterrupt[wp]:
   "no_fail \<top> (maskInterrupt irq bool)"
   by (simp add: maskInterrupt_def)
@@ -195,6 +199,15 @@ lemma no_irq_get[simp, wp]:
 lemma no_irq_gets[simp, wp]:
   "no_irq (gets f)"
   by (simp add: no_irq_def)
+
+lemma no_irq_ackInterrupt:
+  "no_irq (ackInterrupt irq)"
+  by (wp | clarsimp simp: no_irq_def ackInterrupt_def)+
+
+lemma no_irq_ackDeadlineIRQ:
+  "no_irq ackDeadlineIRQ"
+  unfolding ackDeadlineIRQ_def
+  by (wpsimp wp: no_irq_ackInterrupt)
 
 lemma no_irq_setDeadline:
   "no_irq (setDeadline t)"
