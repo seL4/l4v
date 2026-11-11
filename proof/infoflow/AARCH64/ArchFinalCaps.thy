@@ -93,9 +93,10 @@ lemma arch_derive_cap_silc[Arch_assms]:
   apply (auto simp: cap_points_to_label_def slots_holding_overlapping_caps_def)
   done
 
-declare init_arch_objects_cte_wp_at[Arch_assms]
-declare handle_vm_fault_cur_thread[Arch_assms]
-declare finalise_cap_makes_halted[Arch_assms]
+lemmas [Arch_assms] =
+  init_arch_objects_cte_wp_at
+  handle_vm_fault_cur_thread
+  finalise_cap_makes_halted
 
 lemmas FinalCaps_assms = Arch_assms (* extract accumulated assumptions *)
 
@@ -386,6 +387,8 @@ lemma invoke_tcb_silc_inv[Arch_assms]:
                             authorised_tcb_inv_def emptyable_def
                      split: cap.splits option.splits pt_type.splits arch_cap.splits)+
   done
+
+declare handle_arch_fault_reply_silc_inv[Arch_assms]
 
 lemmas FinalCaps_2_assms = Arch_assms (* extract accumulated assumptions *)
 

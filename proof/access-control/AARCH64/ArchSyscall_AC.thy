@@ -380,29 +380,26 @@ lemma resetTimer_integrity[Arch_assms,wp]:
   "do_machine_op resetTimer \<lbrace>integrity aag X st\<rbrace>"
   by (wpsimp wp: dmo_no_mem_respects)
 
-lemma valid_cur_vcpu_machine_state[simp]:
+lemma valid_cur_vcpu_machine_state[Arch_assms,simp]:
   "valid_cur_vcpu (machine_state_update f s) = valid_cur_vcpu s"
   by (simp add: valid_cur_vcpu_def active_cur_vcpu_of_def)
 
-declare valid_cur_vcpu_machine_state[Arch_assms]
-        handle_event_valid_cur_vcpu[Arch_assms]
-        valid_cur_vcpu_machine_state[Arch_assms]
-
 \<comment> \<open>These aren't proved in the previous crunch, and hence need to be declared\<close>
-declare handle_arch_fault_reply_it[Arch_assms]
-declare handle_arch_fault_reply_cur_thread[Arch_assms]
-declare arch_invoke_irq_control_cur_thread[Arch_assms]
-declare arch_invoke_irq_handler_cur_thread[Arch_assms]
-declare arch_mask_irq_signal_cur_thread[Arch_assms]
-declare handle_reserved_irq_cur_thread[Arch_assms]
-declare handle_hypervisor_fault_cur_thread[Arch_assms]
-declare handle_vm_fault_cur_thread[Arch_assms]
-declare ackInterrupt_underlying_memory_inv[Arch_assms]
-declare resetTimer_underlying_memory_inv[Arch_assms]
-declare arch_mask_irq_signal_arch_state[Arch_assms]
-declare init_arch_objects_arch_state[Arch_assms]
-declare arch_prepare_set_domain_idle_thread[Arch_assms]
-declare arch_prepare_next_domain_valid_idle_etcb[Arch_assms]
+lemmas [Arch_assms] =
+  handle_arch_fault_reply_it
+  handle_arch_fault_reply_cur_thread
+  arch_invoke_irq_control_cur_thread
+  arch_invoke_irq_handler_cur_thread
+  arch_mask_irq_signal_cur_thread
+  handle_reserved_irq_cur_thread
+  handle_hypervisor_fault_cur_thread
+  handle_vm_fault_cur_thread
+  ackInterrupt_underlying_memory_inv
+  resetTimer_underlying_memory_inv
+  arch_mask_irq_signal_arch_state
+  init_arch_objects_arch_state
+  arch_prepare_set_domain_idle_thread
+  arch_prepare_next_domain_valid_idle_etcb
 
 lemma arch_thread_set_ct_in_cur_domain[wp]:
   "arch_thread_set f t \<lbrace>ct_in_cur_domain\<rbrace>"
@@ -433,11 +430,12 @@ crunch arch_prepare_set_domain, arch_prepare_next_domain, arch_post_set_flags, h
   and idle_thread[Arch_assms, wp]: "\<lambda>s. P (idle_thread s)"
 
 (* already proved elsewhere, so the attribute is not picked up in the crunch above *)
-declare handle_spurious_irq_cur_domain[Arch_assms]
-declare handle_spurious_irq_cur_thread[Arch_assms]
-declare arch_prepare_next_domain_cur_domain[Arch_assms]
-declare arch_prepare_set_domain_cur_domain[Arch_assms]
-declare arch_prepare_set_domain_cur_thread[Arch_assms]
+lemmas [Arch_assms] =
+  handle_spurious_irq_cur_domain
+  handle_spurious_irq_cur_thread
+  arch_prepare_next_domain_cur_domain
+  arch_prepare_set_domain_cur_domain
+  arch_prepare_set_domain_cur_thread
 
 crunch handle_spurious_irq
   for pas_refined[Arch_assms, wp]: "pas_refined aag"
@@ -459,14 +457,17 @@ lemma arch_perform_invocation_in_cur_domainE[Arch_assms, wp]:
    -,\<lbrace>\<lambda>_ s. in_cur_domain t s\<rbrace>"
   by (wpsimp simp: arch_perform_invocation_def)
 
-lemmas Syscall_AC_assms = Arch_assms (* extract accumulated assumptions *)
+lemmas [Arch_assms] =
+  handle_event_valid_cur_vcpu
+
+lemmas Syscall_AC_assms = Arch_assms[folded valid_cur_hyp_def] (* extract accumulated assumptions *)
 
 end (* Arch *)
 
 global_interpretation Syscall_AC?: Syscall_AC
 proof goal_cases
   case 1 show ?case
-    by (unfold_locales; (fact AARCH64.Syscall_AC_assms[folded valid_cur_hyp_def])?)
+    by (unfold_locales; (fact AARCH64.Syscall_AC_assms)?)
 qed
 
 end

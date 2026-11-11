@@ -3120,11 +3120,6 @@ lemma s0H_valid_pspace':
     apply ((clarsimp split: if_split_asm)+)[3]
   done
 
-end
-
-
-context begin interpretation Arch .
-
 lemma ksArchState0H[simp]:
   "ksArchState s0H_internal = arch_state0H"
   by (simp add: s0H_internal_def)
