@@ -41,8 +41,9 @@ lemma zero_less_word_size[Arch_assms, simp]:
   "0 < (word_size :: obj_ref)"
   by (simp add: word_size_def)
 
-declare set_mrs_state_hyp_refs_of[Arch_assms]
-declare storeWord_respects[Arch_assms]
+lemmas [Arch_assms] =
+  set_mrs_state_hyp_refs_of
+  storeWord_respects
 
 lemmas Arch_AC_assms = Arch_assms (* extract accumulated assumptions *)
 

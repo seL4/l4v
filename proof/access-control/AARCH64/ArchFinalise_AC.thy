@@ -491,11 +491,12 @@ lemma arch_finalise_cap_respects[Arch_assms, wp]:
              intro: pas_refined_Control_into_is_subject_asid)
   done
 
-declare prepare_thread_delete_st_tcb_at_halted[Arch_assms]
-declare suspend_valid_cur_fpu[Arch_assms]
-declare unbind_notification_valid_cur_fpu[Arch_assms]
-declare finalise_cap_valid_list[Arch_assms]
-declare finalise_cap_replaceable[Arch_assms]
+lemmas [Arch_assms] =
+  prepare_thread_delete_st_tcb_at_halted
+  suspend_valid_cur_fpu
+  unbind_notification_valid_cur_fpu
+  finalise_cap_valid_list
+  finalise_cap_replaceable
 
 lemmas Finalise_AC_assms = Arch_assms (* extract accumulated assumptions *)
 

@@ -42,8 +42,9 @@ lemma zero_less_word_size[Arch_assms, simp]:
   "0 < (word_size :: obj_ref)"
   by (simp add: word_size_def)
 
-declare set_mrs_state_hyp_refs_of[Arch_assms]
-declare storeWord_respects[Arch_assms]
+lemmas [Arch_assms] =
+  set_mrs_state_hyp_refs_of
+  storeWord_respects
 
 lemmas Arch_AC_assms = Arch_assms (* extract accumulated assumptions *)
 
@@ -52,7 +53,7 @@ end (* Arch *)
 global_interpretation Arch_AC?: Arch_AC
 proof goal_cases
   case 1 show ?case
-    by (unfold_locales; (fact ARM.Arch_AC_assms | solves \<open>wp only: ARM.Arch_AC_assms; simp\<close>)?)
+    by (unfold_locales; (fact ARM.Arch_AC_assms)?)
 qed
 
 context Arch begin arch_global_naming
@@ -1023,7 +1024,6 @@ lemma set_thread_state_authorised_arch_inv[Arch_assms,wp]:
 lemmas Arch_AC_2_assms = Arch_assms (* extract accumulated assumptions *)
 
 end (* Arch *)
-
 
 arch_requalify_consts authorised_arch_inv
 
