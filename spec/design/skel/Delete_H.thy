@@ -30,29 +30,24 @@ where
 | "sethelper False s = s"
 
 function
-  finaliseSlot' :: "machine_word \<Rightarrow> bool \<Rightarrow> (bool * capability) kernel_p"
+  cteDelete' :: "machine_word \<Rightarrow> bool \<Rightarrow> unit kernel_p"
 where
- "finaliseSlot' x b s =
-(\<lambda> finaliseSlot.
+ "cteDelete' x b s =
 (\<lambda> cteDelete.
 (\<lambda> reduceZombie.
-#INCLUDE_HASKELL SEL4/Object/CNode.lhs BODY finaliseSlot
+#INCLUDE_HASKELL SEL4/Object/CNode.lhs BODY cteDelete
 )
 (
 #INCLUDE_HASKELL SEL4/Object/CNode.lhs BODY reduceZombie
 )
 )
-(
-#INCLUDE_HASKELL SEL4/Object/CNode.lhs BODY cteDelete
-)
-)
-finaliseSlot' x b s"
+cteDelete' x b s"
 
   by auto
 
 defs
-  finaliseSlot_def:
- "finaliseSlot \<equiv> finaliseSlot'"
+  cteDelete_def:
+ "cteDelete \<equiv> cteDelete'"
 
 #INCLUDE_HASKELL_PREPARSE SEL4/Object/Structures.lhs
 

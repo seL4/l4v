@@ -1512,13 +1512,13 @@ lemma no_orphans_finalise_prop_stuff:
       simp_all add: no_orphans_def all_active_tcb_ptrs_def
                     is_active_tcb_ptr_def all_queued_tcb_ptrs_def)
 
-lemma finaliseSlot_no_orphans[wp]:
+lemma cteDelete_no_orphans':
   "\<lbrace> \<lambda>s. no_orphans s \<and> invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s) \<rbrace>
-    finaliseSlot slot e
+    cteDelete slot e
    \<lbrace> \<lambda>rv s. no_orphans s \<rbrace>"
-  unfolding finaliseSlot_def
+  unfolding cteDelete_def
   apply (rule validE_valid, rule hoare_pre, rule hoare_strengthen_postE, rule use_spec)
-     apply (rule finaliseSlot_invs'[where p=slot and slot=slot and Pr=no_orphans])
+     apply (rule cteDelete'_invs[where p=slot and slot=slot and Pr=no_orphans])
       apply (simp_all add: no_orphans_finalise_prop_stuff)
    apply wpsimp
    apply (auto dest: cte_wp_at_valid_objs_valid_cap')
@@ -1528,11 +1528,7 @@ lemma cteDelete_no_orphans[wp]:
   "\<lbrace> no_orphans and invs' and sch_act_simple and K ex \<rbrace>
    cteDelete ptr ex
    \<lbrace> \<lambda>rv s. no_orphans s \<rbrace>"
-  apply (rule hoare_gen_asm)
-  apply (clarsimp simp: cteDelete_def whenE_def split_def)
-  apply (rule hoare_pre, wp)
-  apply clarsimp
-  done
+  by (wpsimp wp: cteDelete_no_orphans')
 
 lemma cteRevoke_no_orphans[wp]:
   "\<lbrace> \<lambda>s. no_orphans s \<and> invs' s \<and> sch_act_simple s \<rbrace>
