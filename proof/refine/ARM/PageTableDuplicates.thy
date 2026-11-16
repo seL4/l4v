@@ -1734,15 +1734,15 @@ lemma valid_duplicates_finalise_prop_stuff:
   by (simp_all add: no_cte_prop_def finalise_prop_stuff_def arch_finalise_prop_stuff_def
                     setCTE_valid_duplicates' o_def)
 
-lemma finaliseSlot_valid_duplicates'[wp]:
+lemma cteDelete_valid_duplicates'':
   "\<lbrace>\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s
     \<and> (\<not> exposed \<longrightarrow> ex_cte_cap_to' slot s) \<rbrace>
-  finaliseSlot slot exposed
+  cteDelete slot exposed
   \<lbrace>\<lambda>_ s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s \<rbrace>"
-  unfolding finaliseSlot_def
-  apply (rule validE_valid, rule hoare_pre,
-    rule hoare_strengthen_postE, rule use_spec)
-     apply (rule finaliseSlot_invs'[where p=slot and slot=slot and Pr="vs_valid_duplicates' o ksPSpace"])
+  unfolding cteDelete_def
+  apply (rule validE_valid, rule hoare_pre, rule hoare_strengthen_postE, rule use_spec)
+     apply (rule cteDelete'_invs[where p=slot and slot=slot
+                                   and Pr="vs_valid_duplicates' o ksPSpace"])
       apply (simp_all add: valid_duplicates_finalise_prop_stuff)
    apply (wp | simp add: o_def)+
    apply (auto dest: cte_wp_at_valid_objs_valid_cap')
@@ -1753,10 +1753,8 @@ lemma cteDelete_valid_duplicates':
   cteDelete ptr ex
   \<lbrace>\<lambda>rv s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
   apply (rule hoare_gen_asm)
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (rule hoare_pre, wp finaliseSlot_invs)
-   apply (rule valid_validE)
-   apply (rule hoare_post_imp[OF _ finaliseSlot_valid_duplicates'])
+  apply (rule hoare_pre)
+   apply (rule hoare_post_imp[OF _ cteDelete_valid_duplicates''])
    apply simp
   apply simp
   done
@@ -1770,8 +1768,8 @@ lemma cteRevoke_valid_duplicates'[wp]:
        \<and> vs_valid_duplicates' (ksPSpace s)
        \<and> sch_act_simple s \<rbrace>"
   apply (rule cteRevoke_preservation)
-   apply (wp cteDelete_invs' cteDelete_valid_duplicates' cteDelete_sch_act_simple)
-     apply (simp add:cteDelete_def)+
+    apply (wp cteDelete_invs' cteDelete_valid_duplicates' cteDelete_sch_act_simple)
+    apply simp+
   done
 
 lemma mapM_x_storePTE_invalid_whole:
@@ -1821,27 +1819,23 @@ lemma invokeCNode_valid_duplicates'[wp]:
   \<and> valid_cnode_inv' cinv s\<rbrace> invokeCNode cinv
   \<lbrace>\<lambda>_ s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
   apply (case_tac cinv)
-        apply (clarsimp simp add:invokeCNode_def | wp | intro conjI)+
+        apply (clarsimp simp: invokeCNode_def | wp | intro conjI)+
        apply (rule valid_validE)
        apply (rule hoare_post_imp[OF _ cteRevoke_valid_duplicates'])
        apply simp
-      apply (simp add:invs_valid_objs' invs_pspace_aligned')
-     apply (clarsimp simp add:invokeCNode_def | wp | intro conjI)+
-    apply (rule hoare_pre)
-    apply (wp unless_wp | wpc | simp)+
-   apply (simp add:invokeCNode_def)
-   apply (wp getSlotCap_inv hoare_drop_imp
-     |simp add:locateSlot_conv getThreadCallerSlot_def
-     |wpc)+
-  apply (simp add:cteDelete_def invokeCNode_def)
-  apply (wp getSlotCap_inv hoare_drop_imp
-     |simp add:locateSlot_conv getThreadCallerSlot_def
-    whenE_def split_def
-     |wpc)+
-  apply (rule valid_validE)
-   apply (rule hoare_post_imp[OF _ finaliseSlot_valid_duplicates'])
+      apply (simp add: invs_valid_objs' invs_pspace_aligned')
+     apply (clarsimp simp: invokeCNode_def | wp | intro conjI)+
+     apply (rule hoare_pre)
+      apply (wp unless_wp | wpc | simp)+
+    apply (simp add: invokeCNode_def)
+    apply (wp getSlotCap_inv hoare_drop_imp
+           | simp add: locateSlot_conv getThreadCallerSlot_def
+           | wpc)+
+   apply (simp add: invokeCNode_def)
+   apply (rule valid_validE)
+   apply (rule hoare_post_imp[OF _ cteDelete_valid_duplicates''])
    apply simp
-  apply (simp add:invs_valid_objs' invs_pspace_aligned')
+  apply (simp add: invs_valid_objs' invs_pspace_aligned')
   done
 
 lemma getObject_pte_sp:

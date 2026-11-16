@@ -374,25 +374,59 @@ Determine whether the CTE is valid, and has children to be deleted. If a child i
 \subsubsection{Deleting Capabilities}
 \label{sec:object.cnode.ops.delete}
 
-This function deletes the capability in a given slot. If it is the last remaining capability for the given object, the object will be destroyed.
+The "cteDelete" function deletes the capability in a given slot. If it is the last remaining capability for the given object, the object will be destroyed.
 
 The run time of "cteDelete" is unbounded under certain circumstances, so the operation must include preemption points. Specifically, deleting the last capability to a CNode or TCB may recursively call "cteDelete". Keeping the kernel's state consistent during such operations is a complex task.
 
+In most cases, deleting a capability simply involves taking a finalisation action relevant to the capability, and then emptying the slot. The finalisation action is implemented in "finaliseCap", in \autoref{sec:object.objecttype.finalise}. However, if the capability refers to an object that contains slots, i.e. a CNode or TCB, "finaliseCap" will return a Zombie which tracks the slots that still need to be deleted. Deleting these slots is a recursive problem which must be handled carefully.
+
+There are two recursive paths: a tail-recursive call from "cteDelete" to itself, and a mutual recursion between "cteDelete" and "reduceZombie". The tail recursive call acts as a loop which repeatedly tries to empty the target "slot", and only exits when the slot is empty.
+
+The mutual recursion between "cteDelete" and "reduceZombie" is controlled by the "exposed" argument. When "cteDelete" calls "reduceZombie", it propagates its "exposed" argument. However, "reduceZombie" may only recurse back to "cteDelete" when the "exposed" argument is True. At the same time, the recursive call sets "exposed" to False. Consequently, there can only be one level of nesting for each of these functions.
+
+In an unexposed call (when "exposed" is False), the "slot" is always the last slot of the Zombie capability that its exposed caller is reducing.
+
 > cteDelete :: PPtr CTE -> Bool -> KernelP ()
 > cteDelete slot exposed = do
->     (success, info) <- finaliseSlot slot exposed
->     when (exposed || success) $ withoutPreemption $ emptySlot slot info
 
-This helper routine empties a slot. The routine may be called on the same
-slot twice as a result of recursion between "cteDelete" and "reduceZombie",
-thus a check is made as to whether the slot is already empty.
+Load the contents of the slot.
+
+>     cte <- withoutPreemption $ getCTE slot
+
+>     if isNullCap $ cteCap cte then return () else do
+
+Determine whether this is a final capability.
+
+>         final <- withoutPreemption $ isFinalCapability cte
+
+Perform any type-specific finalisation actions associated with the capability.
+
+>         (remainder, info) <- withoutPreemption $
+>                                 finaliseCap (cteCap cte) final False
+
+At this point, the capability can safely be replaced with the returned
+remainder, which is either a "NullCap" or a "Zombie". If this cap is removable, we
+empty the slot, and are finished. If not, we should save the returned cap as a
+potential resume point in the event of preemption, and then attempt to reduce
+further. Once a reduction step is taken we will allow preemption, and then
+continue deleting in this slot, via the tail-recursive call.
 
 Some capabilities require some additional cleanup after the slot has been cleared.
 For example, deleting the final IRQHandlerCap for an IRQ requires clearing the bitmask
-to allow reissue of a new IRQHandlerCap for that IRQ.
+to allow reissue of a new IRQHandlerCap for that IRQ. The value "info" returned by
+"finaliseCap" represents the required cleanup, and is passed on to "emptySlot".
 
-The emptySlot helper takes a Capability argument which represents the required cleanup,
-and calls postCapDeletion to actually perform the cleanup.
+>         if capRemovable remainder slot
+>             then withoutPreemption $ emptySlot slot info
+>             else do
+>                 withoutPreemption $ updateCap slot remainder
+>                 reduceZombie remainder slot exposed
+>                 preemptionPoint
+>                 cteDelete slot exposed
+
+The "emptySlot" helper routine empties a slot. If the slot is already empty, it does nothing.
+It takes a Capability argument which represents the cleanup required after the slot has been
+cleared, and calls "postCapDeletion" to actually perform the cleanup.
 
 > emptySlot :: PPtr CTE -> Capability -> Kernel ()
 > emptySlot slot info = do
@@ -417,49 +451,7 @@ and calls postCapDeletion to actually perform the cleanup.
 
 If the deleted capability is marked as being the leftmost endpoint capability in the tree with a given badge, the next capability to the right in the tree will inherit that property. This is significant only if the next capability is a sibling of the deleted one; otherwise the bit either has no effect or is already set.
 
-This helper routine prepares a slot to be emptied. In most cases, this simply involves taking a finalisation action relevant to the contained capability; that action is implemented in "finaliseCap", in \autoref{sec:object.objecttype.finalise}. However, if the capability contains references to other slots, a Zombie will be returned from "finaliseCap" to indicate this, and the resulting recursive problem must be handled carefully.
-
-The boolean in the return value indicates whether the slot was successfully finalised. When the "exposed" flag is set, this will always be true. The unexposed operation may abort when it encounters a zombie capability that is already pointing at the slot it is in. Zombies are always the final reference to any given object, thus this Zombie must also be the capability that the exposed deletion operation (which is the recursive parent) used to recurse on. This case can be handled by returning control to the recursive parent without taking any action.
-
-The optional IRQ in the return value indicates any IRQ lines whose final IRQ handling capability will be freed by the deletion of the capability in the slot. The 'deletedIRQHandler' function should be called once the slot is empty.
-
-> finaliseSlot :: PPtr CTE -> Bool -> KernelP (Bool, Capability)
-> finaliseSlot slot exposed = do
-
-Load the contents of the slot.
-
->     cte <- withoutPreemption $ getCTE slot
-
->     if isNullCap $ cteCap cte then return (True, NullCap) else do
-
-Determine whether this is a final capability.
-
->         final <- withoutPreemption $ isFinalCapability cte
-
-Perform any type-specific finalisation actions associated with the capability.
-
->         (remainder, info) <- withoutPreemption $
->                                 finaliseCap (cteCap cte) final False
-
-At this point, the capability can safely be replaced with the returned
-remainder, which is either a "NullCap" or a "Zombie". If this cap is removable, we
-are finished finalising the slot. If not, we should save the returned cap as a
-potential resume point in the event of preemption, and then attempt to reduce
-further. Once a reduction step is taken we will allow preemption, and then
-continue finalising in this slot.
-
->         if capRemovable remainder slot then return (True, info) else
->             if not exposed && capCyclicZombie remainder slot
->             then do
->                 withoutPreemption $ updateCap slot remainder
->                 return (False, NullCap)
->             else do
->                 withoutPreemption $ updateCap slot remainder
->                 reduceZombie remainder slot exposed
->                 preemptionPoint
->                 finaliseSlot slot exposed
-
-This helper determines if a capability returned by "finaliseCap" can be removed from its slot. "Zombie" capabilities are only removable if they point to zero slots or only to the slot they are in. For all other object types, "finaliseCap" returns "NullCap", to indicate that the capability is removable.
+The "capRemovable" helper determines if a capability returned by "finaliseCap" can be removed from its slot. "Zombie" capabilities are only removable if they point to zero slots or only to the slot they are in. For all other object types, "finaliseCap" returns "NullCap", to indicate that the capability is removable.
 
 > capRemovable :: Capability -> PPtr CTE -> Bool
 > capRemovable NullCap _ = True
@@ -467,15 +459,7 @@ This helper determines if a capability returned by "finaliseCap" can be removed 
 >     (n == 0) || (n == 1 && slot == slot')
 > capRemovable _ _ = error "finaliseCap should only return Zombie or NullCap"
 
-This helper determines if a capability returned by "finaliseCap" is a cyclic Zombie. If so, unexposed deletion operations should abort.
-
-> capCyclicZombie :: Capability -> PPtr CTE -> Bool
-> capCyclicZombie NullCap _ = False
-> capCyclicZombie (Zombie { capZombiePtr = slot' }) slot =
->     slot == slot'
-> capCyclicZombie _ _ = False
-
-This helper takes a reduction step on an unremovable "Zombie" capability.
+The "reduceZombie" helper takes a reduction step on an unremovable "Zombie" capability.
 
 > reduceZombie :: Capability -> PPtr CTE -> Bool -> KernelP ()
 
@@ -484,7 +468,7 @@ Unremovable "Zombie" capabilities must point to at least one slot.
 > reduceZombie (Zombie { capZombieNumber = 0 }) _ _ =
 >     fail "reduceZombie expected unremovable Zombie"
 
-When the "Zombie" is not exposed, a swap operation is performed, moving the "Zombie" capability into the location it points to. This cannot already be the case, as if it were, the "Zombie" capability itself would be the only exposed capability to itself, and thus the target of the exposed deletion calling for the unexposed one. This in turn requires the "Zombie" to be of size 1, thus removable.
+When the "Zombie" is not exposed, a swap operation is performed, moving the "Zombie" capability into the location it points to. This cannot already be the case. The slot of an unexposed deletion operation is the last slot pointed to by the "Zombie" that the exposed deletion operation (which is the recursive parent) is reducing. If the "Zombie" in the slot pointed to the slot it is in, both would refer to the same object. Zombies are always the final reference to any given object, so they would be the same capability, and the slot would be both the first and the last slot it points to. This in turn requires the "Zombie" to be of size 1, thus removable.
 
 > reduceZombie (Zombie { capZombiePtr = ptr }) slot False = do
 >     assert (ptr /= slot) "Cyclic zombie passed to unexposed reduceZombie."
@@ -518,7 +502,7 @@ When the Zombie is exposed, the reduction operation deletes the contents of one 
 
 > reduceZombie _ _ _ = fail "reduceZombie expected Zombie"
 
-In some cases we call for the deletion of a capability which we know can be deleted without recursion. For this case we have a non-preemptible way of calling the delete operation. For technical reasons this is done here by unfolding the definitions of "cteDelete" and "finaliseSlot".
+In some cases we call for the deletion of a capability which we know can be deleted without recursion. For this case we have a non-preemptible way of calling the delete operation. For technical reasons this is done here by unfolding the definition of "cteDelete".
 
 > cteDeleteOne :: PPtr CTE -> Kernel ()
 > cteDeleteOne slot = do
@@ -840,5 +824,3 @@ This helper function is used to load the capability transfer data from an IPC bu
 >             ctReceiveRoot = CPtr w0,
 >             ctReceiveIndex = CPtr w1,
 >             ctReceiveDepth = fromIntegral w2 }
-
-

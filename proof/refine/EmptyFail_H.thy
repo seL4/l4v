@@ -122,8 +122,8 @@ crunch setExtraBadge, cteInsert
 crunch lookupTargetSlot, ensureEmptySlot, lookupSourceSlot, lookupPivotSlot
   for (empty_fail) empty_fail[intro!, wp, simp]
 
-lemmas finalise_spec_empty_fail_induct =
-  finaliseSlot'.induct[where P="\<lambda>sl exp s. spec_empty_fail (finaliseSlot' sl exp) s"]
+lemmas cteDelete_spec_empty_fail_induct =
+  cteDelete'.induct[where P="\<lambda>sl exp s. spec_empty_fail (cteDelete' sl exp) s"]
 
 lemma spec_empty_fail_If:
   "\<lbrakk> P \<Longrightarrow> spec_empty_fail f s; \<not> P \<Longrightarrow> spec_empty_fail g s \<rbrakk>
@@ -254,14 +254,14 @@ crunch finaliseCap, preemptionPoint, capSwapForDelete
   for (empty_fail) empty_fail[intro!, wp, simp]
   (wp: empty_fail_catch simp: Let_def)
 
-lemma finaliseSlot_spec_empty_fail:
+lemma cteDelete_spec_empty_fail:
   notes spec_empty_fail_bindE'[rotated, wp_split]
-  shows "spec_empty_fail (finaliseSlot x b) s"
-unfolding finaliseSlot_def
-proof (induct rule: finalise_spec_empty_fail_induct)
-  case (1 x b s)
+  shows "spec_empty_fail (cteDelete slot exposed) s"
+unfolding cteDelete_def
+proof (induct rule: cteDelete_spec_empty_fail_induct)
+  case (1 slot exposed s)
   show ?case
-  apply (subst finaliseSlot'_simps_ext)
+  apply (subst cteDelete'_simps_ext)
   apply (simp only: split_def Let_def K_bind_def fun_app_def)
   apply (wp spec_empty_whenE' spec_empty_fail_If | wpc
          | rule 1[unfolded Let_def K_bind_def split_def fun_app_def,
@@ -270,11 +270,8 @@ proof (induct rule: finalise_spec_empty_fail_induct)
   done
 qed
 
-lemmas finaliseSlot_empty_fail[intro!, wp, simp] =
-       finaliseSlot_spec_empty_fail[THEN use_spec_empty_fail]
-
-crunch cteDelete
-  for (empty_fail) empty_fail[intro!, wp, simp]
+lemmas cteDelete_empty_fail[intro!, wp, simp] =
+       cteDelete_spec_empty_fail[THEN use_spec_empty_fail]
 
 lemma cteRevoke_spec_empty_fail:
   notes spec_empty_fail_bindE'[wp_split]
