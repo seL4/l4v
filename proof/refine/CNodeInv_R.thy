@@ -6659,15 +6659,8 @@ lemma zombie_alignment_oddity:
   done
 
 text \<open>
-  @{const cteDelete} is simpler than its abstract specification @{const rec_del}.
-  In particular, @{const cteDelete} has no check for cyclic zombies in the finalisation loop.
-
-  In an unexposed call, if the slot contains a cyclic zombie that is not removable,
-  \<^item> @{const rec_del} leaves that zombie in the slot and returns to the caller.
-  \<^item> @{const cteDelete} carries on to @{const reduceZombie}, where it would fail
-    the assertion that the zombie is not cyclic.
-
-  In the following, we show that this situation never occurs.
+  In an unexposed call, @{const reduceZombie} asserts that the zombie is not cyclic. In the
+  following, we show that the assertion holds.
 
   An unexposed call to @{const cteDelete} only comes from an exposed @{const reduceZombie}, where
   @{const reduceZombie} calls @{const cteDelete} on the last slot covered by some zombie. The
@@ -6700,7 +6693,7 @@ lemma unexposed_cyclic_zombie_removeable:
       \<and> cte_wp_at ((=) cap) slot s
       \<and> (fin \<longrightarrow> is_final_cap' cap s)\<rbrace>
    finalise_cap cap fin
-   \<lbrace>\<lambda>rv s. cap_cyclic_zombie (fst rv) slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
+   \<lbrace>\<lambda>rv s. first_cslot_of (fst rv) = slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
 proof (rule hoare_name_pre_state, elim conjE)
   fix s :: "'z state"
   assume invs: "invs s"
@@ -6727,10 +6720,10 @@ proof (rule hoare_name_pre_state, elim conjE)
       by (clarsimp simp: cte_wp_at_caps_of_state)
   qed
   \<comment> \<open>If it is the zombie, and it is in its own first slot, that is its only slot\<close>
-  have removeable: "cap_removeable cap slot" if "cap_cyclic_zombie cap slot"
+  have removeable: "cap_removeable cap slot" if "is_zombie cap" "first_cslot_of cap = slot"
   proof -
     from that slot have "p \<in> obj_refs cap"
-      by (auto simp: cap_cyclic_zombie_def split: cap.splits)
+      by (auto simp: is_cap_simps)
     then have "cap = ?z"
       by (rule same)
     moreover
@@ -6738,18 +6731,18 @@ proof (rule hoare_name_pre_state, elim conjE)
       by (auto dest: cte_wp_valid_cap)
     ultimately
     show ?thesis
-      using that slot by (auto dest: nat_to_cref_replicate_Zombie)
+      using that(2) slot by (auto dest: nat_to_cref_replicate_Zombie[OF sym])
   qed
   show "\<lbrace>(=) s\<rbrace>
         finalise_cap cap fin
-        \<lbrace>\<lambda>rv s. cap_cyclic_zombie (fst rv) slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
+        \<lbrace>\<lambda>rv s. first_cslot_of (fst rv) = slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
   proof (cases "is_zombie cap")
     case True
     \<comment> \<open>finalising a Zombie returns it\<close>
     then obtain r b m where "cap = cap.Zombie r b m"
       by (auto simp: is_cap_simps)
     with removeable show ?thesis
-      by (wpsimp simp: cap_cyclic_zombie_def)
+      by (wpsimp simp: is_cap_simps)
   next
     case False
     with same have "p \<notin> obj_refs cap"
@@ -6796,13 +6789,8 @@ lemma rec_del_ReduceZombie_zombie_end_slot:
   unfolding zombie_end_slot_def split_paired_Ex
   by (rule reduce_zombie_cap_somewhere)
 
-text \<open>
-  @{const cteDelete} has no separate function for the finalisation loop. It empties the slot
-  itself when it finds that the cap is removeable. So both @{const CTEDeleteCall} and
-  @{const FinaliseSlotCall} correspond to @{const cteDelete}.\<close>
 primrec rec_del_concrete :: "rec_del_call \<Rightarrow> unit kernel_p set" where
   "rec_del_concrete (CTEDeleteCall ptr ex) = {cteDelete (cte_map ptr) ex}"
-| "rec_del_concrete (FinaliseSlotCall ptr ex) = {cteDelete (cte_map ptr) ex}"
 | "rec_del_concrete (ReduceZombieCall cap slot ex)
      = (if red_zombie_will_fail cap then {} else
        (\<lambda>cap. reduceZombie cap (cte_map slot) ex) ` {cap'. cap_relation cap cap'})"
@@ -6832,25 +6820,10 @@ lemma cap_relation_removables:
       apply (clarsimp simp: cte_map_replicate)+
   done
 
-text \<open>@{const empty_slot} does nothing if the slot is already empty.\<close>
-lemma empty_slot_NullCap_corres:
-  "corres dc (cte_wp_at ((=) cap.NullCap) slot) \<top> (empty_slot slot info) (return ())"
-  unfolding empty_slot_def
-  apply (rule corres_guard_imp)
-    apply (rule corres_symb_exec_l_Ex[where Q="\<lambda>cap _. cap = cap.NullCap"])
-    apply (rule_tac F="cap = cap.NullCap" in corres_req; simp)
-   apply (fastforce simp: in_get_cap_cte_wp_at)
-  apply simp
-  done
-
 lemma spec_corres_add_asm:
   "spec_corres s r P Q f g \<Longrightarrow> spec_corres s r (P and F) Q f g"
   unfolding spec_corres_def
   by corres
-
-lemma spec_corres_gen_asm:
-  "(F \<Longrightarrow> spec_corres s r P P' f g) \<Longrightarrow> spec_corres s r (P and (\<lambda>s. F)) P' f g"
-  by (cases F; simp add: spec_corres_def)
 
 lemma spec_corres_gen_asm2:
   "(F \<Longrightarrow> spec_corres s r Q P' f g) \<Longrightarrow> spec_corres s r Q (P' and (\<lambda>s. F)) f g"
@@ -6877,13 +6850,6 @@ crunch reduceZombie
 sublocale reduceZombie: gen_typ_at_props' "reduceZombie cap slot x"
   by typ_at_props'
 
-text \<open>
-  When @{term args} is @{const FinaliseSlotCall}, we take the abstract side to be the
-  @{const CTEDeleteCall} that called it, so that it includes both the finalisation loop and the
-  @{const empty_slot} if the loop succeeded in finding a removable cap. That case of the induction
-  is where we refine to the loop of @{const cteDelete}. The @{const CTEDeleteCall} case then
-  follows immediately.
-\<close>
 lemma rec_del_corres:
   "\<forall>C \<in> rec_del_concrete args.
    spec_corres s (dc \<oplus> dc)
@@ -6894,7 +6860,7 @@ lemma rec_del_corres:
             and (\<lambda>s. \<not> exposed_rdcall args \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall args) s)
             and (\<lambda>s. case args of
                         ReduceZombieCall cap sl ex \<Rightarrow>
-                          (\<forall>t\<in>obj_refs cap. halted_if_tcb t s) \<and> (\<not> ex \<longrightarrow> \<not> cap_cyclic_zombie cap sl)
+                          (\<forall>t\<in>obj_refs cap. halted_if_tcb t s) \<and> (\<not> ex \<longrightarrow> first_cslot_of cap \<noteq> sl)
                       | _ \<Rightarrow> \<not> exposed_rdcall args \<longrightarrow> zombie_end_slot (slot_rdcall args) s))
       (invs' and sch_act_simple and cte_at' (cte_map (slot_rdcall args)) and
        (\<lambda>s. \<not> exposed_rdcall args \<longrightarrow> ex_cte_cap_to' (cte_map (slot_rdcall args)) s)
@@ -6903,34 +6869,23 @@ lemma rec_del_corres:
                             \<and> ((cte_wp_at' (\<lambda>cte. cteCap cte = cp') (cte_map sl))
                                  and (\<lambda>s. \<not> capRemovable cp' (cte_map sl))) s
                   | _ \<Rightarrow> True))
-      (rec_del (case args of FinaliseSlotCall slot exposed \<Rightarrow> CTEDeleteCall slot exposed | _ \<Rightarrow> args))
-      C"
+      (rec_del args) C"
 proof (induct args s rule: rec_del.induct,
        simp_all only: rec_del_concrete_empty red_zombie_will_fail.simps ball_simps(5))
   case (1 slot exposed)
-  from "1.hyps" show ?case
-    by simp
-next
-  case (2 slot exposed)
   show ?case
-    apply (simp only: rec_del_concrete_unfold rec_del_call.case cteDelete_def)
-    apply (subst rec_del_simps_ext(1), subst rec_del_simps_ext(2))
+    apply (simp only: rec_del_concrete_unfold cteDelete_def)
+    apply (subst rec_del_simps_ext)
     apply (subst cteDelete'_simps_ext)
     apply (fold reduceZombie_def[unfolded cteDelete_def])
     apply (unfold fun_app_def unlessE_whenE K_bind_def split_def)
-    apply (simp only: bindE_assoc if_distrib[where f="\<lambda>m. m >>=E g" for g] returnOk_bindE
-                      fst_conv snd_conv simp_thms)
     apply (rule spec_corres_guard_imp)
       apply (rule spec_corres_splitE')
          apply simp
          apply (rule get_cap_corres)
         apply (rule spec_corres_if)
           apply auto[1]
-         \<comment> \<open>the slot is empty: @{const empty_slot} does nothing\<close>
-         apply (rule drop_spec_corres)
-         apply (simp add: liftME_def[symmetric])
-         apply (simp add: returnOk_liftE)
-         apply (rule empty_slot_NullCap_corres)
+         apply (rule drop_spec_corres, rule corres_trivial, simp add: returnOk_def)
         apply (rule spec_corres_splitE')
            apply simp
            apply (rule isFinalCapability_corres[where ptr=slot])
@@ -6948,28 +6903,22 @@ next
              apply (rule spec_corres_if)
                apply assumption
               apply (rule drop_spec_corres)
-              apply (simp add: liftME_def[symmetric])
+              apply simp
               apply (rule emptySlot_corres, erule conjunct2)
-             \<comment> \<open>the cyclic Zombie check never fires\<close>
-             apply (rule_tac F="\<not> exposed \<longrightarrow> \<not> cap_cyclic_zombie (fst rvb) slot"
-                       in spec_corres_gen_asm)
-             apply (simp (no_asm_simp) only: if_False simp_thms cong: rev_conj_cong)
              apply (rule spec_corres_splitE')
                 apply simp
                 apply (rule updateCap_corres, erule conjunct1)
                 apply (case_tac "fst rvb", auto simp: gen_isCap_simps is_cap_simps)[1]
                apply (rule spec_corres_splitE)
-                  apply (rule bspec [OF "2.hyps"(1), unfolded fun_app_def rec_del_call.case],
-                         (assumption | fastforce)+)
+                  apply (rule bspec [OF "1.hyps"(1), unfolded fun_app_def], assumption+)
                   apply (case_tac "fst rvb", simp_all add: gen_isCap_simps is_cap_simps)[1]
                    apply (rename_tac nat)
                    apply (case_tac nat, simp_all)[1]
                   apply clarsimp
                  apply (rule spec_corres_splitE'[OF preemptionPoint_corres])
-                   apply (rule "2.hyps"(2)[unfolded fun_app_def rec_del_concrete_unfold
-                                                    rec_del_call.case rec_del_simps_ext(1)
-                                                    cteDelete_def split_def K_bind_def],
-                          (assumption | fastforce)+)
+                   apply (rule "1.hyps"(2)[unfolded fun_app_def rec_del_concrete_unfold
+                                                    cteDelete_def],
+                          assumption+)
                   apply (wp preemption_point_inv')[1]
                    apply (clarsimp simp: zombie_end_slot_def)+
                  apply (wp preemptionPoint_invR)
@@ -7003,7 +6952,7 @@ next
                                       \<and> emptyable slot s
                                       \<and> (\<forall>t\<in>obj_refs (fst fin). halted_if_tcb t s)
                                       \<and> (\<not> exposed \<longrightarrow>
-                                          (cap_cyclic_zombie (fst fin) slot
+                                          (first_cslot_of (fst fin) = slot
                                             \<longrightarrow> cap_removeable (fst fin) slot)
                                           \<and> zombie_end_slot slot s
                                           \<and> (is_zombie rv \<longrightarrow> fst fin = rv))"
@@ -7053,7 +7002,7 @@ next
     apply ((clarsimp | rule conjI)+)[1]
     done
 next
-  case (3 ptr bits n slot)
+  case (2 ptr bits n slot)
   show ?case
     apply simp
     apply (rule drop_spec_corres)
@@ -7072,7 +7021,7 @@ next
       apply (rule TrueI)
      apply assumption
     apply (rule_tac F="(ptr, replicate (zombie_cte_bits bits) False) \<noteq> slot" in corres_req)
-     apply (clarsimp simp: cap_cyclic_zombie_def)
+     apply clarsimp
     apply (rule_tac F="ptr \<noteq> cte_map slot" in corres_req)
      apply (elim conjE exE)
      apply (frule cte_wp_valid_cap, clarsimp)
@@ -7081,7 +7030,7 @@ next
          apply (erule cte_wp_at_weakenE, simp)
         apply clarsimp+
      apply (simp add: cte_map_replicate)
-    apply (simp add: liftM_def liftME_def[symmetric])
+    apply (simp add: liftM_def)
     apply (simp add: liftE_bindE)
     apply (rule corres_symb_exec_r [OF _ getCTE_sp])
       apply (rename_tac cte)
@@ -7115,11 +7064,11 @@ next
     done
 next
   note if_cong [cong] option.case_cong [cong]
-  case (4 ptr bits n slot)
+  case (3 ptr bits n slot)
   let ?target = "(ptr, nat_to_cref (zombie_cte_bits bits) n)"
-  note hyps = "4.hyps"[simplified rec_del_concrete_unfold rec_del_call.case]
+  note hyps = "3.hyps"[simplified rec_del_concrete_unfold]
   show ?case
-    apply (simp only: rec_del_concrete_unfold rec_del_call.case cap_relation.simps)
+    apply (simp only: rec_del_concrete_unfold cap_relation.simps)
     apply (simp add: reduceZombie_def Let_def
                      liftE_bindE
                 del: inf_apply)
@@ -7164,15 +7113,13 @@ next
                                       \<and> capZombiePtr cp \<noteq> cte_map slot)"
                       in corres_gen_asm2)
           apply (rule_tac P="invs and cte_wp_at (\<lambda>c. c = new_cap) slot
-                                and cte_wp_at (\<lambda>c. c = cap.NullCap \<or> \<not> False \<and> is_zombie c
-                                                    \<and> ?target \<in> fst_cte_ptrs c) ?target"
+                                and cte_wp_at (\<lambda>c. c = cap.NullCap) ?target"
                      and  P'="invs' and sch_act_simple
                                     and cte_wp_at' (\<lambda>c. c = ourCTE) (cte_map slot)
                                     and cte_at' (cte_map ?target)"
                      in corres_inst)
           apply (erule disjE)
            apply (case_tac new_cap, simp_all split del: if_split)[1]
-           apply (simp add: liftME_def[symmetric])
            apply (rule stronger_corres_guard_imp)
              apply (rule corres_symb_exec_r)
                 apply (rule_tac F="cteCap endCTE = capability.NullCap"
@@ -7191,34 +7138,23 @@ next
            apply (clarsimp simp: cte_wp_at_ctes_of)
            apply (frule cte_wp_valid_cap[unfolded cte_wp_at_eq_simp], clarsimp)
            apply (drule cte_wp_at_norm[where p="?target"], clarsimp)
-           apply (erule disjE)
-            apply (drule(1) pspace_relation_cte_wp_at
-                                [OF state_relation_pspace_relation],
-                   clarsimp+)
-            apply (clarsimp simp: cte_wp_at_ctes_of)
-           apply (clarsimp simp: is_cap_simps fst_cte_ptrs_def
-                                 cte_wp_at_ctes_of)
-           apply (frule cte_at_cref_len [rotated, OF cte_at_replicate_zbits])
-            apply (fastforce simp add: cte_wp_at_caps_of_state)
-           apply clarsimp
-           apply (drule(1) nat_to_cref_replicate_Zombie)
-            apply simp
-           apply (clarsimp simp: capRemovable_def cte_wp_at_def)
-           apply (drule(1) zombies_finalD2, clarsimp+)
-           apply (simp add: is_cap_simps)
+           apply (drule(1) pspace_relation_cte_wp_at
+                               [OF state_relation_pspace_relation],
+                  clarsimp+)
+           apply (clarsimp simp: cte_wp_at_ctes_of)
           apply (erule disjE)
            apply (case_tac new_cap, simp_all split del: if_split)[1]
            apply (simp add: assertE_def returnOk_def)
           apply (elim exE conjE)
           apply (case_tac new_cap, simp_all)[1]
           apply (clarsimp simp add: is_zombie_def)
-          apply (simp add: assertE_def liftME_def[symmetric]
+          apply (simp add: assertE_def
                         split del: if_split)
           apply (rule corres_req[rotated], subst if_P, assumption)
            apply (simp add: returnOk_def)
           apply (clarsimp simp: zombie_alignment_oddity cte_map_replicate)
          apply (wp get_cap_cte_wp_at getCTE_wp' rec_del_cte_at
-                   rec_del_invs rec_del_delete_cases)+
+                   rec_del_invs rec_del_deletes)+
       apply (rule hoare_strengthen_postE_R)
        apply (rule_tac P="\<lambda>cp. cp = Zombie ptr (zbits_map bits) (Suc n)"
                     in cteDelete_cte_wp_at_invs[where p="cte_map slot"])
@@ -7265,9 +7201,7 @@ lemma cteDelete_corres:
       (cap_delete ptr) (cteDelete (cte_map ptr) True)"
   unfolding cap_delete_def
   using rec_del_corres[where args="CTEDeleteCall ptr True"]
-  apply (simp add: liftME_def[symmetric])
-  apply (erule use_spec_corres)
-  done
+  by simp (erule use_spec_corres)
 
 end (* CNodeInv_R *)
 

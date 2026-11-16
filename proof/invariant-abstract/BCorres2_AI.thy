@@ -270,39 +270,33 @@ lemmas rec_del_simps_ext =
     rec_del.simps [THEN ext[where f="rec_del args" for args]]
 
 lemma rec_del_s_bcorres[wp]:
-notes rec_del.simps[simp del]
-shows
-"s_bcorres (rec_del c) (rec_del c) s"
-  proof (induct s rule: rec_del.induct, simp_all only: fail_s_bcorres_underlying rec_del_simps_ext(5-))
-
-  case (1 slot exposed s) show ?case
-    apply (simp add: rec_del.simps)
-    apply wp
-    apply (simp split: prod.splits  | intro impI conjI allI)+
-    apply (wp drop_sbcorres_underlying)[1]
-    apply (wp "1")
-    done
-
-  next
-  case (2 slot exposed s)
-
+  notes rec_del.simps[simp del]
+  shows "s_bcorres (rec_del c) (rec_del c) s"
+proof (induct s rule: rec_del.induct,
+       simp_all only: fail_s_bcorres_underlying rec_del_simps_ext(4-))
+  case (1 slot exposed s)
   show ?case
     apply (simp add: rec_del.simps)
-    apply (wp "2" | wpc | simp split: prod.splits | intro impI conjI allI | (rule ssubst[rotated, where s="fst x" for x], rule "2",simp+) | wp (once) drop_sbcorres_underlying)+
+    apply (wp "1"
+           | wpc
+           | simp split: prod.splits
+           | intro impI conjI allI
+           | (rule ssubst[rotated, where s="fst x" for x], rule "1",simp+)
+           | wp (once) drop_sbcorres_underlying)+
     done
-  next
-  case (3 slot exposed s)
+next
+  case (2 slot exposed s)
   show ?case
     apply (simp add: rec_del.simps)
     apply (wp | wp (once) drop_sbcorres_underlying)+
     done
-  next
-  case (4 slot exposed s)
+next
+  case (3 slot exposed s)
   show ?case
     apply (simp add: rec_del.simps)
-    apply (simp add: in_monad | wp "4" | intro impI conjI | wp (once) drop_sbcorres_underlying)+
+    apply (simp add: in_monad | wp "3" | intro impI conjI | wp (once) drop_sbcorres_underlying)+
     done
-  qed
+qed
 
 
 lemmas rec_del_bcorres[wp] = use_sbcorres_underlying[OF rec_del_s_bcorres]
@@ -312,10 +306,7 @@ lemma cap_delete_bcorres'[wp]:
     "\<And>r ra. bcorres (finalise_cap r ra :: 'a::state_ext state \<Rightarrow> _) (finalise_cap r ra)"
   shows "bcorres (cap_delete slot :: 'a state \<Rightarrow> _) (cap_delete slot)"
   unfolding cap_delete_def
-  apply wp
-  apply (simp add: returnOk_bcorres_underlying)
-  apply (wp rec_del_bcorres)
-  done
+  by (wp rec_del_bcorres)
 
 lemma cap_revoke_s_bcorres:
   shows

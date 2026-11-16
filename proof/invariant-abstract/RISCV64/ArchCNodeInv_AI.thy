@@ -545,10 +545,9 @@ termination rec_del by (rule rec_del_termination)
 
 context Arch begin arch_global_naming
 
-lemma post_cap_delete_pre_is_final_cap':
-  "\<And>s.
-       \<lbrakk> caps_of_state s slot = Some cap; is_final_cap' cap s; cap_cleanup_opt cap \<noteq> NullCap\<rbrakk>
-       \<Longrightarrow> post_cap_delete_pre (cap_cleanup_opt cap) ((caps_of_state s)(slot \<mapsto> NullCap))"
+lemma post_cap_delete_pre_is_final_cap'[Arch_assms]:
+  "\<lbrakk> invs s; caps_of_state s slot = Some cap; is_final_cap' cap s; cap_cleanup_opt cap \<noteq> NullCap \<rbrakk>
+   \<Longrightarrow> post_cap_delete_pre (cap_cleanup_opt cap) ((caps_of_state s)(slot \<mapsto> NullCap))"
   apply (clarsimp simp: cap_cleanup_opt_def cte_wp_at_def post_cap_delete_pre_def
                       split: cap.split_asm if_split_asm
                       elim!: ranE dest!: caps_of_state_cteD)
@@ -557,244 +556,26 @@ lemma post_cap_delete_pre_is_final_cap':
   apply (clarsimp simp: arch_cap_cleanup_opt_def arch_post_cap_delete_pre_def)
   done
 
-lemma rec_del_invs'':
-  notes Inr_in_liftE_simp[simp del]
-  assumes set_cap_Q[wp]: "\<And>cap p. \<lbrace>Q and invs\<rbrace> set_cap cap p \<lbrace>\<lambda>_.Q\<rbrace>"
-  assumes empty_slot_Q[wp]: "\<And>slot free_irq. \<lbrace>Q and invs\<rbrace> empty_slot slot free_irq\<lbrace>\<lambda>_.Q\<rbrace>"
-  assumes finalise_cap_Q[wp]: "\<And>cap final. \<lbrace>Q and invs\<rbrace> finalise_cap cap final \<lbrace>\<lambda>_.Q\<rbrace>"
-  assumes cap_swap_for_delete_Q[wp]: "\<And>a b. \<lbrace>Q and invs and cte_at a and cte_at b and K (a \<noteq> b)\<rbrace>
-                                              cap_swap_for_delete a b
-                                             \<lbrace>\<lambda>_.Q\<rbrace>"
-  assumes preemption_point_Q: "\<And>cap final. \<lbrace>Q and invs\<rbrace> preemption_point \<lbrace>\<lambda>_.Q\<rbrace>"
-  shows
-  "s \<turnstile> \<lbrace>Q and invs and valid_rec_del_call call
-           and (\<lambda>s. \<not> exposed_rdcall call
-                       \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {})
-                                (slot_rdcall call) s)
-           and emptyable (slot_rdcall call)
-           and (\<lambda>s. case call of ReduceZombieCall cap sl ex \<Rightarrow>
-                               \<not> cap_removeable cap sl
-                               \<and> (\<forall>t\<in>obj_refs cap. halted_if_tcb t s)
-                        | _ \<Rightarrow> True)\<rbrace>
-         rec_del call
-       \<lbrace>\<lambda>rv s. Q s \<and> invs s \<and>
-               (case call of FinaliseSlotCall sl x \<Rightarrow>
-                             ((fst rv \<or> x) \<longrightarrow> cte_wp_at (replaceable s sl cap.NullCap) sl s)
-                             \<and> (snd rv \<noteq> NullCap \<longrightarrow>
-                                   post_cap_delete_pre (snd rv) ((caps_of_state s) (sl \<mapsto> cap.NullCap)))
-                          | ReduceZombieCall cap sl x \<Rightarrow>
-                             (\<not> x \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) sl s)
-                          | _ \<Rightarrow> True) \<and>
-               emptyable (slot_rdcall call) s\<rbrace>,
-       \<lbrace>\<lambda>rv. Q and invs\<rbrace>"
-proof (induct rule: rec_del.induct,
-       simp_all only: rec_del_fails)
-  case (1 slot exposed s)
-  show ?case
-    apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply wp
-     apply (simp(no_asm))
-     apply (wp empty_slot_invs empty_slot_emptyable)[1]
-    apply (rule hoare_pre_spec_validE)
-     apply (rule spec_strengthen_postE, unfold slot_rdcall.simps)
-      apply (rule "1.hyps"[simplified rec_del_call.simps slot_rdcall.simps])
-     apply clarsimp
-     apply (auto simp: cte_wp_at_caps_of_state)
-    done
-next
-  case (2 slot exposed s)
-  show ?case
-    apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply (rule split_spec_bindE[rotated])
-     apply (rule drop_spec_validE, simp)
-     apply (rule get_cap_sp)
-    apply (rule hoare_pre_spec_validE)
-     apply (wp replace_cap_invs | simp)+
-        apply (erule finalise_cap_not_reply_master)
-       apply (wp "2.hyps")
-         apply (wp preemption_point_Q | simp)+
-         apply (wp preemption_point_inv, simp+)
-         apply (wp preemption_point_Q)
-         apply ((wp preemption_point_inv irq_state_independent_A_conjI irq_state_independent_AI
-                    emptyable_irq_state_independent invs_irq_state_independent
-               | simp add: valid_rec_del_call_def irq_state_independent_A_def)+)[1]
-        apply (simp(no_asm))
-        apply (rule spec_strengthen_postE)
-        apply (rule "2.hyps"[simplified rec_del_call.simps slot_rdcall.simps conj_assoc], assumption+)
-       apply (simp add: cte_wp_at_eq_simp
-                | wp replace_cap_invs set_cap_sets final_cap_same_objrefs
-                     set_cap_cte_cap_wp_to hoare_weak_lift_imp
-                | erule finalise_cap_not_reply_master)+
-       apply (wp hoare_vcg_const_Ball_lift)+
-      apply (rule hoare_strengthen_post)
-       apply (rule_tac Q="\<lambda>fin s. Q s \<and> invs s \<and> replaceable s slot (fst fin) rv
-                                 \<and> cte_wp_at ((=) rv) slot s \<and> s \<turnstile> (fst fin)
-                                 \<and> ex_cte_cap_wp_to (appropriate_cte_cap rv) slot s
-                                 \<and> emptyable slot s
-                                 \<and> (\<forall>t\<in>obj_refs (fst fin). halted_if_tcb t s)"
-                  in hoare_vcg_conj_lift)
-        apply (wp finalise_cap_invs[where slot=slot]
-                  finalise_cap_replaceable[where sl=slot]
-                  finalise_cap_makes_halted[where slot=slot])[1]
-       apply (rule finalise_cap_cases[where slot=slot])
-      apply (clarsimp simp: cte_wp_at_caps_of_state)
-      apply (erule disjE)
-       apply clarsimp
-       apply (rule post_cap_delete_pre_is_final_cap', clarsimp+)
-      apply (rule conjI)
-       apply clarsimp
-       apply (subst replaceable_def)
-       apply (clarsimp simp: is_cap_simps tcb_cap_valid_NullCapD
-                             no_cap_to_obj_with_diff_ref_Null gen_obj_refs_eq
-                        del: disjCI)
-       apply (thin_tac "appropriate_cte_cap a = appropriate_cte_cap b" for a b)
-       apply (rule conjI)
-        apply (clarsimp simp: replaceable_def)
-        apply (erule disjE)
-         apply (simp only: zobj_refs.simps mem_simps)
-        apply clarsimp+
-       subgoal
-         apply (drule sym, simp)
-         apply (drule sym, simp)
-         apply clarsimp
-         apply (simp add: unat_eq_0)
-         apply (drule of_bl_eq_0)
-          apply (drule zombie_cte_bits_less, simp add: word_bits_def)
-         by (clarsimp simp: cte_wp_at_caps_of_state)
-      apply (drule_tac s="appropriate_cte_cap c" for c in sym)
-      apply (clarsimp simp: is_cap_simps appropriate_Zombie gen_obj_refs_eq)
-     apply (simp add: is_final_cap_def)
-     apply wp
-    apply (clarsimp simp: cte_wp_at_eq_simp)
-    apply (rule conjI)
-     apply (clarsimp simp: cte_wp_at_caps_of_state replaceable_def)
-    apply (frule cte_wp_at_valid_objs_valid_cap, clarsimp+)
-    apply (frule invs_valid_asid_table)
-    apply (frule invs_sym_refs)
-    apply (clarsimp simp: invs_def valid_state_def
-                          invs_valid_objs invs_psp_aligned)
-    apply (drule(1) if_unsafe_then_capD, clarsimp+)
-    done
-next
-  have replicate_helper:
-    "\<And>x n. True \<in> set x \<Longrightarrow> replicate n False \<noteq> x"
-   by (clarsimp simp: replicate_not_True)
-  case (3 ptr bits n slot s)
-  show ?case
-    apply simp
-    apply wp+
-    apply clarsimp
-    apply (rule context_conjI')
-     apply (rule context_conjI')
-      apply (rule conjI)
-       apply (erule zombie_is_cap_toE2)
-        apply simp+
-      apply (clarsimp simp: halted_emptyable)
-      apply (rule conjI, clarsimp simp: cte_wp_at_caps_of_state)
-       apply (erule tcb_valid_nonspecial_cap)
-         apply fastforce
-        apply (clarsimp simp: ran_tcb_cap_cases is_cap_simps
-                       split: Structures_A.thread_state.splits)
-       apply (clarsimp simp: is_cap_simps)
-      apply (rule conjI)
-       apply (drule cte_wp_valid_cap, clarsimp)
-       apply (frule cte_at_nat_to_cref_zbits [where m=0], simp)
-       apply (rule cte_wp_at_not_reply_master)
-          apply (simp add: replicate_helper tcb_cnode_index_def)
-         apply (subst(asm) nat_to_cref_0_replicate)
-          apply (simp add: zombie_cte_bits_less)
-         apply assumption
-        apply clarsimp
-       apply (simp add: invs_def valid_state_def)
-      apply (clarsimp simp: cte_wp_at_caps_of_state is_cap_simps)
-     apply (erule cte_wp_at_weakenE | clarsimp)+
-    done
-next
-  have nat_helper:
-    "\<And>x n. \<lbrakk> x < Suc n; x \<noteq> n \<rbrakk> \<Longrightarrow> x < n"
-    by (simp add: le_simps)
-  case (4 ptr bits n slot s)
-  show ?case
-    apply simp
-    apply (rule hoare_pre_spec_validE)
-     apply (wp replace_cap_invs | simp add: is_cap_simps)+
-      apply (rule_tac Q'="\<lambda>rv s. Q s \<and> invs s \<and> cte_wp_at (\<lambda>cap. cap = rv) slot s
-                             \<and> cte_wp_at (\<lambda>cap. cap = cap.NullCap
-                                        \<or> \<not> False \<and> is_zombie cap
-                                            \<and> (ptr, nat_to_cref (zombie_cte_bits bits) n)
-                                                 \<in> fst_cte_ptrs cap)
-                                    (ptr, nat_to_cref (zombie_cte_bits bits) n) s
-                             \<and> \<not> cap_removeable (cap.Zombie ptr bits (Suc n)) slot"
-                  in hoare_post_imp)
-       apply (thin_tac "(a, b) \<in> fst c" for a b c)
-       apply clarsimp
-       apply (frule cte_wp_at_emptyableD, clarsimp, assumption)
-       apply (rule conjI[rotated], (clarsimp simp: is_cap_simps)+)
-       apply (frule cte_wp_at_valid_objs_valid_cap, clarsimp+)
-       apply (frule if_unsafe_then_capD, clarsimp+)
-       apply (rule conjI)
-        apply (frule zombies_finalD, (clarsimp simp: is_cap_simps)+)
-        apply (clarsimp simp: cte_wp_at_caps_of_state)
-        apply (erule disjE[where P="val = cap.NullCap" for val])
-         apply (clarsimp simp: replaceable_def cap_range_def is_cap_simps
-                               gen_obj_refs_subset vs_cap_ref_def)
-         apply (rule conjI[rotated])
-          apply (rule conjI)
-           apply (rule mp [OF tcb_cap_valid_imp'])
-           apply (fastforce simp: ran_tcb_cap_cases is_cap_simps
-                                 is_pt_cap_def vs_cap_ref_def
-                                 valid_ipc_buffer_cap_def
-                          split: Structures_A.thread_state.splits)
-          apply (drule unique_table_refs_no_cap_asidD)
-           apply (simp add: invs_def valid_state_def valid_arch_caps_def)
-          apply (simp add: no_cap_to_obj_with_diff_ref_def Ball_def
-                           table_cap_ref_def)
-         apply clarsimp
-         apply (rule ccontr, erule notE, erule nat_helper)
-         apply clarsimp
-         apply (erule disjE[where Q="val = slot" for val])
-          apply (clarsimp simp: cte_wp_at_caps_of_state)
-          apply (erule notE[rotated, where P="val = Some cap.NullCap" for val])
-          apply (drule sym, simp, subst nat_to_cref_unat_of_bl)
-           apply (drule zombie_cte_bits_less, simp add: word_bits_def)
-          apply assumption
-         apply clarsimp
-         apply (drule sym, simp)
-         apply (subst(asm) nat_to_cref_unat_of_bl)
-          apply (drule zombie_cte_bits_less, simp add: word_bits_conv)
-         apply simp
-        apply (clarsimp simp: is_final_cap'_def3 simp del: split_paired_All)
-        apply (frule_tac x=slot in spec)
-        apply (drule_tac x="(ptr, nat_to_cref (zombie_cte_bits bits) n)" in spec)
-        apply (clarsimp simp: cte_wp_at_caps_of_state fst_cte_ptrs_def
-                              gen_obj_refs_Int)
-        apply (drule(1) nat_to_cref_replicate_Zombie[OF sym])
-         apply simp
-        apply simp
-       apply (clarsimp simp: valid_cap_def cap_aligned_def is_cap_simps
-                             cte_wp_at_cte_at appropriate_Zombie
-                      split: option.split_asm)
-      apply (wp get_cap_cte_wp_at)[1]
-     apply simp
-     apply (subst conj_assoc[symmetric])
-     apply (rule spec_valid_conj_liftE2)
-      apply (wp rec_del_delete_cases[where ex=False, simplified])[1]
-     apply (rule spec_strengthen_postE)
-      apply (rule "4.hyps"[simplified rec_del_call.simps slot_rdcall.simps simp_thms pred_conj_def])
-      apply (simp add: in_monad)
-     apply simp
-    apply (clarsimp simp: halted_emptyable)
-    apply (erule(1) zombie_is_cap_toE)
-     apply simp
-    apply simp
-    done
-qed
+lemma finalise_cap_replaceable_invs[Arch_assms]:
+  "\<lbrace>invs and valid_cap cap and (\<lambda>s. ex = is_final_cap' cap s) and cte_wp_at ((=) cap) slot\<rbrace>
+   finalise_cap cap ex
+   \<lbrace>\<lambda>rv s. replaceable s slot (fst rv) cap\<rbrace>"
+  apply (wp finalise_cap_replaceable)
+  apply (clarsimp simp: invs_def valid_state_def valid_pspace_def)
+  done
 
+lemma replaceable_final_arch_cap_NullCap[Arch_assms]:
+  "vs_cap_ref cap = None \<Longrightarrow> replaceable_final_arch_cap s slot NullCap cap"
+  by (clarsimp simp: is_cap_simps no_cap_to_obj_with_diff_ref_Null)
 
-lemmas rec_del_invs'[Arch_assms] = rec_del_invs'' [where Q=\<top>,
-  simplified hoare_TrueI pred_conj_def simp_thms, OF TrueI TrueI TrueI TrueI, simplified]
+lemma replaceable_final_arch_cap_Zombie[Arch_assms]:
+  "\<lbrakk> invs s; caps_of_state s slot = Some (Zombie ptr bits (Suc n)) \<rbrakk>
+   \<Longrightarrow> replaceable_final_arch_cap s slot (Zombie ptr bits n) (Zombie ptr bits (Suc n))"
+  apply (clarsimp simp: is_cap_simps vs_cap_ref_def)
+  apply (drule unique_table_refs_no_cap_asidD)
+   apply (simp add: invs_def valid_state_def valid_arch_caps_def)
+  apply (simp add: no_cap_to_obj_with_diff_ref_def Ball_def table_cap_ref_def)
+  done
 
 lemmas CNodeInv_AI_2_assms = Arch_assms (* extract accumulated assumptions *)
 
@@ -818,91 +599,6 @@ lemma finalise_cap_rvk_prog [Arch_assms]:
       | clarsimp simp:is_final_cap_def comp_def)+
   done
 
-
-lemma rec_del_rvk_prog [Arch_assms]:
-  "st \<turnstile> \<lbrace>\<lambda>s. revoke_progress_ord m (option_map cap_to_rpo \<circ> caps_of_state s)
-          \<and> (case args of ReduceZombieCall cap sl ex \<Rightarrow>
-               cte_wp_at (\<lambda>c. c = cap) sl s \<and> is_final_cap' cap s
-             | _ \<Rightarrow> True)\<rbrace>
-     rec_del args
-   \<lbrace>\<lambda>rv s. revoke_progress_ord m (option_map cap_to_rpo \<circ> caps_of_state s)\<rbrace>,\<lbrace>\<top>\<top>\<rbrace>"
-proof (induct rule: rec_del.induct,
-       simp_all only: rec_del_fails)
-  case (1 slot exposed s)
-  note wp = "1.hyps"[simplified rdcall_simps simp_thms]
-  show ?case
-    apply (subst rec_del.simps)
-    apply (simp only: rdcall_simps simp_thms split_def)
-    apply wp
-     apply (simp(no_asm) del: o_apply)
-     apply (wp empty_slot_rvk_prog)[1]
-    apply (simp del: o_apply)
-    apply (rule wp)
-    done
-next
-  case (2 sl exp s)
-  note wp = "2.hyps" [simplified rdcall_simps simp_thms]
-  show ?case
-    apply (subst rec_del.simps)
-    apply (simp only: rdcall_simps simp_thms split_def)
-    apply (rule hoare_pre_spec_validE)
-     apply wp
-         apply ((wp | simp)+)[1]
-        apply (wp wp)
-          apply ((wp preemption_point_inv | simp)+)[1]
-         apply (simp(no_asm))
-         apply (rule wp, assumption+)
-        apply (wp final_cap_same_objrefs
-                  set_cap_cte_wp_at_cases
-                   | simp)+
-       apply (rule hoare_strengthen_post)
-        apply (rule_tac Q="\<lambda>fc s. cte_wp_at ((=) rv) sl s
-                              \<and> revoke_progress_ord m (option_map cap_to_rpo \<circ> caps_of_state s)"
-                 in hoare_vcg_conj_lift)
-         apply (wp finalise_cap_rvk_prog[folded o_def])[1]
-        apply (rule finalise_cap_cases[where slot=sl])
-       apply (clarsimp simp: o_def)
-       apply (strengthen rvk_prog_update_strg[unfolded fun_upd_def o_def])
-       apply (clarsimp simp: cte_wp_at_caps_of_state)
-       apply (erule disjE)
-        apply clarsimp
-       apply (clarsimp simp: is_cap_simps)
-       apply (case_tac "is_zombie rv")
-        apply (clarsimp simp: cap_to_rpo_def is_cap_simps fst_cte_ptrs_def)
-        apply (simp add: is_final_cap'_def)
-       apply (case_tac rv, simp_all add: cap_to_rpo_def is_cap_simps gen_obj_refs_eq)[1]
-       apply (rename_tac arch_cap)
-       apply (case_tac arch_cap, simp_all)[1]
-      apply (simp add: is_final_cap_def, wp)
-     apply (simp, wp get_cap_wp)
-    apply (clarsimp simp: o_def)
-    done
-next
-  case (3 ptr bits n slot s)
-  show ?case
-    apply simp
-    apply (fold o_def)
-    apply (rule hoare_pre_spec_validE)
-     apply (simp del: o_apply | wp (once) cap_swap_fd_rvk_prog)+
-    apply (clarsimp simp: cte_wp_at_caps_of_state cap_to_rpo_def)
-    done
-next
-  case (4 ptr zb znum sl s)
-  note wp = "4.hyps"[simplified rdcall_simps]
-  show ?case
-    apply (subst rec_del.simps)
-    apply wp
-        apply (wp | simp)+
-      apply (wp get_cap_wp)[1]
-     apply (rule spec_strengthen_postE)
-      apply (rule wp, assumption+)
-     apply (clarsimp simp: cte_wp_at_caps_of_state is_cap_defs)
-     apply (strengthen rvk_prog_update_strg[unfolded fun_upd_def o_def])
-     apply (clarsimp simp: cte_wp_at_caps_of_state cap_to_rpo_def)
-    apply (wp | simp add: o_def)+
-    done
-qed
-
 lemmas CNodeInv_AI_3_assms = Arch_assms (* extract accumulated assumptions *)
 
 end
@@ -920,12 +616,6 @@ declare cap_revoke.simps[simp del]
 
 
 context Arch begin arch_global_naming
-
-crunch finalise_slot
-  for typ_at[wp, Arch_assms]: "\<lambda>s. P (typ_at T p s)"
-  (wp: crunch_wps simp: crunch_simps filterM_mapM unless_def
-   ignore: without_preemption filterM set_object clearMemory)
-
 
 lemma weak_derived_appropriate [Arch_assms]:
   "weak_derived cap cap' \<Longrightarrow> appropriate_cte_cap cap = appropriate_cte_cap cap'"

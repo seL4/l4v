@@ -65,27 +65,15 @@ proof (induct rule: rec_del.induct, simp_all only: rec_del_fails)
     apply (subst rec_del.simps)
     apply (simp only: split_def)
     apply (rule hoare_pre_spec_validE)
-     apply (rule split_spec_bindE)
-      apply (wp empty_slot_P empty_slot_Q)[1]
-     apply (rule spec_strengthen_postE)
-      apply (rule "1.hyps")
-     apply auto
-    done
-next
-  case (2 slot exposed s)
-  show ?case
-    apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply (rule hoare_pre_spec_validE)
      apply wp
-         apply (wp set_cap_P set_cap_Q "2.hyps")+
+         apply (wp set_cap_P set_cap_Q empty_slot_P empty_slot_Q "1.hyps")+
           apply ((wp preemption_point_Q preemption_point_P preemption_point_inv | simp)+)[1]
          apply (simp(no_asm))
          apply (rule spec_strengthen_postE)
           apply (rule spec_valid_conj_liftE1, rule valid_validE_R, rule rec_del_invs)
           apply (rule spec_valid_conj_liftE1, rule reduce_zombie_cap_to)
           apply (rule spec_valid_conj_liftE1, rule rec_del_emptyable)
-          apply (rule "2.hyps")
+          apply (rule "1.hyps")
                 apply simp
                apply (simp add: conj_comms)
               apply (wp set_cap_P set_cap_Q replace_cap_invs
@@ -126,20 +114,20 @@ next
     apply (frule if_unsafe_then_capD [OF caps_of_state_cteD],clarsimp+)
     done
 next
-  case (3 ptr bits n slot s)
+  case (2 ptr bits n slot s)
   show ?case
     apply (simp add: spec_validE_def)
     apply (rule hoare_pre, wp cap_swap_for_delete_P cap_swap_for_delete_Q)
     apply (clarsimp)
     done
 next
-  case (4 ptr bits n slot s)
+  case (3 ptr bits n slot s)
   show ?case
     apply (subst rec_del.simps)
     apply (rule hoare_pre_spec_validE)
      apply (rule split_spec_bindE)
       apply (rule split_spec_bindE[rotated])
-       apply (rule "4.hyps", assumption+)
+       apply (rule "3.hyps", assumption+)
       apply (wpsimp wp: set_cap_P set_cap_Q get_cap_wp)
      apply simp
      apply wp

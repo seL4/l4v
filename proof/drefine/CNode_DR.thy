@@ -457,29 +457,51 @@ lemma dcorres_get_cap_rhs:
    apply wpsimp+
   done
 
+lemma empty_slot_NullCap_dcorres:
+  "dcorres dc \<top> (cte_wp_at ((=) cap.NullCap) slot and not_idle_thread (fst slot))
+     (PageTableUnmap_D.empty_slot (transform_cslot_ptr slot)) (return ())"
+  apply (clarsimp simp: PageTableUnmap_D.empty_slot_def gets_the_def gets_def bind_assoc)
+  apply (rule dcorres_absorb_get_l)
+  apply (clarsimp simp: cte_wp_at_caps_of_state not_idle_thread_def)
+  apply (drule(1) caps_of_state_transform_opt_cap)
+  apply (simp add: assert_opt_def)
+  done
+
 text \<open>For caps that can be deleted in one step without recursion.\<close>
 lemma dcorres_rec_del_fast:
   "can_fast_delete (transform_cap cap) \<Longrightarrow>
-   dcorres (dc \<oplus> dc) \<top> ((invs and valid_pdpt_objs) and cte_wp_at ((=) cap) slot)
-     (liftE (CSpace_D.finalise_cap (transform_cap cap)))
-     (rec_del (FinaliseSlotCall slot True))"
+   dcorres (dc \<oplus> dc) \<top>
+     ((invs and valid_pdpt_objs and not_idle_thread (fst slot)) and cte_wp_at ((=) cap) slot)
+     (liftE (do CSpace_D.finalise_cap (transform_cap cap);
+                PageTableUnmap_D.empty_slot (transform_cslot_ptr slot)
+             od))
+     (rec_del (CTEDeleteCall slot exposed))"
   apply (subst rec_del_simps_ext)
   apply (simp add: liftE_bindE)
   apply (rule dcorres_get_cap_rhs)
   apply (cases "cap = cap.NullCap")
-   apply (simp add: returnOk_liftE[symmetric])
-   apply (rule corres_guard_imp, rule dcorres_returnOk; simp)
+   apply (simp add: returnOk_liftE)
+   apply (rule corres_guard_imp, rule empty_slot_NullCap_dcorres; simp)
   apply (simp add: liftE_bindE)
-  apply (rule_tac Q'="\<lambda>_. (invs and valid_pdpt_objs) and cte_wp_at ((=) cap) slot"
+  apply (rule_tac Q'="\<lambda>_. (invs and valid_pdpt_objs and not_idle_thread (fst slot))
+                           and cte_wp_at ((=) cap) slot"
                in corres_symb_exec_r)
      apply (simp add: liftE_def split_def bind_assoc)
      apply (rule corres_guard_imp)
        apply (rule corres_split[OF dcorres_finalise_cap])
           apply assumption
-         apply clarsimp
-         apply (simp add: returnOk_def)
-        apply wpsimp+
-     apply (fastforce simp: cte_wp_at_caps_of_state elim: caps_of_state_valid)
+         apply (clarsimp simp: liftE_def)
+         apply (rule corres_split[OF empty_slot_corres])
+           apply (rule corres_trivial, simp)
+          apply wp+
+        apply wpsimp
+       apply (rule_tac Q'="\<lambda>_ s. invs s \<and> fst slot \<noteq> idle_thread s" in hoare_strengthen_post)
+        apply (wp finalise_cap_invs[where slot=slot])
+       apply (clarsimp simp: not_idle_thread_def weak_valid_mdb_def invs_def valid_state_def
+                             valid_mdb_def)
+      apply simp
+     apply (fastforce simp: cte_wp_at_caps_of_state not_idle_thread_def
+                      elim: caps_of_state_valid)
     apply (wpsimp simp: IpcCancel_A.is_final_cap_def)+
   done
 
@@ -493,26 +515,8 @@ lemma delete_cap_corres':
                   and P'="invs and emptyable (a, b) and not_idle_thread a and valid_pdpt_objs"])
     apply (rename_tac cap)
     apply (case_tac "can_fast_delete (transform_cap cap)"; simp add: dcorres_chaos_dc_dc)
-    apply (simp add: cap_delete_def liftE_distrib)
-    apply (subst rec_del_simps_ext)
-    apply (simp add: bindE_assoc)
-    apply (rule corres_guard_imp)
-      apply (rule corres_splitEE[OF dcorres_rec_del_fast])
-         apply assumption
-        apply (clarsimp simp: bindE_assoc when_def)
-        apply (rule empty_slot_corres)
-       apply wp+
-      apply (rule validE_validE_R)
-      apply (simp add: validE_def weak_valid_mdb_def)
-      apply (rule hoare_drop_imp)
-      apply (rule_tac Q'="\<lambda>r. invs and not_idle_thread a" in hoare_strengthen_post)
-       apply (wp rec_del_invs)
-       apply (simp add: not_idle_thread_def validE_def)
-       apply wp
-      apply (clarsimp simp: invs_def valid_state_def valid_mdb_def)
-     apply simp
-    apply (clarsimp simp: not_idle_thread_def cte_wp_at_caps_of_state)
-    apply (fastforce intro: caps_of_state_cteD)
+    apply (simp add: cap_delete_def)
+    apply (rule corres_guard_imp, erule dcorres_rec_del_fast[unfolded K_bind_def]; simp)
    apply simp
   apply (clarsimp simp: not_idle_thread_def invs_valid_idle)
   done

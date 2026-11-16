@@ -1166,26 +1166,16 @@ lemma rec_del_spec_reads_respects_f:
                       and (\<lambda>s. \<not> exposed_rdcall call
                                \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) s)
                       and K (case call of CTEDeleteCall slot exposed \<Rightarrow> is_subject aag (fst slot)
-                               | FinaliseSlotCall slot exposed \<Rightarrow> is_subject aag (fst slot)
                                | ReduceZombieCall cap slot exposed \<Rightarrow> is_subject aag (fst slot) \<and>
                                                                       is_subject aag (obj_ref_of cap)))
      (rec_del call)"
 proof (induct s rule: rec_del.induct, simp_all only: rec_del_fails drop_spec_ev[OF fail_ev_pre])
   case (1 slot exposed s) show ?case
-    apply (rule spec_equiv_valid_guard_imp)
-     apply (simp add: rec_del.simps split_def when_def)
-     apply (wp drop_spec_ev[OF returnOk_ev_pre] drop_spec_ev[OF liftE_ev] hoareE_TrueI
-               reads_respects_f[OF empty_slot_reads_respects, where st=st] empty_slot_silc_inv)
-      apply (rule "1.hyps")
-     apply (rule_tac Q'="\<lambda>r s. silc_inv aag st s \<and> is_subject aag (fst slot)" in hoare_strengthen_postE_R)
-      apply (wp validE_validE_R'[OF rec_del_silc_inv_not_transferable] | fastforce simp: silc_inv_def)+
-    done
-next
-  case (2 slot exposed s) show ?case
     apply (simp add: rec_del.simps)
     apply (rule spec_equiv_valid_guard_imp)
      apply (wp drop_spec_ev[OF returnOk_ev] drop_spec_ev[OF liftE_ev]
-               set_cap_reads_respects_f "2.hyps" preemption_point_inv'
+               reads_respects_f[OF empty_slot_reads_respects, where st=st] empty_slot_silc_inv
+               set_cap_reads_respects_f "1.hyps" preemption_point_inv'
                drop_spec_ev[OF preemption_point_reads_respects_f[where st=st and st'=st']]
                validE_validE_R'[OF rec_del_silc_inv_not_transferable] rec_del_invs
                rec_del_respects(2) rec_del_only_timer_irq_inv
@@ -1235,12 +1225,10 @@ next
           apply (clarsimp cong: conj_cong simp: conj_comms)
           apply (rename_tac word option nat)
           apply (drule_tac s="{word}" in sym)
+          apply (frule silc_inv_not_subject[THEN not_sym])
           apply (clarsimp simp: invs_psp_aligned invs_arch_state invs_vspace_objs)
-          apply (rule conjI, fastforce)
-          apply (clarsimp, rule conjI)
-           apply (erule replaceable_zombie_not_transferable)(* WHY *)
           apply (rule conjI)
-           apply (fastforce simp: silc_inv_def)
+           apply (erule replaceable_zombie_not_transferable)(* WHY *)
           apply (rule conjI)
            apply (fastforce simp: domain_sep_inv_def domain_sep_inv_cap_def only_timer_irq_inv_def)
           apply (rule conjI[rotated], force)
@@ -1249,7 +1237,7 @@ next
           apply (clarsimp simp: cte_wp_at_def appropriate_cte_cap_def)
           apply (drule_tac x="cap" in fun_cong)
           apply (clarsimp simp: appropriate_cte_cap_def split: cap.splits)
-         apply (clarsimp cong: conj_cong simp: conj_comms)
+         apply (clarsimp cong: conj_cong simp: conj_comms dest!: silc_inv_not_subject)
         apply (wp drop_spec_ev[OF liftE_ev] is_final_cap_reads_respects | simp)+
        apply (rule_tac Q'="\<lambda>rva s. rva = is_final_cap' rv s \<and> cte_wp_at ((=) rv) slot s \<and>
                                   only_timer_irq_inv irq st' s \<and> silc_inv aag st s \<and>
@@ -1283,7 +1271,7 @@ next
     apply (clarsimp simp: ex_cte_cap_wp_to_def)
     done
 next
-  case (3 ptr bits n slot s) show ?case
+  case (2 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (rule spec_equiv_valid_guard_imp)
      apply (wp drop_spec_ev[OF liftE_ev] drop_spec_ev[OF returnOk_ev]
@@ -1292,11 +1280,11 @@ next
     apply (fastforce simp: silc_inv_def)
     done
 next
-  case (4 ptr bits n slot s) show ?case
+  case (3 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (rule spec_equiv_valid_guard_imp)
      apply (wp drop_spec_ev[OF returnOk_ev] drop_spec_ev[OF liftE_ev] set_cap_reads_respects_f
-               drop_spec_ev[OF assertE_ev] get_cap_wp "4.hyps"
+               drop_spec_ev[OF assertE_ev] get_cap_wp "3.hyps"
                reads_respects_f[OF get_cap_rev, where st=st and Q="\<top>"]
                validE_validE_R'[OF rec_del_silc_inv_not_transferable]
             | simp add: in_monad)+
@@ -1333,31 +1321,23 @@ lemma finalise_cap_transferable_ev:
   "equiv_valid_inv I A (K(is_transferable_cap cap)) (finalise_cap cap final)"
   by (rule gen_asm_ev) (erule is_transferable_capE; wpsimp wp: return_ev)
 
-lemma rec_del_Finalise_transferable_read_respects_f:
+context Finalise_IF begin
+
+lemma rec_del_CTEDelete_transferable_reads_respects_f:
   "reads_respects_f aag l
-     (silc_inv aag st and is_transferable_in slot and K(aag_can_read_not_silc aag (fst slot)))
-     (rec_del (FinaliseSlotCall slot exposed))"
+     (silc_inv aag st and is_transferable_in slot and K (aag_can_read_not_silc aag (fst slot)))
+     (rec_del (CTEDeleteCall slot exposed))"
   apply (subst rec_del.simps[abs_def])
-  apply (wp | wpc | simp)+
-           apply ((wp ev_pre_cont hoare_pre_cont)+)[3]
-        apply simp
+  apply (wp reads_respects_f[OF empty_slot_reads_respects, where st=st] empty_slot_silc_inv
+         | wpc | simp)+
+               apply ((wp ev_pre_cont hoare_pre_cont | simp add: validE_R_def)+)[7]
         apply (wp liftE_ev finalise_cap_transferable_ev | simp)+
-       apply (rule hoare_post_imp[OF _ finalise_cap_transferable[where P=\<top>]], fastforce)
+       apply (rule hoare_post_imp[OF _ finalise_cap_transferable[
+                     where P="silc_inv aag st and K (aag_can_read_not_silc aag (fst slot))"]],
+              fastforce)
       apply (wpsimp wp: is_final_cap_reads_respects hoare_drop_imp get_cap_wp
                         reads_respects_f[OF get_cap_rev, where st=st and Q="\<top>"])+
   by (fastforce simp: cte_wp_at_caps_of_state)
-
-lemma rec_del_Finalise_transferableE_R:
-  "\<lbrace>(\<lambda>s. is_transferable (caps_of_state s slot)) and P\<rbrace>
-   rec_del (FinaliseSlotCall slot exposed)
-   \<lbrace>\<lambda>_. P\<rbrace>, -"
-  apply (rule hoare_pre)
-   apply (simp add: validE_R_def)
-   apply (rule hoare_strengthen_postE)
-     apply (rule rec_del_Finalise_transferable)
-  by force+
-
-context Finalise_IF begin
 
 lemma rec_del_CTEDeleteCall_reads_respects_f:
   assumes domains_distinct[wp]: "pas_domains_distinct aag"
@@ -1369,13 +1349,10 @@ lemma rec_del_CTEDeleteCall_reads_respects_f:
      (rec_del (CTEDeleteCall slot exposed))"
   apply (cases "is_subject aag (fst slot)")
    apply (rule equiv_valid_guard_imp)
-   apply (wp rec_del_reads_respects_f)
+    apply (wp rec_del_reads_respects_f)
    apply fastforce
-  apply (subst rec_del.simps[abs_def])
-  apply (wp when_ev reads_respects_f[OF empty_slot_reads_respects] empty_slot_silc_inv
-            rec_del_Finalise_transferable_read_respects_f hoare_vcg_all_liftE_R hoare_drop_impE_R
-            rec_del_Finalise_transferableE_R
-         | wpc | simp)+
+  apply (rule equiv_valid_guard_imp)
+   apply (rule rec_del_CTEDelete_transferable_reads_respects_f)
   apply clarsimp
   apply (frule(3) cca_can_read[OF invs_mdb invs_valid_objs])
   apply (frule(2) cdt_change_allowed_not_silc[rotated 2], force, force)
@@ -1391,7 +1368,10 @@ lemma cap_delete_reads_respects:
                                            and emptyable slot and K (is_subject aag (fst slot)))
                     (cap_delete slot)"
   unfolding cap_delete_def
-  by (wp rec_del_spec_reads_respects_f | rule use_spec_ev | simp | elim conjE | force)+
+  apply (rule equiv_valid_guard_imp)
+   apply (wp rec_del_reads_respects_f)
+  apply fastforce
+  done
 
 end (* Finalise_IF *)
 

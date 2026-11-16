@@ -238,15 +238,6 @@ proof (induct rule: rec_del.induct, simp_all only: drop_spec_empty_fail[OF empty
   case (1 slot exposed s)
   show ?case
     apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply (rule spec_empty_fail_bindE)
-     apply (simp add: "1.hyps")
-    apply (wp | simp)+
-    done
-next
-  case (2 slot exposed s)
-  show ?case
-    apply (subst rec_del.simps)
     apply (rule spec_empty_fail_bindE')
      apply ((wp drop_spec_empty_fail | simp)+)[1]
     apply (simp | intro conjI impI)+
@@ -256,34 +247,34 @@ next
     apply (rule spec_empty_fail_bindE')
      apply ((wp drop_spec_empty_fail | simp)+)[1]
     apply (simp add: split_def | intro conjI impI)+
-       apply ((wp drop_spec_empty_fail | simp)+)[3]
+     apply ((wp drop_spec_empty_fail | simp)+)[1]
     apply (rule spec_empty_fail_bindE')
      apply ((wp drop_spec_empty_fail | simp)+)[1]
     apply (rule spec_empty_fail_bindE')
-     apply (rule "2.hyps", simp+)
+     apply (rule "1.hyps", simp+)
     apply (rule spec_empty_fail_bindE')
      apply (wp drop_spec_empty_fail)[1]
-    apply (rule "2.hyps", simp+)
+    apply (rule "1.hyps", simp+)
     done
 next
-  case 3
+  case 2
   show ?case
     apply (simp | wp drop_spec_empty_fail)+
     done
 next
-  case (4 ptr bits n slot s)
+  case (3 ptr bits n slot s)
   show ?case
     apply (subst rec_del.simps)
     apply (rule spec_empty_fail_bindE')
      apply (wp drop_spec_empty_fail)[1]
     apply (rule spec_empty_fail_bindE)
-     apply (rule "4.hyps", assumption+)
+     apply (rule "3.hyps", assumption+)
     apply (wp | simp)+
     done
 qed
 
 lemma rec_del_empty_fail[wp]:
-  "empty_fail (rec_del call :: (bool * cap, 'state_ext) p_monad)"
+  "empty_fail (rec_del call :: (unit, 'state_ext) p_monad)"
   apply (simp add: empty_fail_def)
   apply (rule allI)
   apply (rule rec_del_spec_empty_fail[simplified spec_empty_fail_def])

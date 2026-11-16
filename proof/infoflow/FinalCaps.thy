@@ -1536,36 +1536,22 @@ lemma rec_del_silc_inv':
                         and emptyable (slot_rdcall call) and pas_refined aag
                         and K (case call of
                                  CTEDeleteCall slot _ \<Rightarrow> is_subject aag (fst slot) |
-                                 FinaliseSlotCall slot _ \<Rightarrow> is_subject aag (fst slot) |
                                  ReduceZombieCall cap slot _ \<Rightarrow> is_subject aag (fst slot) \<and>
                                                                 is_subject aag (obj_ref_of cap))\<rbrace>
        rec_del call
        \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>, \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
   proof (induct s rule: rec_del.induct, simp_all only: rec_del_fails hoare_fail_any)
   case (1 slot exposed s) show ?case
-    apply (simp add: split_def rec_del.simps)
-    apply (rule hoare_pre_spec_validE)
-     apply (wp empty_slot_silc_inv drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp]
-            | simp)+
-     apply (rule_tac Q'="\<lambda>_ s. silc_inv aag st s \<and> is_subject aag (fst slot)"
-                 and E="\<lambda>_. silc_inv aag st"
-                  in spec_strengthen_postE)
-      apply (rule spec_valid_conj_liftE2)
-       apply wp
-      apply (rule "1.hyps"[simplified])
-     apply (simp | fastforce simp: silc_inv_def)+
-    done
-  next
-  case (2 slot exposed s) show ?case
     apply (simp add: rec_del.simps split del: if_split)
     apply (rule hoare_pre_spec_validE)
-     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_silc_inv "2.hyps"
+     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_silc_inv
+               "1.hyps" empty_slot_silc_inv
             | simp add: split_def split del: if_split)+
           apply (rule drop_spec_validE, (wp preemption_point_inv'| simp)+)[1]
          apply simp
          apply (rule spec_valid_conj_liftE2)
           apply (wp rec_del_ReduceZombie_emptyable preemption_point_inv' rec_del_invs
-                    valid_validE_R[OF rec_del_respects(2)[simplified]] "2.hyps"
+                    valid_validE_R[OF rec_del_respects(2)[simplified]] "1.hyps"
                     drop_spec_validE[OF liftE_wp] set_cap_silc_inv
                     set_cap_pas_refined replace_cap_invs final_cap_same_objrefs set_cap_cte_cap_wp_to
                     set_cap_cte_wp_at hoare_weak_lift_imp hoare_vcg_ball_lift
@@ -1620,7 +1606,7 @@ lemma rec_del_silc_inv':
            fastforce dest: caps_of_state_valid silc_inv_not_subject)
     done
   next
-  case (3 ptr bits n slot s) show ?case
+  case (2 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp]
               cap_swap_for_delete_silc_inv)
@@ -1632,7 +1618,7 @@ lemma rec_del_silc_inv':
     apply (fastforce simp: silc_inv_def)
     done
   next
-  case (4 ptr bits n slot s) show ?case
+  case (3 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_silc_inv
               drop_spec_validE[OF assertE_wp] get_cap_wp | simp)+
@@ -1650,7 +1636,7 @@ lemma rec_del_silc_inv':
      apply (clarsimp simp: slots_holding_overlapping_caps_def2 ctes_wp_at_def)
     apply (simp add: pred_conj_def)
     apply (rule hoare_pre_spec_validE)
-     apply (wp spec_valid_conj_liftE2 "4.hyps")
+     apply (wp spec_valid_conj_liftE2 "3.hyps")
      apply (simp add: in_monad)
     apply (fastforce simp: silc_inv_def cte_wp_at_caps_of_state zombie_ptr_emptyable)
     done
@@ -1716,14 +1702,7 @@ lemma rec_del_silc_inv_CTEDelete_transferable':
   apply (cases "is_subject aag (fst slot)")
    apply (wp rec_del_silc_inv_not_transferable)
    apply simp
-  apply (subst rec_del.simps[abs_def])
-  apply (wp add: hoare_K_bind without_preemption_wp empty_slot_silc_inv hoare_weak_lift_imp wp_transferable
-                 rec_del_Finalise_transferable
-            del: wp_not_transferable
-         | wpc)+
-   apply (rule hoare_strengthen_postE,rule rec_del_Finalise_transferable)
-    apply force
-   apply force
+  apply (wp rec_del_CTEDelete_transferable empty_slot_silc_inv)
   apply (clarsimp)
   apply (frule(3) cca_to_transferable_or_subject[OF invs_valid_objs invs_mdb])
   apply (frule(4) cdt_change_allowed_not_silc[OF invs_valid_objs invs_mdb])
@@ -1789,18 +1768,6 @@ lemma cap_revoke_silc_inv:
    \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>, \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
   apply (rule use_spec)
   apply (rule cap_revoke_silc_inv')
-  done
-
-lemma finalise_slot_silc_inv:
-  "\<lbrace>silc_inv aag st and einvs and pas_refined aag and simple_sched_action
-                    and emptyable slot and K (is_subject aag (fst slot))\<rbrace>
-   finalise_slot slot e
-   \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
-  unfolding finalise_slot_def
-  apply (rule validE_valid)
-  apply (rule hoare_pre)
-   apply (rule rec_del_silc_inv_not_transferable)
-  apply simp
   done
 
 lemma invoke_cnode_silc_inv:

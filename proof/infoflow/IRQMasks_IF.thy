@@ -112,31 +112,23 @@ lemma rec_del_irq_masks':
   shows "s \<turnstile> \<lbrace>(\<lambda>s. P (irq_masks_of_state s)) and domain_sep_inv False st and
               non_kernel_IRQs_masked\<rbrace>
              rec_del call
-             \<lbrace>\<lambda>a s. (case call of (FinaliseSlotCall x y) \<Rightarrow> y \<or> fst a \<longrightarrow> snd a = NullCap
-                                | _ \<Rightarrow> True) \<and>
-                    domain_sep_inv False st s \<and> P (irq_masks_of_state s) \<and>
+             \<lbrace>\<lambda>_ s. domain_sep_inv False st s \<and> P (irq_masks_of_state s) \<and>
                     non_kernel_IRQs_masked s\<rbrace>,
              \<lbrace>\<lambda>_. domain_sep_inv False st and (\<lambda>s. P (irq_masks_of_state s)) and
                   non_kernel_IRQs_masked\<rbrace>"
 proof (induct s arbitrary: rule: rec_del.induct, simp_all only: rec_del_fails hoare_fail_any)
   case (1 slot exposed s) show ?case
-    apply (wpsimp wp: empty_slot_domain_sep_inv empty_slot_irq_masks
-                      drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp]
-                simp: split_def rec_del.simps)
-    apply (fastforce intro: spec_strengthen_postE[OF "1.hyps", simplified])
-    done
-next
-  case (2 slot exposed s) show ?case
     apply (simp add: rec_del.simps split del: if_split)
     apply (rule hoare_pre_spec_validE)
      apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
+               empty_slot_domain_sep_inv empty_slot_irq_masks
             | simp add: split_def split del: if_split)+
            apply (rule spec_strengthen_postE)
-            apply (rule "2.hyps"[simplified], fastforce+)
+            apply (rule "1.hyps"[simplified], fastforce+)
           apply (rule drop_spec_validE, (wp preemption_point_inv | simp)+)[1]
          apply simp
          apply (rule spec_strengthen_postE)
-          apply (rule "2.hyps"[simplified], fastforce+)
+          apply (rule "1.hyps"[simplified], fastforce+)
         apply (wp finalise_cap_domain_sep_inv_cap get_cap_wp
                   finalise_cap_returns_NullCap[where irqs=False, simplified]
                   drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
@@ -145,7 +137,7 @@ next
     apply (blast dest: cte_wp_at_domain_sep_inv_cap)
     done
 next
-  case (3 ptr bits n slot s) show ?case
+  case (2 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp])
     apply (rule hoare_pre_spec_validE)
@@ -153,11 +145,11 @@ next
     apply fastforce
     done
 next
-  case (4 ptr bits n slot s) show ?case
+  case (3 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wpsimp wp: drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp]
                       set_cap_domain_sep_inv drop_spec_validE[OF assertE_wp] get_cap_wp)
-    apply (rule spec_strengthen_postE[OF "4.hyps", simplified])
+    apply (rule spec_strengthen_postE[OF "3.hyps", simplified])
      apply (simp add: returnOk_def return_def)
     apply (clarsimp simp: domain_sep_inv_cap_def)
     done
@@ -258,13 +250,6 @@ proof (induct rule: cap_revoke.induct[where ?a1.0=s])
 qed
 
 lemmas cap_revoke_irq_masks = use_spec(2)[OF cap_revoke_irq_masks']
-
-lemma finalise_slot_irq_masks:
-  "\<lbrace>(\<lambda>s. P (irq_masks_of_state s)) and domain_sep_inv False st and
-    non_kernel_IRQs_masked\<rbrace>
-   finalise_slot p e
-   \<lbrace>\<lambda>_ s. P (irq_masks_of_state s)\<rbrace>"
-  by (simp add: finalise_slot_def | wp rec_del_irq_masks)+
 
 lemma invoke_cnode_irq_masks:
   "\<lbrace>(\<lambda>s. P (irq_masks_of_state s)) and domain_sep_inv False st and
