@@ -639,18 +639,14 @@ lemma dcorres_tcb_empty_slot:
    apply (clarsimp simp:cte_wp_at_caps_of_state)
   apply (simp add:cap_delete_def)
   apply (subst rec_del_simps_ext)
-  apply (subst rec_del_simps_ext)
-  apply (clarsimp simp:bindE_assoc)
+  apply simp
   apply (subst liftE_bindE)
   apply (rule corres_guard_imp[OF corres_symb_exec_r])
-       apply (rule_tac F = "x = cap.NullCap" in corres_gen_asm2)
-       apply (simp add:bindE_assoc when_def)
-       apply (simp add:IpcCancel_A.empty_slot_def returnOk_liftE)
-       apply (rule corres_symb_exec_r)
-          apply (rule_tac F = "cap = cap.NullCap" in corres_gen_asm2)
-          apply (rule corres_trivial)
-          apply simp
-         apply (simp | wp get_cap_wp)+
+       apply (rename_tac cap')
+       apply (rule_tac F="cap' = cap.NullCap" in corres_gen_asm2)
+       apply (rule corres_trivial)
+       apply (simp add: returnOk_def)
+      apply (simp | wp get_cap_wp)+
   apply (clarsimp simp:cte_wp_at_caps_of_state)
   done
 

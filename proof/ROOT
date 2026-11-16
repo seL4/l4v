@@ -68,11 +68,6 @@ session AInvs in "invariant-abstract" = ASpec +
   theories
     "AInvsToplevel_AI"
 
-session DeleteSimplified in "delete-simplified" = AInvs +
-  description \<open>A simplified version of deletion with equivalent behaviour.\<close>
-  theories
-    "DeleteSimplified"
-
 (*
  * C Refinement proof.
  *)

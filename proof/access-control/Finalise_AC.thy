@@ -728,7 +728,7 @@ declare finalise_cap_valid_list[wp]
 
 context Finalise_AC begin
 
-lemma rec_del_respects'_pre':
+lemma rec_del_respects'_pre:
   "s \<turnstile>
   \<lbrace>(\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag and einvs and
    simple_sched_action and valid_rec_del_call call and emptyable (slot_rdcall call) and
@@ -736,8 +736,7 @@ lemma rec_del_respects'_pre':
    K (is_subject aag (fst (slot_rdcall call))) and
    K (case call of ReduceZombieCall cap sl _ \<Rightarrow> \<forall>x \<in> obj_refs_ac cap. is_subject aag x | _ \<Rightarrow> True)\<rbrace>
   rec_del call
-  \<lbrace>\<lambda>rv. (\<lambda>s. trp \<longrightarrow> (case call of FinaliseSlotCall sl _ \<Rightarrow> (cleanup_info_wf (snd rv) aag)
-                                 | _ \<Rightarrow> True) \<and> integrity aag X st s) and pas_refined aag\<rbrace>,
+  \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>,
   \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>"
 proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
   case (1 slot exposed s)
@@ -746,25 +745,8 @@ proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
     apply (subst rec_del.simps)
     apply (simp only: split_def)
     apply (rule hoare_pre_spec_validE)
-     apply (rule split_spec_bindE)
-      apply (wp hoare_weak_lift_imp)
-     apply (rule spec_strengthen_postE)
-      apply (rule spec_valid_conj_liftE1)
-       apply (rule valid_validE_R, rule rec_del_valid_list, rule preemption_point_inv';
-              solves\<open>simp\<close>)
-      apply (rule spec_valid_conj_liftE1)
-       apply (rule valid_validE_R, rule rec_del_invs)
-      apply (rule "1.hyps"[simplified rec_del_call.simps slot_rdcall.simps])
-     apply auto
-    done
-next
-  case (2 slot exposed s)
-  show ?case
-    apply (rule hoare_spec_gen_asm)+
-    apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply (rule hoare_pre_spec_validE)
-     apply (wp set_cap_integrity_autarch set_cap_pas_refined_not_transferable "2.hyps" hoare_weak_lift_imp)
+     apply (wp set_cap_integrity_autarch set_cap_pas_refined_not_transferable "1.hyps"
+               hoare_weak_lift_imp)
           apply ((wp preemption_point_inv' | simp add: integrity_subjects_def pas_refined_def)+)[1]
          apply (simp(no_asm))
          apply (rule spec_strengthen_postE)
@@ -776,7 +758,7 @@ next
                  rule preemption_point_inv')
             apply simp
            apply simp
-          apply (rule "2.hyps", assumption+)
+          apply (rule "1.hyps", assumption+)
          apply simp
         apply (simp add: conj_comms)
         apply (wp set_cap_integrity_autarch set_cap_pas_refined_not_transferable replace_cap_invs
@@ -800,7 +782,8 @@ next
         apply (rule finalise_cap_cases[where slot=slot])
        apply (clarsimp simp: cte_wp_at_caps_of_state)
        apply (erule disjE)
-        apply (clarsimp simp: cap_cleanup_opt_def arch_cap_cleanup_wf split: cap.split_asm)
+        apply (clarsimp simp: cap_cleanup_opt_def arch_cap_cleanup_wf invs_valid_objs invs_mdb
+                       split: cap.split_asm)
         apply (fastforce intro: owns_slot_owns_irq)
        apply (clarsimp simp: is_cap_simps cap_auth_conferred_def clas_no_asid aag_cap_auth_def
                              pas_refined_all_auth_is_owns cli_no_irqs)
@@ -816,14 +799,14 @@ next
     apply auto
     done
 next
-  case (3 ptr bits n slot s)
+  case (2 ptr bits n slot s)
   show ?case
     apply (simp add: spec_validE_def)
     apply (wp hoare_weak_lift_imp)
     apply clarsimp
     done
 next
-  case (4 ptr bits n slot s)
+  case (3 ptr bits n slot s)
   show ?case
     apply (rule hoare_spec_gen_asm)+
     apply (subst rec_del.simps)
@@ -835,7 +818,7 @@ next
         apply assumption
        apply (rule spec_valid_conj_liftE1)
         apply (wpsimp wp: rec_del_invs)
-       apply (rule "4.hyps", assumption+)
+       apply (rule "3.hyps", assumption+)
       apply (wpsimp wp: set_cap_integrity_autarch set_cap_pas_refined_not_transferable
                         get_cap_wp hoare_weak_lift_imp)+
       apply (clarsimp simp: invs_psp_aligned invs_vspace_objs invs_arch_state
@@ -850,19 +833,6 @@ next
     done
 qed
 
-lemma rec_del_respects'_pre:
-  "s \<turnstile>
-  \<lbrace>(\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag and einvs and
-   simple_sched_action and valid_rec_del_call call and emptyable (slot_rdcall call) and
-   (\<lambda>s. \<not> exposed_rdcall call \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) s) and
-   K (is_subject aag (fst (slot_rdcall call))) and
-   K (case call of ReduceZombieCall cap sl _ \<Rightarrow> \<forall>x \<in> obj_refs_ac cap. is_subject aag x | _ \<Rightarrow> True)\<rbrace>
-  rec_del call
-  \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>,
-  \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>"
-  apply (rule spec_strengthen_postE[OF rec_del_respects'_pre'])
-  by simp
-
 lemmas rec_del_respects'' = rec_del_respects'_pre[THEN use_spec(2), THEN validE_valid]
 lemmas rec_del_respects =
   rec_del_respects''[of True, THEN hoare_conjD1, simplified]
@@ -876,15 +846,19 @@ lemma finalise_cap_transferable:
    \<lbrace>\<lambda>rv s. rv = (NullCap, NullCap) \<and> P s\<rbrace>"
   by (rule hoare_gen_asm) (erule is_transferable_capE; wpsimp+)
 
-lemma rec_del_Finalise_transferable:
-  "\<lbrace>(\<lambda>s. is_transferable (caps_of_state s slot)) and P\<rbrace>
-   rec_del (FinaliseSlotCall slot exposed)
-   \<lbrace>\<lambda>rv. K (rv = (True,NullCap)) and P\<rbrace>, \<lbrace>\<lambda>_. P\<rbrace>"
+lemma rec_del_CTEDelete_transferable:
+  assumes empty_slot: "\<lbrace>P\<rbrace> empty_slot slot NullCap \<lbrace>\<lambda>_. Q\<rbrace>"
+  shows
+    "\<lbrace>(\<lambda>s. is_transferable (caps_of_state s slot)) and P and Q\<rbrace>
+     rec_del (CTEDeleteCall slot exposed)
+     \<lbrace>\<lambda>_. Q\<rbrace>, \<lbrace>E\<rbrace>"
   apply (subst rec_del.simps[abs_def])
   apply (wp hoare_K_bind | wpc)+
-        apply ((simp only: validE_R_def validE_E_def)?, rule hoare_FalseE)
-       apply ((simp only: validE_R_def validE_E_def)?, rule hoare_FalseE)
-      apply ((simp only: validE_R_def validE_E_def)?, rule hoare_FalseE)
+        apply (simp only: validE_E_def, wp)
+       apply (match premises in \<open>_ = (_, cleanup::cap)\<close> for cleanup
+                \<Rightarrow> \<open>rule hoare_gen_asmE[where P="cleanup=NullCap"]\<close>)
+       apply (simp, wp empty_slot)
+      apply (rule hoare_FalseE)
      apply (wp without_preemption_wp)
      apply (rule hoare_post_imp[of "\<lambda>rv s. rv = (NullCap,NullCap) \<and> P s" for P])
       apply (clarsimp; assumption)
@@ -903,12 +877,8 @@ lemma rec_del_respects_CTEDelete_transferable':
   apply (cases "is_subject aag (fst slot)")
    apply (wp rec_del_respects'')
    apply (solves \<open>simp\<close>)
-  apply (subst rec_del.simps[abs_def])
-  apply (wpsimp wp: wp_transferable hoare_weak_lift_imp)
-    apply (rule hoare_strengthen_postE,rule rec_del_Finalise_transferable)
-     apply simp apply simp
-   apply (rule hoare_strengthen_postE,rule rec_del_Finalise_transferable)
-    apply simp apply simp
+  apply (wp rec_del_CTEDelete_transferable)
+   apply (wpsimp wp: wp_transferable hoare_weak_lift_imp)
   apply (clarsimp)
   apply (frule(3) cca_to_transferable_or_subject[OF invs_valid_objs invs_mdb])
   by (safe; simp)
@@ -1027,29 +997,14 @@ proof (induct rule: rec_del.induct, simp_all only: rec_del_fails)
   show ?case
     apply (insert P_Null)
     apply (subst rec_del.simps)
-    apply (simp only: split_def)
-    apply (wp hoare_weak_lift_imp | simp)+
-    apply (wp empty_slot_cte_wp_at)[1]
-    apply (rule spec_strengthen_postE)
-    apply (rule hoare_pre_spec_validE)
-    apply (rule "1.hyps")
-    apply simp
-    apply clarsimp
-    done
-next
-  case (2 slot exposed s)
-
-  show ?case
-    apply (insert P_Null)
-    apply (subst rec_del.simps)
     apply (simp only: split_def without_preemption_def
                       rec_del_call.simps)
     apply (wp hoare_weak_lift_imp)
-    apply (wp set_cap_cte_wp_at')[1]
-    apply (wp "2.hyps"[simplified without_preemption_def rec_del_call.simps])
+    apply (wp empty_slot_cte_wp_at)[1]
+    apply (wp "1.hyps"[simplified without_preemption_def rec_del_call.simps])
          apply ((wp preemption_point_inv | simp)+)[1]
         apply simp
-        apply (rule "2.hyps"[simplified exposed_rdcall.simps slot_rdcall.simps
+        apply (rule "1.hyps"[simplified exposed_rdcall.simps slot_rdcall.simps
                                         simp_thms disj_not1], simp_all)[1]
        apply (simp add: cte_wp_at_caps_of_state)
        apply wp+
@@ -1062,7 +1017,7 @@ next
     apply (clarsimp simp add: P_Zombie is_cap_simps cte_wp_at_caps_of_state)+
     done
 next
-  case 3
+  case 2
   show ?case
     apply (simp add: cte_wp_at_caps_of_state)
     apply wp+
@@ -1070,7 +1025,7 @@ next
     apply (simp add: P_Zombie is_cap_simps)
     done
 next
-  case (4 ptr bits n slot s)
+  case (3 ptr bits n slot s)
   show ?case
     apply (subst rec_del.simps)
     apply wp
@@ -1080,8 +1035,8 @@ next
       apply (wp get_cap_wp)[1]
      apply (rule spec_strengthen_postE)
       apply (rule spec_valid_conj_liftE1)
-       apply (rule rec_del_delete_cases)
-      apply (rule "4.hyps", assumption+)
+       apply (rule rec_del_deletes)
+      apply (rule "3.hyps", assumption+)
      apply simp
      apply (clarsimp simp: cte_wp_at_caps_of_state)
      apply (auto simp: is_cap_simps P_Zombie P_Null)[1]
@@ -1091,13 +1046,10 @@ next
 qed
 
 
-lemma rec_del_preserves_cte_zombie_null_insts:
+lemma cap_delete_preserves_cte_zombie_null:
   assumes P_Null: "P (NullCap)"
   assumes P_Zombie: "\<And>word x y. P (Zombie word x y)"
-  shows "\<lbrace>\<lambda>s :: det_state. cte_wp_at P p s\<rbrace>
-         rec_del (FinaliseSlotCall slot True)
-         \<lbrace>\<lambda>_. cte_wp_at P p\<rbrace>,-"
-  and "\<lbrace>\<lambda>s :: det_state. cte_wp_at P p s\<rbrace> cap_delete slot \<lbrace>\<lambda>_. cte_wp_at P p\<rbrace>,-"
+  shows "\<lbrace>\<lambda>s :: det_state. cte_wp_at P p s\<rbrace> cap_delete slot \<lbrace>\<lambda>_. cte_wp_at P p\<rbrace>,-"
   by (simp add: validE_R_def P_Null P_Zombie cap_delete_def
       | rule use_spec spec_strengthen_postE[OF hoare_pre_spec_validE
                             [OF rec_del_preserves_cte_zombie_null[where P=P]]]
@@ -1116,7 +1068,7 @@ proof (induct rule: cap_revoke.induct)
     apply (unfold P_def)
      apply (wp "1.hyps"[unfolded P_def], simp+)
            apply (wp preemption_point_inv hoare_drop_imps
-                     rec_del_preserves_cte_zombie_null_insts[where P=Q]
+                     cap_delete_preserves_cte_zombie_null[where P=Q]
                   | simp add: Q_Null Q_Zombie)+
     done
 qed

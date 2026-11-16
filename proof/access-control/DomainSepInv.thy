@@ -505,31 +505,21 @@ lemma rec_del_domain_sep_inv':
   shows
   "s \<turnstile> \<lbrace>domain_sep_inv irqs st\<rbrace>
        rec_del call
-       \<lbrace>\<lambda>rv s. (case call of (FinaliseSlotCall x y) \<Rightarrow> (y \<or> fst rv) \<longrightarrow> \<not> irqs \<longrightarrow> snd rv = NullCap
-                                                | _ \<Rightarrow> True) \<and>
-               domain_sep_inv irqs (st :: 'state_ext state) (s :: det_state)\<rbrace>,
+       \<lbrace>\<lambda>_. domain_sep_inv irqs (st :: 'state_ext state) :: det_state \<Rightarrow> bool\<rbrace>,
        \<lbrace>\<lambda>_. domain_sep_inv irqs st\<rbrace>"
   proof (induct s arbitrary: rule: rec_del.induct, simp_all only: rec_del_fails hoare_fail_any)
   case (1 slot exposed s) show ?case
-    apply (simp add: split_def rec_del.simps)
-    apply (wpsimp wp: empty_slot_domain_sep_inv
-                      drop_spec_validE[OF returnOk_wp]
-                      drop_spec_validE[OF liftE_wp])
-    apply (rule spec_strengthen_postE[OF "1.hyps"])
-    apply fastforce
-    done
-  next
-  case (2 slot exposed s) show ?case
     apply (simp add: rec_del.simps split del: if_split)
     apply (rule hoare_pre_spec_validE)
      apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
+               empty_slot_domain_sep_inv
             | simp add: split_def split del: if_split)+
            apply (rule spec_strengthen_postE)
-            apply (rule "2.hyps", fastforce+)
+            apply (rule "1.hyps", fastforce+)
           apply (rule drop_spec_validE, (wp preemption_point_inv| simp)+)[1]
          apply simp
          apply (rule spec_strengthen_postE)
-          apply (rule "2.hyps", fastforce+)
+          apply (rule "1.hyps", fastforce+)
          apply (wp finalise_cap_domain_sep_inv_cap get_cap_wp
                    finalise_cap_returns_NullCap
                    drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
@@ -538,7 +528,7 @@ lemma rec_del_domain_sep_inv':
     apply (blast dest: cte_wp_at_domain_sep_inv_cap)
     done
   next
-  case (3 ptr bits n slot s) show ?case
+  case (2 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp])
     apply (rule hoare_pre_spec_validE)
@@ -546,11 +536,11 @@ lemma rec_del_domain_sep_inv':
     apply (fastforce)
     done
   next
-  case (4 ptr bits n slot s) show ?case
+  case (3 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
               drop_spec_validE[OF assertE_wp] get_cap_wp | simp)+
-    apply (rule spec_strengthen_postE[OF "4.hyps"])
+    apply (rule spec_strengthen_postE[OF "3.hyps"])
      apply (simp add: returnOk_def return_def)
     apply (clarsimp simp: domain_sep_inv_cap_def)
     done
@@ -664,7 +654,7 @@ crunch delete_objects
 
 context DomainSepInv begin
 
-crunch finalise_slot, invoke_untyped, send_signal
+crunch invoke_untyped, send_signal
   for domain_sep_inv[wp]: "\<lambda>s. domain_sep_inv irqs (st :: 'state_ext state) (s :: det_state)"
   (wp: crunch_wps mapME_x_inv_wp arch_post_reset_untyped_inv simp: crunch_simps mapM_x_def_bak)
 

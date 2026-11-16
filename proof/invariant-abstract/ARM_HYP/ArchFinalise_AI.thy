@@ -53,7 +53,7 @@ lemma vs_lookup_pages_eq:
   done
 
 lemma nat_to_cref_unat_of_bl':
-  "\<lbrakk> length xs < 32; n = length xs \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> length xs < word_bits; n = length xs \<rbrakk> \<Longrightarrow>
    nat_to_cref n (unat (of_bl xs :: machine_word)) = xs"
   apply (simp add: nat_to_cref_def word_bits_def)
   apply (rule nth_equalityI)
@@ -338,7 +338,7 @@ lemma dom_tcb_cap_cases_lt_ARCH [Arch_assms]:
    apply (simp add: tcb_cap_cases_def tcb_cnode_index_def to_bl_1 split: if_split_asm)
   apply clarsimp
   apply (frule tcb_cap_cases_lt)
-  apply (clarsimp simp: nat_to_cref_unat_of_bl')
+  apply (clarsimp simp: nat_to_cref_unat_of_bl'[simplified word_bits_def])
   done
 
 lemma (* unbind_notification_final *) [wp,Arch_assms]:
