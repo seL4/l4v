@@ -71,6 +71,11 @@ crunch
 crunch vcpu_read_reg
   for inv[wp]: P
 
+crunch set_vcpu
+  for interrupt_irq_node[wp]: "\<lambda>s. P (interrupt_irq_node s)"
+  and idle_thread[wp]: "\<lambda>s. P (idle_thread s)"
+  (wp: crunch_wps simp: crunch_simps)
+
 lemma pspace_in_kernel_window_set_vcpu[wp]:
   "\<lbrace>pspace_in_kernel_window\<rbrace> set_vcpu p vcpu \<lbrace>\<lambda>_.pspace_in_kernel_window\<rbrace>"
   by (rule pspace_in_kernel_window_atyp_lift, wp+)
@@ -913,8 +918,15 @@ lemma find_free_vmid_valid_asid_map[wp]:
   apply (fastforce simp: valid_asid_map_def split: if_splits)
   done
 
+lemma global_refs_arch_update_eq:
+  "arm_us_global_vspace (f (arch_state s)) = arm_us_global_vspace (arch_state s) \<Longrightarrow>
+   global_refs (arch_state_update f s) = global_refs s"
+  by (simp add: global_refs_def)
+
 crunch find_free_vmid, store_vmid
   for valid_cur_fpu[wp]: valid_cur_fpu
+  and global_refs[wp]: "\<lambda>s. P (global_refs s)"
+  (simp: global_refs_arch_update_eq)
 
 lemma find_free_vmid_invs[wp]:
   "find_free_vmid \<lbrace>invs\<rbrace>"
@@ -1311,11 +1323,6 @@ lemma arch_update_cap_invs_unmap_page_table:
    apply (clarsimp simp: obj_at_def empty_table_def in_omonad)
   apply fastforce
   done
-
-lemma global_refs_arch_update_eq:
-  "arm_us_global_vspace (f (arch_state s)) = arm_us_global_vspace (arch_state s) \<Longrightarrow>
-   global_refs (arch_state_update f s) = global_refs s"
-  by (simp add: global_refs_def)
 
 lemma not_in_global_refs_vs_lookup:
   "(\<exists>\<rhd> (level,p)) s \<and> valid_vs_lookup s \<and> valid_global_refs s
@@ -2693,15 +2700,7 @@ crunch set_vcpu
 
 lemmas set_vcpu_valid_irq_handlers[wp] = valid_irq_handlers_lift[OF set_vcpu.caps set_vcpu_interrupt_state]
 
-crunch set_vcpu
-  for interrupt_irq_node[wp]: "\<lambda>s. P (interrupt_irq_node s)"
-  (wp: crunch_wps simp: crunch_simps)
-
 lemmas set_vcpu_valid_irq_node[wp] = valid_irq_node_typ[OF set_vcpu_typ_at set_vcpu_interrupt_irq_node]
-
-crunch set_vcpu
-  for idle_thread[wp]: "\<lambda>s. P (idle_thread s)"
-  (wp: crunch_wps simp: crunch_simps)
 
 lemma set_vcpu_valid_global_refs[wp]:
   "\<lbrace>valid_global_refs\<rbrace> set_vcpu p v \<lbrace>\<lambda>rv. valid_global_refs\<rbrace>"
