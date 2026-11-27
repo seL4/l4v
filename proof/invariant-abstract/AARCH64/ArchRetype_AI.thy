@@ -745,9 +745,14 @@ lemma pspace_in_kernel_window:
   apply (simp add: pspace_in_kernel_window_def s'_def ps_def)
   apply (clarsimp simp: region_in_kernel_window_def
                    del: ballI)
-  apply (drule retype_addrs_mem_subset_ptr_bits[OF cover tyunt])
-  apply (fastforce simp: field_simps obj_bits_dev_irr tyunt)
-  done
+  apply (rule conjI)
+   apply clarsimp
+   apply (drule retype_addrs_mem_subset_ptr_bits[OF cover tyunt])
+   apply (fastforce simp: field_simps obj_bits_dev_irr tyunt)
+  (* new objects must be in the kernel window, not in the kernel ELF window *)
+  using kernel_window_elf_window_disjoint[of s]
+  by (fastforce dest: retype_addrs_subset_ptr_bits[OF cover, THEN subsetD]
+                simp: field_simps split: if_split_asm)
 
 lemma pspace_respects_device_region:
   assumes psp_resp_dev: "pspace_respects_device_region s"

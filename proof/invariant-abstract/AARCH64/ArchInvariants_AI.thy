@@ -170,6 +170,14 @@ locale_abbrev not_kernel_window :: "'z::state_ext state \<Rightarrow> obj_ref se
 
 lemmas not_kernel_window_def = not_kernel_window_2_def
 
+definition kernel_elf_window_2 :: "arm_vspace_region_uses \<Rightarrow> obj_ref set" where
+  "kernel_elf_window_2 uses \<equiv> {x. uses x = ArmVSpaceKernelELFWindow}"
+
+locale_abbrev kernel_elf_window :: "'z::state_ext state \<Rightarrow> obj_ref set" where
+  "kernel_elf_window s \<equiv> kernel_elf_window_2 (arm_kernel_vspace (arch_state s))"
+
+lemmas kernel_elf_window_def = kernel_elf_window_2_def
+
 (* Virtual memory window containing kernel device mappings. *)
 definition kernel_device_window_2 :: "arm_vspace_region_uses \<Rightarrow> obj_ref set" where
   "kernel_device_window_2 uses \<equiv> {x. uses x = ArmVSpaceDeviceWindow}"
@@ -181,7 +189,7 @@ lemmas kernel_device_window_def = kernel_device_window_2_def
 
 definition kernel_regions_2 :: "arm_vspace_region_uses \<Rightarrow> obj_ref set" where
   "kernel_regions_2 uses \<equiv>
-     kernel_window_2 uses \<union> kernel_device_window_2 uses"
+     kernel_window_2 uses \<union> kernel_elf_window_2 uses \<union> kernel_device_window_2 uses"
 
 locale_abbrev kernel_regions :: "'z::state_ext state \<Rightarrow> obj_ref set" where
   "kernel_regions s \<equiv> kernel_regions_2 (arm_kernel_vspace (arch_state s))"
@@ -641,9 +649,18 @@ definition valid_global_vspace_mappings :: "'z::state_ext state \<Rightarrow> bo
 locale_abbrev obj_addrs :: "kernel_object \<Rightarrow> obj_ref \<Rightarrow> obj_ref set" where
   "obj_addrs ko p \<equiv> {p .. p + 2 ^ obj_bits ko - 1}"
 
-(* Objects live in the kernel window *)
+(* Objects must be mapped either fully into the kernel window or fully into the kernel ELF window,
+   and the objects in the kernel ELF window must be exactly the global_refs. These are objects such
+   as the idle thread and global page table.
+
+   "pspace_in_kernel_windows" would be a better name now, but the name is still shared with
+   architectures that do not model the kernel ELF window. *)
 definition pspace_in_kernel_window :: "'z::state_ext state \<Rightarrow> bool" where
-  "pspace_in_kernel_window \<equiv> \<lambda>s. \<forall>p ko. kheap s p = Some ko \<longrightarrow> obj_addrs ko p \<subseteq> kernel_window s"
+  "pspace_in_kernel_window \<equiv> \<lambda>s.
+     (\<forall>p ko. kheap s p = Some ko \<longrightarrow>
+               obj_addrs ko p \<subseteq> kernel_window s \<or> obj_addrs ko p \<subseteq> kernel_elf_window s) \<and>
+     global_refs s \<subseteq> kernel_elf_window s \<and>
+     dom (kheap s) \<inter> kernel_elf_window s \<subseteq> global_refs s"
 
 definition vspace_at_asid :: "asid \<Rightarrow> obj_ref \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
   "vspace_at_asid asid pt \<equiv> \<lambda>s. vspace_for_asid asid s = Some pt"
@@ -651,12 +668,18 @@ definition vspace_at_asid :: "asid \<Rightarrow> obj_ref \<Rightarrow> 'z::state
 definition kernel_window_range :: "obj_ref set" where
   "kernel_window_range \<equiv> {pptr_base ..< pptrTop}"
 
+definition kernel_elf_window_range :: "obj_ref set" where
+  "kernel_elf_window_range \<equiv> {kernel_elf_base ..< kdev_base}"
+
 definition valid_uses_2 :: "arm_vspace_region_uses \<Rightarrow> bool" where
   "valid_uses_2 uses \<equiv>
      \<forall>p. (\<not>canonical_address p \<longrightarrow> uses p = ArmVSpaceInvalidRegion)
           \<and> (p \<in> kernel_window_range
              \<longrightarrow> uses p \<in> {ArmVSpaceKernelWindow, ArmVSpaceInvalidRegion})
           \<and> (uses p = ArmVSpaceKernelWindow \<longrightarrow> p \<in> kernel_window_range)
+          \<and> (p \<in> kernel_elf_window_range
+             \<longrightarrow> uses p \<in> {ArmVSpaceKernelELFWindow, ArmVSpaceInvalidRegion})
+          \<and> (uses p = ArmVSpaceKernelELFWindow \<longrightarrow> p \<in> kernel_elf_window_range)
           \<comment> \<open>The kernel device window doesn't occupy the entire region above kdev_base\<close>
           \<and> (kdev_base \<le> p \<longrightarrow> uses p \<in> {ArmVSpaceDeviceWindow, ArmVSpaceInvalidRegion})
           \<comment> \<open>No user window in hyp kernel address space\<close>
@@ -1081,9 +1104,10 @@ lemma valid_kernel_mappings_updates[simp]:
   by (auto simp: valid_kernel_mappings_def)
 
 lemma pspace_in_kernel_window_arch_update[simp]:
-  "arm_kernel_vspace (f (arch_state s)) = arm_kernel_vspace (arch_state s)
-     \<Longrightarrow> pspace_in_kernel_window (arch_state_update f s) = pspace_in_kernel_window s"
-  by (simp add: pspace_in_kernel_window_def)
+  "\<lbrakk> arm_kernel_vspace (f (arch_state s)) = arm_kernel_vspace (arch_state s);
+     arm_us_global_vspace (f (arch_state s)) = arm_us_global_vspace (arch_state s) \<rbrakk>
+   \<Longrightarrow> pspace_in_kernel_window (arch_state_update f s) = pspace_in_kernel_window s"
+  by (simp add: pspace_in_kernel_window_def global_refs_def)
 
 lemmas vs_cap_ref_simps[simp] =
          vs_cap_ref_def [simplified vs_cap_ref_arch_def[abs_def] arch_cap_fun_lift_def[abs_def],
@@ -1648,7 +1672,7 @@ lemma pageBits_less_ipa_size[simp]:
   by (simp add: bit_simps)
 
 lemmas window_defs =
-  kernel_window_def not_kernel_window_def kernel_regions_def
+  kernel_window_def not_kernel_window_def kernel_elf_window_def kernel_regions_def
   kernel_device_window_def user_region_def user_window_def
 
 lemma valid_uses_kernel_window:
@@ -1660,18 +1684,88 @@ lemma kernel_window_bounded:
   "\<lbrakk> p \<in> kernel_window s; valid_uses s \<rbrakk> \<Longrightarrow> p \<in> kernel_window_range"
   by (fastforce dest: valid_uses_kernel_window simp: kernel_window_range_def)
 
-lemma pspace_in_kw_bounded:
-  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; valid_uses s; pspace_aligned s \<rbrakk> \<Longrightarrow>
-   p \<in> kernel_window_range"
-  unfolding pspace_aligned_def
-  apply (drule bspec, fastforce)
-  apply (simp add: pspace_in_kernel_window_def)
-  apply (erule allE, erule allE, erule (1) impE)
-  apply (prop_tac "p \<in> kernel_window s")
-   apply (erule set_mp)
-   apply (clarsimp simp: is_aligned_no_overflow)
-  apply (fastforce dest: kernel_window_bounded)
+lemma valid_uses_kernel_elf_window:
+  "\<lbrakk> valid_uses s; p \<in> kernel_elf_window s \<rbrakk> \<Longrightarrow> p \<in> kernel_elf_window_range"
+  unfolding valid_uses_def window_defs
+  by simp
+
+lemma kernel_window_elf_window_disjoint:
+  "kernel_window s \<inter> kernel_elf_window s = {}"
+  unfolding window_defs
+  by auto
+
+lemma kernel_window_range_elf_window_range_disjoint:
+  "kernel_window_range \<inter> kernel_elf_window_range = {}"
+  by (auto simp: kernel_window_range_def kernel_elf_window_range_def kernel_elf_base_def
+                 pptrTop_def kernelELFBase_def)
+
+lemma pptr_base_in_kernel_window_range:
+  "pptr_base \<in> kernel_window_range"
+  by (simp add: kernel_window_range_def pptr_base_def pptrBase_def pptrTop_def)
+
+lemma kernel_window_ranges_below_kdev_base:
+  "p \<in> kernel_window_range \<union> kernel_elf_window_range \<Longrightarrow> p < kdev_base"
+  by (auto simp: kernel_window_range_def kernel_elf_window_range_def pptrTop_def kdev_base_def
+                 kdevBase_def
+           elim: order_less_trans)
+
+lemma kernel_window_ranges_not_kdev:
+  "p \<in> kernel_window_range \<union> kernel_elf_window_range \<Longrightarrow> \<not> kdev_base \<le> p"
+  by (drule kernel_window_ranges_below_kdev_base) simp
+
+lemma kernel_window_ranges_canonical:
+  "p \<in> kernel_window_range \<union> kernel_elf_window_range \<Longrightarrow> canonical_address p"
+  by (drule kernel_window_ranges_below_kdev_base)
+     (simp add: canonical_address_range canonical_bit_def mask_def kdev_base_def kdevBase_def
+                word_le_nat_alt word_less_nat_alt)
+
+lemma pspace_in_kernel_window_global_refs:
+  "pspace_in_kernel_window s \<Longrightarrow> global_refs s \<subseteq> kernel_elf_window s"
+  by (simp add: pspace_in_kernel_window_def)
+
+lemma global_pt_in_kernel_elf_window:
+  "pspace_in_kernel_window s \<Longrightarrow> global_pt s \<in> kernel_elf_window s"
+  by (auto simp: pspace_in_kernel_window_def global_refs_def)
+
+lemma pspace_in_kernel_windowD:
+  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; p \<notin> global_refs s; pspace_aligned s \<rbrakk> \<Longrightarrow>
+   obj_addrs ko p \<subseteq> kernel_window s"
+  apply (frule (1) pspace_alignedD)
+  apply (drule is_aligned_no_overflow)
+  apply (fastforce simp: pspace_in_kernel_window_def)
   done
+
+lemma pspace_in_kernel_window_obj_addrs:
+  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; p \<in> kernel_window s; pspace_aligned s \<rbrakk> \<Longrightarrow>
+   obj_addrs ko p \<subseteq> kernel_window s"
+  apply (frule (1) pspace_alignedD)
+  apply (drule is_aligned_no_overflow)
+  using kernel_window_elf_window_disjoint[of s]
+  apply (fastforce simp: pspace_in_kernel_window_def)
+  done
+
+lemma pspace_in_kw_bounded:
+  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; valid_uses s; pspace_aligned s;
+     p \<notin> global_refs s \<rbrakk> \<Longrightarrow>
+   p \<in> kernel_window_range"
+  apply (frule (3) pspace_in_kernel_windowD)
+  apply (drule (1) pspace_alignedD)
+  apply (fastforce dest: is_aligned_no_overflow intro: kernel_window_bounded)
+  done
+
+lemma kernel_elf_window_range_addrFromKPPtr_canonical:
+  "p \<in> kernel_elf_window_range \<Longrightarrow> canonical_address (addrFromKPPtr p)"
+  unfolding kernel_elf_window_range_def kernel_elf_base_def kdev_base_def canonical_address_range
+  apply clarsimp
+  apply (drule (1) kernelELFWindow_addrFromKPPtr)
+  apply (erule order_trans)
+  apply (simp add: pa_bits_def mask_mono canonical_bit_def)
+  done
+
+lemma global_pt_addrFromKPPtr_canonical:
+  "\<lbrakk> pspace_in_kernel_window s; valid_uses s \<rbrakk> \<Longrightarrow> canonical_address (addrFromKPPtr (global_pt s))"
+  by (blast intro: kernel_elf_window_range_addrFromKPPtr_canonical valid_uses_kernel_elf_window
+                   global_pt_in_kernel_elf_window)
 
 lemma pt_walk_max_level:
   "pt_walk top_level bot_level pt_ptr vptr ptes = Some (level, p)

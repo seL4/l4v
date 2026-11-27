@@ -1492,6 +1492,26 @@ lemma armKSNextVMID_cross:
    armKSNextVMID (ksArchState s') = arm_next_vmid (arch_state s)"
   by (simp add: state_relation_def arch_state_relation_def)
 
+lemma armKSGlobalUserVSpace_cross:
+  "(s, s') \<in> state_relation \<Longrightarrow>
+   armKSGlobalUserVSpace (ksArchState s') = global_pt s"
+  by (simp add: state_relation_def arch_state_relation_def)
+
+lemma armKSGlobalUserVSpace_addrFromKPPtr_canonical_cross:
+  "\<lbrakk> (s, s') \<in> state_relation; pspace_in_kernel_window s; valid_uses s \<rbrakk> \<Longrightarrow>
+   canonical_address (addrFromKPPtr (armKSGlobalUserVSpace (ksArchState s')))"
+  by (simp add: armKSGlobalUserVSpace_cross global_pt_addrFromKPPtr_canonical)
+
+lemma kernel_window_range_pptrBase_pptrTop:
+  "(p \<in> kernel_window_range) = (pptrBase \<le> p \<and> p < AARCH64_H.pptrTop)"
+  by (simp add: kernel_window_range_def pptr_base_def AARCH64.pptrTop_def AARCH64_H.pptrTop_def)
+
+lemma cap_refs_in_kernel_window_range:
+  "\<lbrakk> caps_of_state s ptr = Some cap; cap_refs_in_kernel_window s; valid_uses s;
+     p \<in> cap_range cap \<rbrakk> \<Longrightarrow>
+   p \<in> kernel_window_range"
+  by (blast dest: cap_refs_in_kernel_windowD kernel_window_bounded)
+
 lemma findFreeVMID_corres[corres]:
   "corres (=)
           (vmid_inv and valid_vmid_table and valid_asid_table and valid_asid_map and
@@ -1546,7 +1566,7 @@ lemma setVMRoot_corres [corres]:
   shows "corres dc (tcb_at t and valid_vspace_objs and valid_asid_table and valid_asid_map and
                     vmid_inv and valid_vmid_table and valid_next_vmid and pspace_aligned and
                     pspace_distinct and valid_objs and valid_global_arch_objs and
-                    pspace_in_kernel_window and valid_uses)
+                    cap_refs_in_kernel_window and valid_uses)
                    no_0_obj'
                    (set_vm_root t) (setVMRoot t')"
 proof -
@@ -1568,7 +1588,8 @@ proof -
       apply (rule_tac  R="\<lambda>thread_root. valid_vspace_objs and valid_asid_table and vmid_inv and
                                         valid_vmid_table and valid_next_vmid and pspace_aligned and
                                         pspace_distinct and valid_objs and valid_global_arch_objs and
-                                        valid_asid_map and pspace_in_kernel_window and valid_uses and
+                                        valid_asid_map and cap_refs_in_kernel_window and
+                                        valid_uses and
                                         cte_wp_at ((=) thread_root) thread_root_slot and
                                         tcb_at (fst thread_root_slot) and
                                         K (snd thread_root_slot = tcb_cnode_index 1)"
@@ -1592,7 +1613,7 @@ proof -
         apply (rule corres_guard_imp)
           apply (rule_tac P="valid_vspace_objs and valid_asid_table and pspace_aligned and
                              valid_vmid_table and vmid_inv and pspace_distinct and valid_objs and
-                             pspace_in_kernel_window and valid_uses and valid_asid_map and
+                             cap_refs_in_kernel_window and valid_uses and valid_asid_map and
                              valid_global_arch_objs and cte_wp_at ((=) cap) thread_root_slot and
                              valid_next_vmid"
                           in corres_assert_gen_asm2)
@@ -1616,10 +1637,11 @@ proof -
              apply (rule global, assumption)
             apply wpsimp+
           apply (frule (1) cte_wp_at_valid_objs_valid_cap)
-          apply (clarsimp simp: valid_cap_def mask_def wellformed_mapdata_def obj_at_def)
-          apply (drule (3) pspace_in_kw_bounded)
-          apply (clarsimp simp: kernel_window_range_def pptr_base_def AARCH64.pptrTop_def
-                                AARCH64_H.pptrTop_def)
+          apply (clarsimp simp: valid_cap_def mask_def wellformed_mapdata_def
+                                cte_wp_at_caps_of_state
+                          simp flip: kernel_window_range_pptrBase_pptrTop)
+          apply (erule (2) cap_refs_in_kernel_window_range)
+          apply (simp add: cap_range_def)
          apply (wpsimp wp: get_cap_wp simp: getThreadVSpaceRoot_def)+
    apply (auto dest!: tcb_at_cte_at_1)
   done
@@ -1932,7 +1954,8 @@ lemma deleteASIDPool_corres:
               some manual massaging to avoid massive duplication *)
            apply (simp (no_asm) del: fun_upd_apply)
            apply (strengthen invs_vmid_inv invs_valid_global_arch_objs invs_implies invs_valid_uses
-                             invs_valid_vmid_table valid_asid_table_None_upd invs_valid_next_vmid)
+                             invs_valid_vmid_table valid_asid_table_None_upd invs_valid_next_vmid
+                             invs_cap_refs_in_kernel_window)
            (* can't move these into previous strengthen, otherwise will be applied too early *)
            apply (strengthen invs_arm_asid_table_unmap invs_valid_asid_table)
            apply (clarsimp simp: o_def)
@@ -2131,9 +2154,10 @@ lemma addrFromPPtr_kernel_window:
   done
 
 lemma pspace_in_kernel_window_obj:
-  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; valid_uses s \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> kheap s p = Some ko; pspace_in_kernel_window s; p \<in> kernel_window s; pspace_aligned s;
+     valid_uses s \<rbrakk> \<Longrightarrow>
    in_kernel_window (obj_addrs ko p)"
-  by (fastforce simp: pspace_in_kernel_window_def intro: kernel_window_in_kernel_window)
+  by (rule kernel_window_in_kernel_window, rule pspace_in_kernel_window_obj_addrs)
 
 lemma doFlush_corres:
   "corres_underlying Id nf nf' dc
@@ -2271,13 +2295,14 @@ lemma clear_page_table_corres:
   done
 
 lemma pt_kernel_window_paddr:
-  "\<lbrakk> kheap s p = Some (ArchObj (PageTable pt)); invs s \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> kheap s p = Some (ArchObj (PageTable pt)); p \<in> kernel_window s; pspace_in_kernel_window s;
+     pspace_aligned s; valid_uses s \<rbrakk> \<Longrightarrow>
    paddrBase \<le> addrFromPPtr p \<and> addrFromPPtr p < AARCH64.paddrTop \<and>
    mask (pt_bits (pt_type pt)) < AARCH64.paddrTop - addrFromPPtr p"
-  apply (frule pspace_in_kernel_window_obj; clarsimp)
+  apply (frule (4) pspace_in_kernel_window_obj)
   apply (rule addrFromPPtr_kernel_window)
    apply (simp add: pt_bits_def mask_2pm1 add_diff_eq)
-  apply (drule (1) pspace_alignedD[OF _ invs_psp_aligned])
+  apply (drule (1) pspace_alignedD)
   apply (simp add: is_aligned_no_overflow_mask pt_bits_def)
   done
 
@@ -2320,8 +2345,10 @@ lemma performPageTableInvocation_corres:
   apply (rename_tac p pt_t m)
   apply (rule_tac F="paddrBase \<le> addrFromPPtr p \<and> addrFromPPtr p < AARCH64.paddrTop \<and>
                      mask (pt_bits pt_t) < AARCH64.paddrTop - addrFromPPtr p" in corres_req)
-   apply (clarsimp simp: valid_pti_def valid_cap_def valid_arch_cap_def obj_at_def)
-   apply (drule_tac p=p in pt_kernel_window_paddr, assumption, simp)
+   apply (clarsimp simp: valid_pti_def valid_cap_def valid_arch_cap_def obj_at_def
+                         cte_wp_at_caps_of_state)
+   apply (drule cap_refs_in_kernel_windowD, fastforce)
+   apply (drule pt_kernel_window_paddr; fastforce simp: cap_range_def)
   apply (rule corres_guard_imp)
     apply (rule corres_split_nor)
        apply (rule corres_if3)

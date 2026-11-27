@@ -348,7 +348,7 @@ definition kh0H :: "(obj_ref \<rightharpoonup> kernel_object)" where
            option_update_range [High_pool_ptr \<mapsto> KOArch High_poolH] \<circ>
            option_update_range [Low_tcb_ptr \<mapsto> KOTCB Low_tcbH] \<circ>
            option_update_range [High_tcb_ptr \<mapsto> KOTCB High_tcbH] \<circ>
-           option_update_range [idle_tcb_ptr \<mapsto> KOTCB idle_tcbH] \<circ>
+           option_update_range [idle_thread_ptr \<mapsto> KOTCB idle_tcbH] \<circ>
            option_update_range (shared_pageH shared_page_ptr_virt) \<circ>
            option_update_range (global_ptH arm_global_pt_ptr)
            ) Map.empty"
@@ -367,7 +367,7 @@ lemma s0_ptrs_aligned:
   "is_aligned Low_cnode_ptr 15"
   "is_aligned High_tcb_ptr 11"
   "is_aligned Low_tcb_ptr 11"
-  "is_aligned idle_tcb_ptr 11"
+  "is_aligned idle_thread_ptr 11"
   "is_aligned ntfn_ptr 5"
   "is_aligned shared_page_ptr_virt 30"
   "is_aligned Low_pool_ptr 12"
@@ -876,7 +876,7 @@ lemma tcb_offs_min':
 lemma tcb_offs_min:
   "Low_tcb_ptr  \<le> Low_tcb_ptr + ucast  (x :: 11 word)"
   "High_tcb_ptr \<le> High_tcb_ptr + ucast (x :: 11 word)"
-  "idle_tcb_ptr \<le> idle_tcb_ptr + ucast (x :: 11 word)"
+  "idle_thread_ptr \<le> idle_thread_ptr + ucast (x :: 11 word)"
   by (simp_all add: tcb_offs_min' s0_ptrs_aligned)
 
 lemma tcb_offs_max':
@@ -893,7 +893,7 @@ lemma tcb_offs_max':
 lemma tcb_offs_max:
   "Low_tcb_ptr  + ucast (x :: 11 word) \<le> Low_tcb_ptr  + 0x7FF"
   "High_tcb_ptr + ucast (x :: 11 word) \<le> High_tcb_ptr + 0x7FF"
-  "idle_tcb_ptr + ucast (x :: 11 word) \<le> idle_tcb_ptr + 0x7FF"
+  "idle_thread_ptr + ucast (x :: 11 word) \<le> idle_thread_ptr + 0x7FF"
   by (simp_all add: tcb_offs_max' s0_ptrs_aligned)
 
 definition tcb_offs_range where
@@ -906,7 +906,7 @@ lemma tcb_offs_in_range':
 lemma tcb_offs_in_range:
   "Low_tcb_ptr  + ucast (x :: 11 word) \<in> tcb_offs_range Low_tcb_ptr"
   "High_tcb_ptr + ucast (x :: 11 word) \<in> tcb_offs_range High_tcb_ptr"
-  "idle_tcb_ptr + ucast (x :: 11 word) \<in> tcb_offs_range idle_tcb_ptr"
+  "idle_thread_ptr + ucast (x :: 11 word) \<in> tcb_offs_range idle_thread_ptr"
   by (simp_all add: tcb_offs_in_range' s0_ptrs_aligned)
 
 lemma tcb_offs_range_correct':
@@ -941,7 +941,7 @@ lemma tcb_offs_range_correct':
 lemma tcb_offs_range_correct:
   "x \<in> tcb_offs_range Low_tcb_ptr  \<Longrightarrow> \<exists>y. x = Low_tcb_ptr + ucast (y:: 11 word)"
   "x \<in> tcb_offs_range High_tcb_ptr \<Longrightarrow> \<exists>y. x = High_tcb_ptr + ucast (y:: 11 word)"
-  "x \<in> tcb_offs_range idle_tcb_ptr \<Longrightarrow> \<exists>y. x = idle_tcb_ptr + ucast (y:: 11 word)"
+  "x \<in> tcb_offs_range idle_thread_ptr \<Longrightarrow> \<exists>y. x = idle_thread_ptr + ucast (y:: 11 word)"
   by (simp_all add: tcb_offs_range_correct' s0_ptrs_aligned)
 
 lemma caps_dom_length_10:
@@ -993,83 +993,83 @@ lemma in_range_not_None:
   by (auto simp: page_offs_range_def cnode_offs_range_def pt_offs_range_def s0_ptr_defs kh0H_all_obj_def)
 
 lemma kh0H_dom_distinct:
-  "idle_tcb_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
+  "idle_thread_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
   "High_tcb_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
   "Low_tcb_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
   "High_pool_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
   "Low_pool_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
   "ntfn_ptr \<notin> cnode_offs_range Silc_cnode_ptr"
-  "idle_tcb_ptr \<notin> cnode_offs_range Low_cnode_ptr"
+  "idle_thread_ptr \<notin> cnode_offs_range Low_cnode_ptr"
   "High_tcb_ptr \<notin> cnode_offs_range Low_cnode_ptr"
   "Low_tcb_ptr \<notin> cnode_offs_range Low_cnode_ptr"
   "High_pool_ptr \<notin> cnode_offs_range Low_cnode_ptr"
   "Low_pool_ptr \<notin> cnode_offs_range Low_cnode_ptr"
   "ntfn_ptr \<notin> cnode_offs_range Low_cnode_ptr"
-  "idle_tcb_ptr \<notin> cnode_offs_range High_cnode_ptr"
+  "idle_thread_ptr \<notin> cnode_offs_range High_cnode_ptr"
   "High_tcb_ptr \<notin> cnode_offs_range High_cnode_ptr"
   "Low_tcb_ptr \<notin> cnode_offs_range High_cnode_ptr"
   "High_pool_ptr \<notin> cnode_offs_range High_cnode_ptr"
   "Low_pool_ptr \<notin> cnode_offs_range High_cnode_ptr"
   "ntfn_ptr \<notin> cnode_offs_range High_cnode_ptr"
-  "idle_tcb_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
+  "idle_thread_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
   "High_tcb_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
   "Low_tcb_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
   "High_pool_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
   "Low_pool_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
   "ntfn_ptr \<notin> pt_offs_range VSRootPT_T Low_pd_ptr"
-  "idle_tcb_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
+  "idle_thread_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
   "High_tcb_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
   "Low_tcb_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
   "High_pool_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
   "Low_pool_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
   "ntfn_ptr \<notin> pt_offs_range VSRootPT_T High_pd_ptr"
-  "idle_tcb_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
+  "idle_thread_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
   "High_tcb_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
   "Low_tcb_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
   "High_pool_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
   "Low_pool_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
   "ntfn_ptr \<notin> pt_offs_range VSRootPT_T arm_global_pt_ptr"
-  "idle_tcb_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
+  "idle_thread_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
   "High_tcb_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
   "Low_tcb_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
   "High_pool_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
   "Low_pool_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
   "ntfn_ptr \<notin> pt_offs_range NormalPT_T Low_pt_ptr"
-  "idle_tcb_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
+  "idle_thread_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
   "High_tcb_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
   "Low_tcb_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
   "High_pool_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
   "Low_pool_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
   "ntfn_ptr \<notin> pt_offs_range NormalPT_T High_pt_ptr"
-  "idle_tcb_ptr \<notin> tcb_offs_range Low_tcb_ptr"
+  "idle_thread_ptr \<notin> tcb_offs_range Low_tcb_ptr"
   "High_tcb_ptr \<notin> tcb_offs_range Low_tcb_ptr"
   "High_pool_ptr \<notin> tcb_offs_range Low_tcb_ptr"
   "Low_pool_ptr \<notin> tcb_offs_range Low_tcb_ptr"
   "ntfn_ptr \<notin> tcb_offs_range Low_tcb_ptr"
-  "idle_tcb_ptr \<notin> tcb_offs_range High_tcb_ptr"
+  "idle_thread_ptr \<notin> tcb_offs_range High_tcb_ptr"
   "Low_tcb_ptr \<notin> tcb_offs_range High_tcb_ptr"
   "High_pool_ptr \<notin> tcb_offs_range High_tcb_ptr"
   "Low_pool_ptr \<notin> tcb_offs_range High_tcb_ptr"
   "ntfn_ptr \<notin> tcb_offs_range High_tcb_ptr"
-  "High_tcb_ptr \<notin> tcb_offs_range idle_tcb_ptr"
-  "Low_tcb_ptr \<notin> tcb_offs_range idle_tcb_ptr"
-  "High_pool_ptr \<notin> tcb_offs_range idle_tcb_ptr"
-  "Low_pool_ptr \<notin> tcb_offs_range idle_tcb_ptr"
-  "ntfn_ptr \<notin> tcb_offs_range idle_tcb_ptr"
-  "idle_tcb_ptr \<notin> page_offs_range shared_page_ptr_virt"
+  "High_tcb_ptr \<notin> tcb_offs_range idle_thread_ptr"
+  "Low_tcb_ptr \<notin> tcb_offs_range idle_thread_ptr"
+  "High_pool_ptr \<notin> tcb_offs_range idle_thread_ptr"
+  "Low_pool_ptr \<notin> tcb_offs_range idle_thread_ptr"
+  "ntfn_ptr \<notin> tcb_offs_range idle_thread_ptr"
+  "idle_thread_ptr \<notin> page_offs_range shared_page_ptr_virt"
   "High_tcb_ptr \<notin> page_offs_range shared_page_ptr_virt"
   "Low_tcb_ptr \<notin> page_offs_range shared_page_ptr_virt"
   "High_pool_ptr \<notin> page_offs_range shared_page_ptr_virt"
   "Low_pool_ptr \<notin> page_offs_range shared_page_ptr_virt"
   "ntfn_ptr \<notin> page_offs_range shared_page_ptr_virt"
-  "idle_tcb_ptr \<notin> cnode_offs_range init_irq_node_ptr"
+  "idle_thread_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   "High_tcb_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   "Low_tcb_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   "High_pool_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   "Low_pool_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   "ntfn_ptr \<notin> cnode_offs_range init_irq_node_ptr"
   by (auto simp: tcb_offs_range_def pt_offs_range_def page_offs_range_def
-                 cnode_offs_range_def kh0H_obj_def s0_ptr_defs bit_simps)
+                 cnode_offs_range_def kh0H_obj_def s0_ptr_defs bit_simps mask_def)
 
 schematic_goal irq_node_size_val:
   "irq_node_size = numeral ?n"
@@ -1086,7 +1086,7 @@ lemma kh0H_dom_sets_distinct:
   "irq_node_offs_range \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "irq_node_offs_range \<inter> tcb_offs_range High_tcb_ptr = {}"
   "irq_node_offs_range \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "irq_node_offs_range \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "irq_node_offs_range \<inter> tcb_offs_range idle_thread_ptr = {}"
   "irq_node_offs_range \<inter> page_offs_range shared_page_ptr_virt = {}"
   "cnode_offs_range Silc_cnode_ptr \<inter> cnode_offs_range High_cnode_ptr = {}"
   "cnode_offs_range Silc_cnode_ptr \<inter> cnode_offs_range Low_cnode_ptr = {}"
@@ -1097,7 +1097,7 @@ lemma kh0H_dom_sets_distinct:
   "cnode_offs_range Silc_cnode_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "cnode_offs_range Silc_cnode_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "cnode_offs_range Silc_cnode_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "cnode_offs_range Silc_cnode_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "cnode_offs_range Silc_cnode_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "cnode_offs_range Silc_cnode_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "cnode_offs_range High_cnode_ptr \<inter> cnode_offs_range Low_cnode_ptr = {}"
   "cnode_offs_range High_cnode_ptr \<inter> pt_offs_range VSRootPT_T arm_global_pt_ptr = {}"
@@ -1107,7 +1107,7 @@ lemma kh0H_dom_sets_distinct:
   "cnode_offs_range High_cnode_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "cnode_offs_range High_cnode_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "cnode_offs_range High_cnode_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "cnode_offs_range High_cnode_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "cnode_offs_range High_cnode_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "cnode_offs_range High_cnode_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "cnode_offs_range Low_cnode_ptr \<inter> pt_offs_range VSRootPT_T arm_global_pt_ptr = {}"
   "cnode_offs_range Low_cnode_ptr \<inter> pt_offs_range VSRootPT_T High_pd_ptr = {}"
@@ -1116,7 +1116,7 @@ lemma kh0H_dom_sets_distinct:
   "cnode_offs_range Low_cnode_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "cnode_offs_range Low_cnode_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "cnode_offs_range Low_cnode_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "cnode_offs_range Low_cnode_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "cnode_offs_range Low_cnode_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "cnode_offs_range Low_cnode_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "cnode_offs_range init_irq_node_ptr \<inter> cnode_offs_range High_cnode_ptr = {}"
   "cnode_offs_range init_irq_node_ptr \<inter> cnode_offs_range Low_cnode_ptr = {}"
@@ -1127,7 +1127,7 @@ lemma kh0H_dom_sets_distinct:
   "cnode_offs_range init_irq_node_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "cnode_offs_range init_irq_node_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "cnode_offs_range init_irq_node_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "cnode_offs_range init_irq_node_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "cnode_offs_range init_irq_node_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "cnode_offs_range init_irq_node_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> pt_offs_range VSRootPT_T High_pd_ptr = {}"
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> pt_offs_range VSRootPT_T Low_pd_ptr = {}"
@@ -1135,39 +1135,40 @@ lemma kh0H_dom_sets_distinct:
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "pt_offs_range VSRootPT_T arm_global_pt_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> pt_offs_range VSRootPT_T Low_pd_ptr = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> pt_offs_range NormalPT_T High_pt_ptr = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "pt_offs_range VSRootPT_T High_pd_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "pt_offs_range VSRootPT_T High_pd_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "pt_offs_range VSRootPT_T High_pd_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> pt_offs_range NormalPT_T High_pt_ptr = {}"
   "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "pt_offs_range VSRootPT_T Low_pd_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "pt_offs_range NormalPT_T High_pt_ptr \<inter> pt_offs_range NormalPT_T Low_pt_ptr = {}"
   "pt_offs_range NormalPT_T High_pt_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "pt_offs_range NormalPT_T High_pt_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "pt_offs_range NormalPT_T High_pt_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "pt_offs_range NormalPT_T High_pt_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "pt_offs_range NormalPT_T High_pt_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "pt_offs_range NormalPT_T Low_pt_ptr \<inter> tcb_offs_range High_tcb_ptr = {}"
   "pt_offs_range NormalPT_T Low_pt_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "pt_offs_range NormalPT_T Low_pt_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "pt_offs_range NormalPT_T Low_pt_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "pt_offs_range NormalPT_T Low_pt_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
   "tcb_offs_range High_tcb_ptr \<inter> tcb_offs_range Low_tcb_ptr = {}"
-  "tcb_offs_range High_tcb_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "tcb_offs_range High_tcb_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "tcb_offs_range High_tcb_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
-  "tcb_offs_range Low_tcb_ptr \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "tcb_offs_range Low_tcb_ptr \<inter> tcb_offs_range idle_thread_ptr = {}"
   "tcb_offs_range Low_tcb_ptr \<inter> page_offs_range shared_page_ptr_virt = {}"
-  "page_offs_range shared_page_ptr_virt \<inter> tcb_offs_range idle_tcb_ptr = {}"
+  "page_offs_range shared_page_ptr_virt \<inter> tcb_offs_range idle_thread_ptr = {}"
   by (rule disjointI,
       clarsimp simp: tcb_offs_range_def pt_offs_range_def page_offs_range_def irq_node_size_val
-                     irq_node_offs_range_def cnode_offs_range_def s0_ptr_defs bit_simps,
+                     irq_node_offs_range_def cnode_offs_range_def s0_ptr_defs bit_simps
+                     mask_def,
       drule (1) order_trans le_less_trans, fastforce split: if_splits)+
 
 lemmas offs_in_range =
@@ -1182,55 +1183,55 @@ lemma kh0H_dom_distinct':
   and v :: vs_index
   and z :: "pg_index"
   shows
-  "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> idle_tcb_ptr"
+  "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> idle_thread_ptr"
   "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> High_tcb_ptr"
   "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> Low_tcb_ptr"
   "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> High_pool_ptr"
   "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> Low_pool_ptr"
   "length x = 10 \<Longrightarrow> Silc_cnode_ptr + of_bl x * 0x20 \<noteq> ntfn_ptr"
-  "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> idle_tcb_ptr"
+  "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> idle_thread_ptr"
   "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> High_tcb_ptr"
   "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> High_pool_ptr"
   "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> Low_pool_ptr"
   "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> Low_tcb_ptr"
   "length x = 10 \<Longrightarrow> Low_cnode_ptr + of_bl x * 0x20 \<noteq> ntfn_ptr"
-  "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> idle_tcb_ptr"
+  "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> idle_thread_ptr"
   "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> High_tcb_ptr"
   "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> Low_tcb_ptr"
   "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> High_pool_ptr"
   "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> Low_pool_ptr"
   "length x = 10 \<Longrightarrow> High_cnode_ptr + of_bl x * 0x20 \<noteq> ntfn_ptr"
-  "Low_pd_ptr + (ucast v << 3) \<noteq> idle_tcb_ptr"
+  "Low_pd_ptr + (ucast v << 3) \<noteq> idle_thread_ptr"
   "Low_pd_ptr + (ucast v << 3) \<noteq> High_tcb_ptr"
   "Low_pd_ptr + (ucast v << 3) \<noteq> Low_tcb_ptr"
   "Low_pd_ptr + (ucast v << 3) \<noteq> High_pool_ptr"
   "Low_pd_ptr + (ucast v << 3) \<noteq> Low_pool_ptr"
   "Low_pd_ptr + (ucast v << 3) \<noteq> ntfn_ptr"
-  "High_pd_ptr + (ucast v << 3) \<noteq> idle_tcb_ptr"
+  "High_pd_ptr + (ucast v << 3) \<noteq> idle_thread_ptr"
   "High_pd_ptr + (ucast v << 3) \<noteq> High_tcb_ptr"
   "High_pd_ptr + (ucast v << 3) \<noteq> Low_tcb_ptr"
   "High_pd_ptr + (ucast v << 3) \<noteq> High_pool_ptr"
   "High_pd_ptr + (ucast v << 3) \<noteq> Low_pool_ptr"
   "High_pd_ptr + (ucast v << 3) \<noteq> ntfn_ptr"
-  "Low_pt_ptr + (ucast y << 3) \<noteq> idle_tcb_ptr"
+  "Low_pt_ptr + (ucast y << 3) \<noteq> idle_thread_ptr"
   "Low_pt_ptr + (ucast y << 3) \<noteq> High_tcb_ptr"
   "Low_pt_ptr + (ucast y << 3) \<noteq> Low_tcb_ptr"
   "Low_pt_ptr + (ucast y << 3) \<noteq> High_pool_ptr"
   "Low_pt_ptr + (ucast y << 3) \<noteq> Low_pool_ptr"
   "Low_pt_ptr + (ucast y << 3) \<noteq> ntfn_ptr"
-  "High_pt_ptr + (ucast y << 3) \<noteq> idle_tcb_ptr"
+  "High_pt_ptr + (ucast y << 3) \<noteq> idle_thread_ptr"
   "High_pt_ptr + (ucast y << 3) \<noteq> High_tcb_ptr"
   "High_pt_ptr + (ucast y << 3) \<noteq> Low_tcb_ptr"
   "High_pt_ptr + (ucast y << 3) \<noteq> High_pool_ptr"
   "High_pt_ptr + (ucast y << 3) \<noteq> Low_pool_ptr"
   "High_pt_ptr + (ucast y << 3) \<noteq> ntfn_ptr"
-  "arm_global_pt_ptr + (ucast v << 3) \<noteq> idle_tcb_ptr"
+  "arm_global_pt_ptr + (ucast v << 3) \<noteq> idle_thread_ptr"
   "arm_global_pt_ptr + (ucast v << 3) \<noteq> High_tcb_ptr"
   "arm_global_pt_ptr + (ucast v << 3) \<noteq> Low_tcb_ptr"
   "arm_global_pt_ptr + (ucast v << 3) \<noteq> High_pool_ptr"
   "arm_global_pt_ptr + (ucast v << 3) \<noteq> Low_pool_ptr"
   "arm_global_pt_ptr + (ucast v << 3) \<noteq> ntfn_ptr"
-  "shared_page_ptr_virt + (ucast z << 12) \<noteq> idle_tcb_ptr"
+  "shared_page_ptr_virt + (ucast z << 12) \<noteq> idle_thread_ptr"
   "shared_page_ptr_virt + (ucast z << 12) \<noteq> High_tcb_ptr"
   "shared_page_ptr_virt + (ucast z << 12) \<noteq> Low_tcb_ptr"
   "shared_page_ptr_virt + (ucast z << 12) \<noteq> High_pool_ptr"
@@ -1268,7 +1269,7 @@ lemma kh0H_simps[simp]:
   "kh0H High_pool_ptr = Some (KOArch High_poolH)"
   "kh0H Low_tcb_ptr   = Some (KOTCB Low_tcbH)"
   "kh0H High_tcb_ptr  = Some (KOTCB High_tcbH)"
-  "kh0H idle_tcb_ptr  = Some (KOTCB idle_tcbH)"
+  "kh0H idle_thread_ptr  = Some (KOTCB idle_tcbH)"
   "length x = 10 \<Longrightarrow> kh0H (Low_cnode_ptr  + of_bl x * 0x20) = Low_cte  Low_cnode_ptr  (Low_cnode_ptr  + of_bl x * 0x20)"
   "length x = 10 \<Longrightarrow> kh0H (High_cnode_ptr + of_bl x * 0x20) = High_cte High_cnode_ptr (High_cnode_ptr + of_bl x * 0x20)"
   "length x = 10 \<Longrightarrow> kh0H (Silc_cnode_ptr + of_bl x * 0x20) = Silc_cte Silc_cnode_ptr (Silc_cnode_ptr + of_bl x * 0x20)"
@@ -1291,7 +1292,7 @@ lemma kh0H_simps[simp]:
       erule notE, rule kh0H_dom_sets_distinct)+
 
 lemma kh0H_dom:
-  "dom kh0H = {idle_tcb_ptr, High_tcb_ptr, Low_tcb_ptr,
+  "dom kh0H = {idle_thread_ptr, High_tcb_ptr, Low_tcb_ptr,
                High_pool_ptr, Low_pool_ptr, ntfn_ptr} \<union>
               irq_node_offs_range \<union>
               page_offs_range shared_page_ptr_virt \<union>
@@ -1321,7 +1322,7 @@ lemma kh0H_SomeD:
    \<Longrightarrow> x = ntfn_ptr \<and> y = KONotification ntfnH \<or>
        x = Low_tcb_ptr \<and> y = KOTCB Low_tcbH \<or>
        x = High_tcb_ptr \<and> y = KOTCB High_tcbH \<or>
-       x = idle_tcb_ptr \<and> y = KOTCB idle_tcbH \<or>
+       x = idle_thread_ptr \<and> y = KOTCB idle_tcbH \<or>
        x \<in> pt_offs_range VSRootPT_T arm_global_pt_ptr \<and> global_ptH arm_global_pt_ptr x \<noteq> None
                                              \<and> y = the (global_ptH arm_global_pt_ptr x) \<or>
        x \<in> irq_node_offs_range \<and> y = KOCTE (CTE NullCap Null_mdb) \<or>
@@ -1376,7 +1377,7 @@ definition s0H_internal :: "kernel_state" where
      ksReadyQueuesL1Bitmap = const 0,
      ksReadyQueuesL2Bitmap = const 0,
      ksCurThread = Low_tcb_ptr,
-     ksIdleThread = idle_tcb_ptr,
+     ksIdleThread = idle_thread_ptr,
      ksSchedulerAction = ResumeCurrentThread,
      ksInterruptState = InterruptState init_irq_node_ptr ((\<lambda>_. IRQInactive) (timer_irq := IRQTimer)),
      ksWorkUnitsCompleted = undefined,
@@ -1410,11 +1411,11 @@ definition High_tcb_cte :: "obj_ref \<Rightarrow> cte option" where
                    High_tcb_ptr + 0x80 \<mapsto> tcbIPCBufferFrame High_tcbH]"
 
 definition idle_tcb_cte :: "obj_ref \<Rightarrow> cte option" where
-  "idle_tcb_cte \<equiv> [idle_tcb_ptr \<mapsto> tcbCTable idle_tcbH,
-                   idle_tcb_ptr + 0x20 \<mapsto> tcbVTable idle_tcbH,
-                   idle_tcb_ptr + 0x40 \<mapsto> tcbReply idle_tcbH,
-                   idle_tcb_ptr + 0x60 \<mapsto> tcbCaller idle_tcbH,
-                   idle_tcb_ptr + 0x80 \<mapsto> tcbIPCBufferFrame idle_tcbH]"
+  "idle_tcb_cte \<equiv> [idle_thread_ptr \<mapsto> tcbCTable idle_tcbH,
+                   idle_thread_ptr + 0x20 \<mapsto> tcbVTable idle_tcbH,
+                   idle_thread_ptr + 0x40 \<mapsto> tcbReply idle_tcbH,
+                   idle_thread_ptr + 0x60 \<mapsto> tcbCaller idle_tcbH,
+                   idle_thread_ptr + 0x80 \<mapsto> tcbIPCBufferFrame idle_tcbH]"
 
 
 lemma not_in_range_cte_None:
@@ -1424,7 +1425,7 @@ lemma not_in_range_cte_None:
   "x \<notin> cnode_offs_range init_irq_node_ptr \<Longrightarrow> \<forall>irq. x \<noteq> init_irq_node_ptr + (UCAST(9 \<rightarrow> 64) irq << 5)"
   "x \<notin> tcb_offs_range Low_tcb_ptr \<Longrightarrow> Low_tcb_cte x = None"
   "x \<notin> tcb_offs_range High_tcb_ptr \<Longrightarrow> High_tcb_cte x = None"
-  "x \<notin> tcb_offs_range idle_tcb_ptr \<Longrightarrow> idle_tcb_cte x = None"
+  "x \<notin> tcb_offs_range idle_thread_ptr \<Longrightarrow> idle_tcb_cte x = None"
         apply (clarsimp simp: cnode_offs_range_def page_offs_range_def tcb_offs_range_def s0_ptr_defs Low_cte_cte_def
                               High_cte_cte_def Silc_cte_cte_def Low_tcb_cte_def High_tcb_cte_def idle_tcb_cte_def mask_def)+
      apply safe
@@ -1481,13 +1482,13 @@ lemma not_in_tcb_offs:
   "\<forall>tcb. kh0H (x && ~~ mask 11) \<noteq> Some (KOTCB tcb)
    \<Longrightarrow> x \<notin> tcb_offs_range High_tcb_ptr"
   "\<forall>tcb. kh0H (x && ~~ mask 11) \<noteq> Some (KOTCB tcb)
-   \<Longrightarrow> x \<notin> tcb_offs_range idle_tcb_ptr"
+   \<Longrightarrow> x \<notin> tcb_offs_range idle_thread_ptr"
   by (fastforce simp: s0_ptrs_aligned dest: tcb_offs_range_mask_eq)+
 
 lemma range_tcb_not_kh0H_dom:
   "{(x && ~~ mask 11) + 1..(x && ~~ mask 11) + 2 ^ 11 - 1} \<inter> dom kh0H \<noteq> {} \<Longrightarrow> (x && ~~ mask 11) \<noteq> High_tcb_ptr"
   "{(x && ~~ mask 11) + 1..(x && ~~ mask 11) + 2 ^ 11 - 1} \<inter> dom kh0H \<noteq> {} \<Longrightarrow> (x && ~~ mask 11) \<noteq> Low_tcb_ptr"
-  "{(x && ~~ mask 11) + 1..(x && ~~ mask 11) + 2 ^ 11 - 1} \<inter> dom kh0H \<noteq> {} \<Longrightarrow> (x && ~~ mask 11) \<noteq> idle_tcb_ptr"
+  "{(x && ~~ mask 11) + 1..(x && ~~ mask 11) + 2 ^ 11 - 1} \<inter> dom kh0H \<noteq> {} \<Longrightarrow> (x && ~~ mask 11) \<noteq> idle_thread_ptr"
     apply clarsimp
     apply (drule int_not_emptyD)
     apply (clarsimp simp: kh0H_dom)
@@ -1521,7 +1522,7 @@ lemma range_tcb_not_kh0H_dom:
   apply clarsimp
   apply (drule int_not_emptyD)
   apply (clarsimp simp: kh0H_dom)
-  apply (subgoal_tac "xa \<in> tcb_offs_range idle_tcb_ptr")
+  apply (subgoal_tac "xa \<in> tcb_offs_range idle_thread_ptr")
    prefer 2
    apply (clarsimp simp: tcb_offs_range_def objBitsKO_def)
    apply (rule conjI)
@@ -1537,7 +1538,7 @@ lemma range_tcb_not_kh0H_dom:
 
 lemma kh0H_dom_tcb:
   "kh0H x = Some (KOTCB tcb)
-   \<Longrightarrow> x = Low_tcb_ptr \<or> x = High_tcb_ptr \<or> x = idle_tcb_ptr"
+   \<Longrightarrow> x = Low_tcb_ptr \<or> x = High_tcb_ptr \<or> x = idle_thread_ptr"
   apply (frule domI[where m="kh0H"])
   apply (simp add: kh0H_dom)
   apply (elim disjE)
@@ -1550,6 +1551,29 @@ lemma vs_index_bits_less_word_len[simp]:
 lemma vs_index_bits_pt_bits:
   "vs_index_bits + 3 = pt_bits VSRootPT_T"
   by (simp add: bit_simps)
+
+lemma kh0H_dom_above_init_irq_node_ptr:
+  "init_irq_node_ptr < p \<Longrightarrow> p \<notin> dom kh0H - irq_node_offs_range"
+  by (auto simp: kh0H_dom cnode_offs_range_def page_offs_range_def pt_offs_range_def
+                 s0_ptr_defs bit_simps mask_def
+          split: if_splits dest: less_le_trans)
+
+lemma mask_range_offset_not_aligned:
+  "\<lbrakk> is_aligned p n; p < p'; p' \<le> p + mask n \<rbrakk> \<Longrightarrow> \<not> is_aligned p' n"
+  using mask_in_range[of p n p']
+  by (auto simp: add_mask_fold)
+
+lemma irq_node_offs_range_ps_clear:
+  "p \<in> irq_node_offs_range \<Longrightarrow> {p + 1 .. p + mask cteSizeBits} \<inter> dom kh0H = {}"
+  apply (clarsimp simp: disjoint_iff irq_node_offs_range_def)
+  apply (rename_tac p' ko)
+  apply (subst (asm) word_Suc_le)
+   apply fastforce
+  apply (frule_tac z=p' in order_le_less_trans, assumption)
+  apply (drule kh0H_dom_above_init_irq_node_ptr)
+  apply (fastforce simp: irq_node_offs_range_def objBits_defs
+                   dest: mask_range_offset_not_aligned)
+  done
 
 lemma map_to_ctes_kh0H:
   "map_to_ctes kh0H =
@@ -1633,26 +1657,24 @@ lemma map_to_ctes_kh0H:
                          (subst (asm) is_aligned_neg_mask_eq, simp add: is_aligned_def s0_ptr_defs objBitsKO_def)+,
                          clarsimp,
                          clarsimp simp: kh0H_dom objBitsKO_def s0_ptr_defs irq_node_offs_range_def
-                                        cnode_offs_range_def pt_offs_range_def page_offs_range_def,
+                                        cnode_offs_range_def pt_offs_range_def page_offs_range_def
+                                        mask_def bit_simps,
                          rule FalseE, drule int_not_emptyD, clarsimp,
-                         (elim disjE, (clarsimp | drule(1) order_trans le_less_trans, fastforce)+)[1])+)[3]
+                         (elim disjE,
+                          (clarsimp
+                           | drule(1) order_trans le_less_trans,
+                             fastforce split: if_splits)+)[1])+)[3]
                defer 2
                apply ((clarsimp simp: map_to_ctes_def Let_def split del: if_split,
                        subst if_split_eq1, rule conjI, rule impI, drule pt_offs_range_correct,
                        clarsimp simp: kh0H_obj_def kh0H_dom_distinct option_update_range_def not_in_range_cte_None split: if_split_asm,
                        rule impI, subst if_split_eq1, rule conjI, rule impI, rule FalseE,
-                       drule pt_offs_range_correct, clarsimp, cut_tac x=ya and 'a=64 in ucast_less, simp add: bit_simps,
-                       drule shiftl_less_t2n'[where n=3], simp add: bit_simps, simp,
-                       drule plus_one_helper[where n="2 ^ (vs_index_bits + 3) - 1", simplified]
-                             plus_one_helper[where n="0xFFF", simplified],
-                       drule kh0H_dom_tcb,
-                       (elim disjE, (clarsimp simp: s0_ptr_defs objBitsKO_def,
-                                     erule notE[rotated],
-                                     rule_tac a="x::obj_ref" for x in dual_order.strict_implies_not_eq,
-                                     rule less_le_trans[rotated, OF aligned_le_sharp],
-                                     rule word_plus_mono_right2[rotated], simp add: order_less_imp_le,
-                                     simp add: bit_simps, simp add: is_aligned_def, simp)+)[1],
-                        rule impI,
+                       clarsimp simp: objBitsKO_def, drule kh0H_dom_tcb,
+                       (elim disjE;
+                        drule mask_in_tcb_offs_range,
+                        (simp add: kh0H_dom_sets_distinct[THEN orthD1]
+                         | simp add: kh0H_dom_sets_distinct[THEN orthD2]))[1],
+                       rule impI,
                        clarsimp simp: option_update_range_def kh0H_dom_distinct[THEN set_mem_neq] not_in_range_cte_None,
                        ((clarsimp simp: kh0H_dom_sets_distinct[THEN orthD1] not_in_range_cte_None irq_node_offs_in_range |
                          clarsimp simp: kh0H_dom_sets_distinct[THEN orthD2] not_in_range_cte_None)+)[1])+)[5]
@@ -1710,35 +1732,9 @@ lemma map_to_ctes_kh0H:
     apply (simp add: is_aligned_def s0_ptr_defs objBitsKO_def)
    apply (rule is_aligned_shiftl)
    apply (clarsimp simp: objBitsKO_def)
-  apply (rule FalseE)
-  apply (clarsimp simp: s0_ptr_defs cnode_offs_range_def page_offs_range_def pt_offs_range_def
-                        irq_node_offs_range_def objBitsKO_def kh0H_dom)
-  apply (cut_tac x=irq and 'a=64 in ucast_less)
-   apply simp
-  apply (drule shiftl_less_t2n'[where n=5])
-   apply simp
-  apply simp
-  apply (drule plus_one_helper[where n="irq_node_size - 1", unfolded irq_node_size_val, simplified])
-  apply (elim disjE)
-        apply (unat_arith+)[6]
-  apply (drule int_not_emptyD)
-  apply clarsimp
-  apply (elim disjE,
-         (((subst (asm) pt_bits_def, simp add: bit_simps split: if_splits; unat_arith) |
-          clarsimp,
-          drule(1) aligned_le_sharp,
-          clarsimp simp: add.commute,
-          subst(asm) mask_out_add_aligned[symmetric],
-           simp add: is_aligned_shiftl,
-          simp add: mask_def,
-          drule word_leq_le_minus_one,
-           subst add.commute,
-           rule neq_0_no_wrap,
-            erule word_plus_mono_right2[rotated],
-            fastforce,
-           fastforce,
-          fastforce simp: add.commute)
-          | unat_arith)+)[1]
+  apply (cut_tac irq=irq in irq_node_offs_in_range)
+  apply (drule irq_node_offs_range_ps_clear)
+  apply (simp add: objBitsKO_def mask_def add.commute)
   done
 
 lemma option_update_range_map_comp:
@@ -1785,11 +1781,11 @@ lemma map_to_ctes_kh0H_simps[simp]:
   "map_to_ctes kh0H (High_tcb_ptr + 0x40) = High_tcb_cte (High_tcb_ptr + 0x40)"
   "map_to_ctes kh0H (High_tcb_ptr + 0x60) = High_tcb_cte (High_tcb_ptr + 0x60)"
   "map_to_ctes kh0H (High_tcb_ptr + 0x80) = High_tcb_cte (High_tcb_ptr + 0x80)"
-  "map_to_ctes kh0H idle_tcb_ptr = idle_tcb_cte idle_tcb_ptr"
-  "map_to_ctes kh0H (idle_tcb_ptr + 0x20) = idle_tcb_cte (idle_tcb_ptr + 0x20)"
-  "map_to_ctes kh0H (idle_tcb_ptr + 0x40) = idle_tcb_cte (idle_tcb_ptr + 0x40)"
-  "map_to_ctes kh0H (idle_tcb_ptr + 0x60) = idle_tcb_cte (idle_tcb_ptr + 0x60)"
-  "map_to_ctes kh0H (idle_tcb_ptr + 0x80) = idle_tcb_cte (idle_tcb_ptr + 0x80)"
+  "map_to_ctes kh0H idle_thread_ptr = idle_tcb_cte idle_thread_ptr"
+  "map_to_ctes kh0H (idle_thread_ptr + 0x20) = idle_tcb_cte (idle_thread_ptr + 0x20)"
+  "map_to_ctes kh0H (idle_thread_ptr + 0x40) = idle_tcb_cte (idle_thread_ptr + 0x40)"
+  "map_to_ctes kh0H (idle_thread_ptr + 0x60) = idle_tcb_cte (idle_thread_ptr + 0x60)"
+  "map_to_ctes kh0H (idle_thread_ptr + 0x80) = idle_tcb_cte (idle_thread_ptr + 0x80)"
   supply option.case_cong[cong] if_cong[cong]
      apply (clarsimp simp: map_to_ctes_kh0H option_update_range_def)
      apply fastforce
@@ -1820,15 +1816,15 @@ lemma map_to_ctes_kh0H_simps[simp]:
   apply (clarsimp simp: option_update_range_def not_in_range_cte_None map_to_ctes_kh0H
                         kh0H_dom_distinct
                   split: option.splits)
-  subgoal by (map_to_ctes_tcb "idle_tcb_ptr" "0x20")
-  subgoal by (map_to_ctes_tcb "idle_tcb_ptr" "0x40")
-  subgoal by (map_to_ctes_tcb "idle_tcb_ptr" "0x60")
-  subgoal by (map_to_ctes_tcb "idle_tcb_ptr" "0x80")
+  subgoal by (map_to_ctes_tcb "idle_thread_ptr" "0x20")
+  subgoal by (map_to_ctes_tcb "idle_thread_ptr" "0x40")
+  subgoal by (map_to_ctes_tcb "idle_thread_ptr" "0x60")
+  subgoal by (map_to_ctes_tcb "idle_thread_ptr" "0x80")
   done
 
 lemma map_to_ctes_kh0H_dom:
-  "dom (map_to_ctes kh0H) = {idle_tcb_ptr, idle_tcb_ptr + 0x20, idle_tcb_ptr + 0x40,
-                             idle_tcb_ptr + 0x60, idle_tcb_ptr + 0x80,
+  "dom (map_to_ctes kh0H) = {idle_thread_ptr, idle_thread_ptr + 0x20, idle_thread_ptr + 0x40,
+                             idle_thread_ptr + 0x60, idle_thread_ptr + 0x80,
                              Low_tcb_ptr, Low_tcb_ptr + 0x20, Low_tcb_ptr + 0x40,
                              Low_tcb_ptr + 0x60, Low_tcb_ptr + 0x80,
                              High_tcb_ptr, High_tcb_ptr + 0x20, High_tcb_ptr + 0x40,
@@ -1870,11 +1866,11 @@ lemmas map_to_ctes_kh0H_SomeD' =
 
 lemma map_to_ctes_kh0H_SomeD:
   "map_to_ctes kh0H x = Some y
-   \<Longrightarrow> x = idle_tcb_ptr \<and> y = (CTE NullCap Null_mdb) \<or>
-       x = idle_tcb_ptr + 0x20 \<and> y = (CTE NullCap Null_mdb) \<or>
-       x = idle_tcb_ptr + 0x40 \<and> y = (CTE NullCap Null_mdb) \<or>
-       x = idle_tcb_ptr + 0x60 \<and> y = (CTE NullCap Null_mdb) \<or>
-       x = idle_tcb_ptr + 0x80 \<and> y = (CTE NullCap Null_mdb) \<or>
+   \<Longrightarrow> x = idle_thread_ptr \<and> y = (CTE NullCap Null_mdb) \<or>
+       x = idle_thread_ptr + 0x20 \<and> y = (CTE NullCap Null_mdb) \<or>
+       x = idle_thread_ptr + 0x40 \<and> y = (CTE NullCap Null_mdb) \<or>
+       x = idle_thread_ptr + 0x60 \<and> y = (CTE NullCap Null_mdb) \<or>
+       x = idle_thread_ptr + 0x80 \<and> y = (CTE NullCap Null_mdb) \<or>
        x = Low_tcb_ptr \<and> y = (CTE (CNodeCap Low_cnode_ptr 10 2 10) (MDB (Low_cnode_ptr + 0x40) 0 False False)) \<or>
        x = Low_tcb_ptr + 0x20 \<and> y = (CTE (ArchObjectCap (PageTableCap Low_pd_ptr VSRootPT_T (Some (ucast Low_asid,0))))
                                          (MDB (Low_cnode_ptr + 0x60) 0 False False)) \<or>
@@ -1941,19 +1937,21 @@ lemma aligned_offsets_pt_offs_range:
   "is_aligned p pte_bits \<Longrightarrow> set (aligned_offsets p (pt_bits pt_t) pte_bits) = pt_offs_range pt_t p"
   by (simp add: set_aligned_offsets pt_offs_range_def mask_def add.commute bit_simps)
 
+(* Addresses in ascending order, first kernel window, then kernel ELF window. *)
 definition kh0H_addrs :: "obj_ref list" where
-  "kh0H_addrs = [ntfn_ptr, Low_tcb_ptr, idle_tcb_ptr, High_tcb_ptr] @
-                aligned_offsets arm_global_pt_ptr (pt_bits VSRootPT_T) pte_bits @
+  "kh0H_addrs = [ntfn_ptr, Low_tcb_ptr, High_tcb_ptr] @
                 aligned_offsets Low_pt_ptr (pt_bits NormalPT_T) pte_bits @
                 aligned_offsets High_pt_ptr (pt_bits NormalPT_T) pte_bits @
                 aligned_offsets Low_pd_ptr (pt_bits VSRootPT_T) pte_bits @
                 aligned_offsets High_pd_ptr (pt_bits VSRootPT_T) pte_bits @
                 [Low_pool_ptr, High_pool_ptr] @
-                aligned_offsets init_irq_node_ptr (irq_len + cte_level_bits) cte_level_bits @
                 aligned_offsets Low_cnode_ptr 15 cte_level_bits @
                 aligned_offsets High_cnode_ptr 15 cte_level_bits @
                 aligned_offsets Silc_cnode_ptr 15 cte_level_bits @
-                aligned_offsets shared_page_ptr_virt (pageBitsForSize shared_page_size) pageBits"
+                aligned_offsets shared_page_ptr_virt (pageBitsForSize shared_page_size) pageBits @
+                [idle_thread_ptr] @
+                aligned_offsets arm_global_pt_ptr (pt_bits VSRootPT_T) pte_bits @
+                aligned_offsets init_irq_node_ptr (irq_len + cte_level_bits) cte_level_bits"
 
 lemma s0_pt_ptrs_aligned_pte_bits[simp]:
   "is_aligned arm_global_pt_ptr pte_bits"
@@ -2003,7 +2001,7 @@ lemma obj_spaced_kh0H_addrs:
   supply [simp] = s0_ptrs_aligned aligned_offsets_neq_Nil
   apply (simp add: kh0H_addrs_def obj_spaced_cons_aligned_offsets obj_spaced_append)
   apply (simp add: hd_aligned_offsets hd_aligned_offsets_append)
-  apply (simp add: aligned_offsets_obj_spaced last_aligned_offests_plus_mask)
+  apply (simp add: aligned_offsets_obj_spaced last_aligned_offests_plus_mask pbfs_atleast_pageBits)
   apply (simp add: align_of_def objBitsKO_def objBits_defs kh0H_obj_def archObjSize_def bit_simps)
   by (simp add: s0_ptr_defs mask_def irq_len_val cte_level_bits_def) (* arithmetic only *)
 
@@ -2094,19 +2092,19 @@ lemma cnode_offs_in_range2:
   by (simp_all add: cnode_offs_in_range2' s0_ptrs_aligned)+
 
 lemma kh0H_dom_distinct2:
-  "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_tcb_ptr"
+  "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_thread_ptr"
   "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_tcb_ptr"
   "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> Low_tcb_ptr"
   "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_pool_ptr"
   "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> Low_pool_ptr"
   "Silc_cnode_ptr + 0x20 * (x && mask 10) \<noteq> ntfn_ptr"
-  "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_tcb_ptr"
+  "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_thread_ptr"
   "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_tcb_ptr"
   "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> Low_tcb_ptr"
   "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_pool_ptr"
   "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> Low_pool_ptr"
   "Low_cnode_ptr + 0x20 * (x && mask 10) \<noteq> ntfn_ptr"
-  "High_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_tcb_ptr"
+  "High_cnode_ptr + 0x20 * (x && mask 10) \<noteq> idle_thread_ptr"
   "High_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_tcb_ptr"
   "High_cnode_ptr + 0x20 * (x && mask 10) \<noteq> Low_tcb_ptr"
   "High_cnode_ptr + 0x20 * (x && mask 10) \<noteq> High_pool_ptr"
@@ -2955,13 +2953,6 @@ lemma mdb_nextI:
   "m p = Some c \<Longrightarrow> m \<turnstile> p \<leadsto> mdbNext (cteMDBNode c)"
   by (simp add: mdb_next_unfold)
 
-lemma above_pptr_base_canonical:
-  "\<lbrakk> pptr_base \<le> p; p \<le> pptrTop - 1 \<rbrakk> \<Longrightarrow> canonical_address p"
-  apply (simp add: canonical_address_range pptr_base_def pptrBase_def NOT_mask canonical_bit_def pptrTop_def mask_def)
-  apply (erule order.trans)
-  apply clarsimp
-  done
-
 lemma s0H_valid_pspace':
   notes pteBits_def[simp] objBits_defs[simp]
   notes valid_arch_badges_def[simp] mdb_chunked_arch_assms_def[simp]
@@ -2971,18 +2962,14 @@ lemma s0H_valid_pspace':
   supply option.case_cong[cong] if_cong[cong]
   apply (clarsimp simp: valid_pspace'_def s0H_pspace_distinct' s0H_valid_objs' s0H_pspace_aligned')
   apply (intro conjI)
-     apply (clarsimp simp: pspace_canonical'_def)
-     apply (drule kh0H_SomeD')
-    apply (rule above_pptr_base_canonical)
-     apply (fastforce elim: dual_order.trans
-                     intro: above_pptr_base_canonical
-                      simp: irq_node_offs_range_def cnode_offs_range_def pptrTop_def
-                            pt_offs_range_def page_offs_range_def s0_ptr_defs)
-    apply (elim disjE; clarsimp simp: irq_node_offs_range_def2 cnode_offs_range_def pptrTop_def
-                                      irq_node_size_def irq_len_val cte_level_bits_def
-                                      pt_offs_range_def page_offs_range_def s0_ptr_defs bit_simps mask_def
-                               split: if_splits)
-             apply (fastforce elim: order.trans)+
+    apply (clarsimp simp: pspace_canonical'_def canonical_address_range)
+    apply (drule kh0H_SomeD')
+    apply (elim disjE;
+           clarsimp simp: irq_node_offs_range_def2 cnode_offs_range_def
+                          irq_node_size_def irq_len_val cte_level_bits_def
+                          pt_offs_range_def page_offs_range_def s0_ptr_defs bit_simps mask_def
+                   split: if_splits;
+           fastforce elim: order.trans)
    apply (clarsimp simp: no_0_obj'_def)
    apply (rule ccontr, clarsimp)
    apply (drule kh0H_SomeD)
@@ -3136,7 +3123,7 @@ end
 (* Instantiate kernel_data_refs for the example with everything that is in global_refs. *)
 defs kernel_data_refs_def:
   "kernel_data_refs \<equiv>
-     {idle_tcb_ptr} \<union>
+     {idle_thread_ptr} \<union>
      mask_range AARCH64_A.arm_global_pt_ptr (AARCH64_H.ptBits AARCH64.VSRootPT_T) \<union>
      mask_range AARCH64_A.init_irq_node_ptr (LENGTH(AARCH64.irq_len) + cteSizeBits)"
 
@@ -3213,9 +3200,6 @@ lemma s0H_valid_global_refs':
                  split: if_split_asm)
   done
 
-(* FIXME AARCH64: canonical_address no longer applicable to arm_global_pt_ptr instantiation
-   due to kernel ELF window changes *)
-(*
 lemma valid_arch_state_s0H:
   "valid_arch_state' s0H_internal"
   apply (clarsimp simp: valid_arch_state'_def)
@@ -3225,18 +3209,16 @@ lemma valid_arch_state_s0H:
      apply (clarsimp simp: arch_state0H_def)
     apply (clarsimp simp: arch_state0H_def)
    apply (clarsimp simp: arch_state0H_def max_armKSGICVCPUNumListRegs_def)
-  apply (clarsimp simp: arch_state0H_def s0_ptr_defs)
-  apply (clarsimp simp: canonical_address_def canonical_address_of_def addrFromKPPtr_def
-                        kernelELFBaseOffset_def kernelELFBase_def kernelELFPAddrBase_def)
+  apply (clarsimp simp: arch_state0H_def)
+  apply (rule kernel_elf_window_range_addrFromKPPtr_canonical)
+  apply (simp add: kernel_elf_window_range_def arm_global_pt_ptr_def kernel_elf_base_num
+                   kdev_base_num)
   done
-*)
 
 lemma timer_irq_not_outside_range[simp]:
   "\<not> maxIRQ < timer_irq"
   by (simp add: timer_irq_def)
 
-(* FIXME AARCH64 IF: uncomment after kernel ELF window changes addressed *)
-(*
 lemma s0H_invs:
   assumes "1 \<le> maxDomain"
   notes pteBits_def[simp] objBits_defs[simp]
@@ -3391,10 +3373,8 @@ lemma s0H_invs:
   apply (rule conjI)
    apply (clarsimp simp: valid_idle'_def pred_tcb_at'_def obj_at'_def objBitsKO_def idle_tcb'_def)
    apply (clarsimp simp: s0H_internal_def s0_ptrs_aligned idle_tcbH_def)
-   apply (rule conjI)
-    apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
-    apply (simp add: objBitsKO_def)
-   apply (clarsimp simp: idle_tcb_ptr_def idle_thread_ptr_def)
+   apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
+   apply (simp add: objBitsKO_def)
   apply (rule conjI)
    apply (rule s0H_valid_global_refs')
   apply (rule conjI)
@@ -3449,7 +3429,6 @@ lemma s0H_invs:
   apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
   apply (simp add: objBitsKO_def)
   done
-*)
 
 lemma ptTranslationBits_NormalPT[simp]:
   "ptTranslationBits NormalPT_T = 9"
@@ -3475,7 +3454,7 @@ lemma less_0x40000_exists_ucast:
   done
 
 lemma kh0_pspace_dom:
-  "pspace_dom kh0 = {idle_tcb_ptr, High_tcb_ptr, Low_tcb_ptr,
+  "pspace_dom kh0 = {idle_thread_ptr, High_tcb_ptr, Low_tcb_ptr,
                      High_pool_ptr, Low_pool_ptr, ntfn_ptr} \<union>
                     irq_node_offs_range \<union>
                     page_offs_range shared_page_ptr_virt \<union>
@@ -3498,7 +3477,7 @@ lemma kh0_pspace_dom:
                   split: if_split_asm)
   apply (clarsimp simp: pspace_dom_def dom_def)
   apply (rule conjI)
-   apply (rule_tac x=idle_tcb_ptr in exI)
+   apply (rule_tac x=idle_thread_ptr in exI)
    apply (clarsimp simp: kh0_def kh0_obj_def s0_ptr_defs image_def)
   apply (rule conjI)
    apply (rule_tac x=High_tcb_ptr in exI)
@@ -3884,8 +3863,6 @@ lemma s0_srel:
 definition
   "s0H \<equiv> ((if ct_idle' s0H_internal then idle_context s0_internal else s0_context, s0H_internal), KernelExit)"
 
-(* FIXME AARCH64 IF: uncomment after kernel ELF window changes addressed *)
-(*
 lemma step_restrict_s0:
   "1 \<le> maxDomain \<Longrightarrow> step_restrict s0"
   supply option.case_cong[cong] if_cong[cong]
@@ -3931,7 +3908,6 @@ lemma Sys1_valid_initial_state_noenabled:
                                                  utf_non_interrupt det_inv_invariant det_inv_s0
                                                  ],
       rule domains)
-*)
 
 end
 
