@@ -48,7 +48,7 @@ definition
     arm_next_asid = hw_asid_min,
     arm_asid_map = Map.empty,
     arm_current_vcpu = None,
-    arm_gicvcpu_numlistregs = undefined,
+    arm_gicvcpu_numlistregs = 4, \<comment> \<open>a concrete value small enough for GICv2 and GICv3\<close>
     arm_kernel_vspace = (\<lambda>ref.
       if ref \<in> {kernel_base .. kernel_base + mask 20}
       then ArmVSpaceKernelWindow

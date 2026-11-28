@@ -53,7 +53,7 @@ definition init_arch_state :: arch_state where
      arm_next_vmid = vmid_min,
      arm_us_global_vspace = arm_global_pt_ptr,
      arm_current_vcpu = None,
-     arm_gicvcpu_numlistregs = 20,
+     arm_gicvcpu_numlistregs = 4, \<comment> \<open>a concrete value small enough for GICv2 and GICv3\<close>
      arm_current_fpu_owner = None
    \<rparr>"
 
