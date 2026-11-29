@@ -423,7 +423,6 @@ definition valid_boot_info where
      bi_untyped_information bootinfo = ut_info \<and>
      valid_boot_info_sizes ustart uend fstart fend \<and>
      length untyped_derivations = unat uend - unat ustart \<and>
-     map (fst) untyped_derivations = [ustart .e. uend - 1] \<and>
      valid_untypeds (map fst untyped_derivations) [ustart .e. uend - 1] ut_info untyped_caps \<and>
      valid_derivations spec untyped_derivations untyped_map \<and>
      untyped_map = make_untyped_map (map fst untyped_derivations) [ustart .e. uend - 1]
