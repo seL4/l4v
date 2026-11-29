@@ -638,6 +638,20 @@ lemma invs_A:
   done
 
 
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def init_global_pt_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def riscv_global_pt_ptr_def pptr_base_num)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
+  apply (simp add: init_irq_node_ptr_def pptr_base_num)
+  done
+
 end
 
 end

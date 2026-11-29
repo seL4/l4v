@@ -24,6 +24,10 @@ lemmas ptr_defs = idle_thread_ptr_def init_irq_node_ptr_def
                   init_global_pml4_def init_global_pdpt_def init_global_pd_def
 lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def ptr_defs
 
+lemma is_aligned_init_irq_node_ptr:
+  "is_aligned init_irq_node_ptr (cte_level_bits + LENGTH(irq_len))"
+  by (simp add: is_aligned_def init_irq_node_ptr_def kernel_base_def cte_level_bits_def)
+
 lemma [simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
 
 lemma [simp]: "ran (empty_cnode n) = {Structures_A.NullCap}"
@@ -387,6 +391,40 @@ lemma invs_A:
                   valid_refs_def[unfolded cte_wp_at_caps_of_state])
   done
 
-end
+
+(* Lemmas used in Refine *)
+
+context
+  notes [simp del] = global_pml4_def global_pdpt_def global_pd_def
+begin
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def init_global_pml4_def
+                        init_global_pdpt_def init_global_pd_def kernel_base_def)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
+  apply (simp add: init_irq_node_ptr_def kernel_base_def)
+  done
+
+lemma init_global_tables_distinct:
+  "init_global_pml4 \<noteq> init_global_pdpt"
+  "init_global_pml4 \<noteq> init_global_pd"
+  "init_global_pdpt \<noteq> init_global_pd"
+  by (simp_all add: init_global_pml4_def init_global_pdpt_def init_global_pd_def)
+
+lemma init_kheap_global_tables:
+  "init_kheap init_global_pml4 = Some (ArchObj (PageMapL4 global_pml4))"
+  "init_kheap init_global_pdpt = Some (ArchObj (PDPointerTable global_pdpt))"
+  "init_kheap init_global_pd = Some (ArchObj (PageDirectory global_pd))"
+  by (simp_all add: init_kheap_def init_arch_kheap_def init_global_tables_distinct)
+
+end (* simp del context *)
+
+end  (* Arch *)
 
 end

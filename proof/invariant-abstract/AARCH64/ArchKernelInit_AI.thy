@@ -302,6 +302,15 @@ lemma dom_init_kheap_kernel_elf_window:
   apply (fastforce dest: is_aligned_no_overflow)
   done
 
+lemma init_kheap_global_pt:
+  "init_kheap arm_global_pt_ptr = Some (ArchObj global_pt_obj)"
+  by (simp add: init_kheap_def init_arch_kheap_def)
+
+lemma arm_global_pt_ptr_kernel_elf_window:
+  "arm_global_pt_ptr \<in> kernel_elf_window_range"
+  using dom_init_kheap_kernel_elf_window init_kheap_global_pt
+  by (auto simp: kernel_elf_window_init_st)
+
 lemma pspace_in_kernel_window_init_A_st:
   "pspace_in_kernel_window init_A_st"
   unfolding pspace_in_kernel_window_def global_refs_init_A_st
@@ -410,6 +419,21 @@ lemma invs_A:
                    caps_of_state_init_A_st_Null valid_refs_def[unfolded cte_wp_at_caps_of_state])
   done
 
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def arm_global_pt_ptr_def
+                        kernel_elf_base_num)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs)
+  apply (simp add: init_irq_node_ptr_def kernel_elf_base_num)
+  done
 
 end
 

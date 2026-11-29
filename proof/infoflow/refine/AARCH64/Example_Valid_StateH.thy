@@ -9,7 +9,6 @@ theory Example_Valid_StateH
   imports
     InfoFlow.Example_Valid_State
     ArchADT_IF_Refine
-    Refine.ArchInit_R
 begin
 
 (* FIXME AARCH64 IF: major cleanup *)
