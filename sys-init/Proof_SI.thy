@@ -298,12 +298,12 @@ lemma sys_init_explicit:
 
     bi_untypeds bootinfo = (ustart, uend);
     bi_free_slots bootinfo = (fstart, fend);
-    bi_untyped_information bootinfo = ut_info \<and>
     valid_boot_info_sizes ustart uend fstart fend;
 
-    [ustart .e. uend - 1] = untyped_cptrs;
+    untyped_list = used_untypeds (zip [ustart .e. uend - 1] (bi_untyped_information bootinfo))
+                                 untyped_derivations;
+    untyped_cptrs = map fst untyped_list; ut_info = map snd untyped_list;
     (fstart, fend) = free_cptrs;
-    length untyped_derivations = unat uend - unat ustart;
     dup_caps = (map_of (zip_region [obj\<leftarrow>real_ids. cnode_or_tcb_at obj spec]
                                    (drop_region (length obj_ids) free_cptrs)));
     untyped_map = make_untyped_map (map fst untyped_derivations) untyped_cptrs
@@ -361,6 +361,7 @@ lemma sys_init_explicit:
   apply (frule cdl_irq_map_triv_alloc[simplified sep_conj_commute])
   apply extract_static_monad_results
   apply (clarsimp simp: well_formed_spec_used_irqs_compute parse_bootinfo_def)
+  apply (subst create_objects_used_untypeds[symmetric])
   apply (wp sep_wp:
                  start_threads_sep[where t=t] init_cspace_sep[where t=t and free_cptrs=free_cptrs]
                  init_tcbs_sep[where t=t] init_vspace_sep[where t=t] init_pd_asids_sep[where t=t]
@@ -378,6 +379,7 @@ lemma sys_init_explicit:
                         valid_untypeds_def distinct_collection valid_concat_regions_empty_first
                         drop_region_all)
   apply (intro conjI allI impI pred_conjI | sep_cancel+)+
+     apply (erule list_all_fst_used_untypeds_zip)
     apply (fastforce simp: ran_def elim: well_formed_object_domain)
    apply (clarsimp simp: valid_slot_region_append)
   apply (intro conjI allI impI pred_conjI | sep_cancel+ | clarsimp)+
@@ -398,13 +400,14 @@ lemma sys_init_explicit:
 
 definition valid_boot_info where
   "valid_boot_info bootinfo spec untyped_derivations t \<equiv> \<lambda>s.
-  \<exists>untyped_caps untyped_map fstart fend ustart uend ut_info obj_ids real_obj_ids
+  \<exists>untyped_caps untyped_map fstart fend ustart uend untyped_list obj_ids real_obj_ids
    (real_free_cptrs :: bi_slot_region)
    (irq_free_cptrs :: bi_slot_region)
    (dup_cap_free_cptrs :: bi_slot_region)
    (shared_frame_cap_cptrs :: bi_slot_region)
    (remaining_cptrs :: bi_slot_region).
-    ((\<And>* (cptr, cap) \<in> set (zip [ustart .e. uend - 1] untyped_caps). (si_cnode_id, unat cptr) \<mapsto>c cap) \<and>*
+    ((\<And>* (cptr, cap) \<in> set (zip (map fst untyped_list) untyped_caps).
+         (si_cnode_id, unat cptr) \<mapsto>c cap) \<and>*
      (\<And>* cptr \<in> set_region real_free_cptrs. (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
      (\<And>* cptr \<in> set_region irq_free_cptrs. (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
      (\<And>* cptr \<in> set_region dup_cap_free_cptrs. (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
@@ -420,13 +423,14 @@ definition valid_boot_info where
      real_obj_ids = collect_children untyped_derivations \<and>
      bi_untypeds bootinfo = (ustart, uend) \<and>
      bi_free_slots bootinfo = (fstart, fend) \<and>
-     bi_untyped_information bootinfo = ut_info \<and>
      valid_boot_info_sizes ustart uend fstart fend \<and>
-     length untyped_derivations = unat uend - unat ustart \<and>
-     valid_untypeds (map fst untyped_derivations) [ustart .e. uend - 1] ut_info untyped_caps \<and>
+     untyped_list = used_untypeds (zip [ustart .e. uend - 1] (bi_untyped_information bootinfo))
+                                  untyped_derivations \<and>
+     valid_untypeds (map fst untyped_derivations) (map fst untyped_list) (map snd untyped_list)
+                    untyped_caps \<and>
      valid_derivations spec untyped_derivations untyped_map \<and>
-     untyped_map = make_untyped_map (map fst untyped_derivations) [ustart .e. uend - 1]
-                                    ut_info untyped_caps \<and>
+     untyped_map = make_untyped_map (map fst untyped_derivations) (map fst untyped_list)
+                                    (map snd untyped_list) untyped_caps \<and>
      ((\<And>* map (\<lambda>(parent, children).
                  (=) (aligned_allocations spec (Min (available_range (cap_of (untyped_map parent)))) children))
               untyped_derivations
@@ -499,7 +503,10 @@ lemma sys_init:
                    sep_conj_exists sep_conj_assoc)
   apply (rule_tac x="map_of (zip_region [obj \<leftarrow> real_obj_ids. cnode_or_tcb_at obj spec] dup_cap_free_cptrs)"
          in exI)
-  apply (rule_tac x="[ustart .e. uend - 1]" in exI)
+  apply (rule_tac x="map fst (used_untypeds (zip [ustart .e. uend - 1]
+                                                 (bi_untyped_information bootinfo))
+                                            untyped_derivations)"
+                  in exI)
   apply (rule_tac x="list_region (fst real_free_cptrs, fend)" in exI)
   apply (rule_tac x=untyped_caps in exI)
   apply (rule_tac x="make_frame_cap_map real_obj_ids (shared_frame_cap_cptrs @2 remaining_cptrs) spec"
