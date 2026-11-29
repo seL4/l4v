@@ -22,8 +22,10 @@ session SysInit = DSpecProofs +
     SysInitSpec
   theories
     Proof_SI
+    SepIntro_SI
 
 session SysInitExamples in "examples" = SysInit +
   theories
     ExampleSpec_SI
     ExampleSpecIRQ_SI
+    ExampleBoot_SI

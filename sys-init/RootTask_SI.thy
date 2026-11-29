@@ -91,6 +91,34 @@ where
 
 abbreviation "si_tcb_id \<equiv> root_tcb_id"
 
+(* The number of root task objects with unspecified object ids (TCB, CNode and ASID pool). *)
+definition si_num_objects :: nat where
+  "si_num_objects \<equiv> 3"
+
+(* Assume that the root task objects are allocated below this bound, and all user objects above.
+   This allows us to assume distinctness in a way that can be further instantiated later.
+
+   The bound itself is deliberately left unspecified here, because a constant can only be
+   constrained by one specification command. The rules below have the explicit precondition
+   "of_nat si_num_objects \<le> si_object_id_bound" to avoid constraining si_object_id_bound
+   in the specifcation command here.  *)
+consts
+  si_object_id_bound :: cdl_object_id
+
+specification (root_tcb_id si_cnode_id si_asidpool_id)
+  si_ids_distinct:
+    "distinct [si_tcb_id, si_cnode_id, si_asidpool_id]"
+  si_tcb_id_bound:
+    "of_nat si_num_objects \<le> si_object_id_bound \<Longrightarrow> si_tcb_id < si_object_id_bound"
+  si_cnode_id_bound:
+    "of_nat si_num_objects \<le> si_object_id_bound \<Longrightarrow> si_cnode_id < si_object_id_bound"
+  si_asidpool_id_bound:
+    "of_nat si_num_objects \<le> si_object_id_bound \<Longrightarrow> si_asidpool_id < si_object_id_bound"
+  by (rule exI[where x=0], rule exI[where x=1], rule exI[where x=2])
+     (simp add: si_num_objects_def word_less_nat_alt word_le_nat_alt)
+
+lemmas si_ids_bound = si_tcb_id_bound si_cnode_id_bound si_asidpool_id_bound
+
 definition si_objects :: "sep_state \<Rightarrow> bool"
 where
   "si_objects \<equiv>
