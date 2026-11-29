@@ -48,10 +48,7 @@ lemma irqhandler_cap_cap_irq [simp]:
 
 lemma InitThreadCNode_guard_equal[simp]:
   "guard_equal si_cspace_cap seL4_CapInitThreadCNode word_bits"
-  apply (clarsimp simp:seL4_CapInitThreadCNode_def)
-  apply (rule guard_equal_si_cspace_cap)
-  apply (simp add:si_cnode_size_def)
-  done
+  by (rule guard_equal_si_cspace_cap, simp)
 
 lemma default_cap_has_type:
   "cap_type cap = Some type
