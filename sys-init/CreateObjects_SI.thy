@@ -1454,4 +1454,37 @@ lemma create_objects_sep':
   apply clarsimp
   done
 
+(* The bootinfo entries that are actually used. The sys-init assumptions only have to
+   hold for these entries, not for all entries. *)
+definition used_untypeds ::
+  "(cdl_cptr \<times> bi_untyped_desc) list \<Rightarrow> (cdl_object_id \<times> 'a) list \<Rightarrow>
+   (cdl_cptr \<times> bi_untyped_desc) list"
+  where
+  "used_untypeds untyped_list untyped_derivations \<equiv>
+     [ut \<leftarrow> untyped_list. bi_ut_paddr (snd ut) \<in> fst ` set untyped_derivations]"
+
+lemma list_all_fst_used_untypeds_zip:
+  "list_all P cptrs \<Longrightarrow>
+   list_all P (map fst (used_untypeds (zip cptrs info) untyped_derivations))"
+  by (auto simp: used_untypeds_def list_all_iff dest: set_zip_leftD)
+
+lemma find_filter_weaken: (* FIXME: move to Lib *)
+  "(\<And>x. \<lbrakk> x \<in> set xs; P x \<rbrakk> \<Longrightarrow> Q x) \<Longrightarrow> find P (filter Q xs) = find P xs"
+  by (induct xs) auto
+
+lemma lookup_cptr_used_untypeds:
+  "parent \<in> fst ` set untyped_derivations \<Longrightarrow>
+   lookup_cptr (used_untypeds untyped_list untyped_derivations) parent =
+   lookup_cptr untyped_list parent"
+  unfolding lookup_cptr_def used_untypeds_def opt_map_def
+  by (subst find_filter_weaken)
+     (auto intro: rev_image_eqI)
+
+lemma create_objects_used_untypeds:
+  "create_objects spec (used_untypeds untyped_list untyped_derivations) free_cptrs
+                  untyped_derivations =
+   create_objects spec untyped_list free_cptrs untyped_derivations"
+  unfolding create_objects_def mapM_x_def
+  by (simp add: lookup_cptr_used_untypeds split_def cong: map_cong)
+
 end
