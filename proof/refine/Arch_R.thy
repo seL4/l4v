@@ -24,9 +24,6 @@ lemmas [wp] =
 arch_requalify_facts delete_caller_cap_valid_list (* FIXME arch-split: Deterministic_AI *)
 lemmas [wp] = delete_caller_cap_valid_list
 
-arch_requalify_consts
-  vs_valid_duplicates'
-
 unbundle l4v_word_context
 
 lemmas [datatype_schematic] = cap.sel list.sel(1) list.sel(3)

@@ -27,6 +27,11 @@ lemmas ptr_defs = init_tcb_ptr_def idle_thread_ptr_def init_irq_node_ptr_def
                   init_globals_frame_def us_global_pd_ptr_def
 lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def ptr_defs
 
+lemma is_aligned_init_irq_node_ptr:
+  "is_aligned init_irq_node_ptr (cte_level_bits + LENGTH(irq_len))"
+  by (simp add: is_aligned_def init_irq_node_ptr_def kernel_base_def pptrBase_def
+                cte_level_bits_def)
+
 lemma [simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
 
 lemma [simp]: "ran (empty_cnode n) = {Structures_A.NullCap}"
@@ -382,6 +387,22 @@ lemma invs_A:
    apply (rule in_kernel_base|simp)+
   apply (simp add: cap_refs_in_kernel_window_def caps_of_state_init_A_st_Null
                    valid_refs_def[unfolded cte_wp_at_caps_of_state])
+  done
+
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def us_global_pd_ptr_def kernel_base_def
+                        pptrBase_def)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
+  apply (simp add: init_irq_node_ptr_def kernel_base_def pptrBase_def)
   done
 
 end

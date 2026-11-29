@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: GPL-2.0-only
  *)
 
-(* Kernel init refinement. Currently axiomatised.
-*)
+(* Kernel init refinement. Kernel initialisation is currently not modelled, but the example state
+   init_H_st from Init_R shows that the interface properties below are satisfiable. *)
 
 theory KernelInit_R
 imports
@@ -13,21 +13,19 @@ imports
   "AInvs.KernelInit_AI"
 begin
 
-(* Axiomatisation of the rest of the initialisation code *)
-axiomatization where
-  init_refinement:
+lemma init_refinement:
   "Init_H \<subseteq> lift_state_relation state_relation `` Init_A"
+  by (simp add: Init_H_def Init_A_def in_lift_state_relation_eq init_H_st_state_relation)
 
-(* This axiom is only needed on architectures with page table duplicates (32-bit Arm).
-   For other architectures, vs_valid_duplicates' is trivially True, making this axiom
-   redundant but harmless.  *)
-axiomatization where
-  ckernel_init_valid_duplicates':
+(* Only relevant on architectures with page table duplicates (32-bit Arm). On other architectures,
+   vs_valid_duplicates' is trivially True. *)
+lemma ckernel_init_valid_duplicates':
   "\<forall>((tc,s),x) \<in> Init_H. vs_valid_duplicates' (ksPSpace s)"
+  by (simp add: Init_H_def init_H_st_vs_valid_duplicates')
 
-axiomatization where
-  ckernel_init_invs:
+lemma ckernel_init_invs:
   "\<forall>((tc,s),x) \<in> Init_H. invs' s"
+  by (simp add: Init_H_def init_H_st_invs')
 
 lemma Init_H_state_relation:
   "((tc,s),x) \<in> Init_H \<Longrightarrow> (init_A_st, s) \<in> state_relation"
