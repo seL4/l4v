@@ -6,7 +6,10 @@
  *)
 
 theory Example_Valid_StateH
-imports "InfoFlow.Example_Valid_State" ArchADT_IF_Refine
+  imports
+    InfoFlow.Example_Valid_State
+    ArchADT_IF_Refine
+    Refine.ArchInit_R
 begin
 
 (* FIXME AARCH64 IF: major cleanup *)
@@ -3120,13 +3123,6 @@ lemma s0H_valid_pspace':
 
 end
 
-(* Instantiate kernel_data_refs for the example with everything that is in global_refs. *)
-defs kernel_data_refs_def:
-  "kernel_data_refs \<equiv>
-     {idle_thread_ptr} \<union>
-     mask_range AARCH64_A.arm_global_pt_ptr (AARCH64_H.ptBits AARCH64.VSRootPT_T) \<union>
-     mask_range AARCH64_A.init_irq_node_ptr (LENGTH(AARCH64.irq_len) + cteSizeBits)"
-
 
 (* Instantiate the current, abstract domain scheduler into the
    concrete scheduler required for this example *)
@@ -3157,10 +3153,21 @@ lemma s0H_irq_node_refs_subset:
          simp add: cteSizeBits_def s0_ptr_defs is_aligned_def ucast_less[THEN less_le_trans])
   done
 
+lemma s0H_idle_thread_ref:
+  "idle_thread_ptr \<in> mask_range idle_thread_ptr tcbBlockSizeBits"
+  by (simp add: s0_ptr_defs objBits_simps' mask_def)
+
 lemma s0H_global_refs'_subset:
   "global_refs' s0H_internal \<subseteq> kernel_data_refs"
-  using s0H_global_pt_refs_subset s0H_irq_node_refs_subset
-  by (auto simp: global_refs'_def kernel_data_refs_def s0H_internal_def arch_state0H_def)
+proof -
+  have "global_refs' s0H_internal \<subseteq> init_global_refs'"
+    using s0H_idle_thread_ref s0H_global_pt_refs_subset s0H_irq_node_refs_subset
+    by (auto simp: global_refs'_def init_global_refs'_def s0H_internal_def arch_state0H_def
+             simp del: atLeastAtMost_iff)
+  then show ?thesis
+    using init_global_refs'_kernel_data_refs
+    by (rule order_trans)
+qed
 
 lemma s0H_capRange_kernel_data_refs:
   "kernel_data_refs \<inter> capRange NullCap = {}"
@@ -3180,8 +3187,10 @@ lemma s0H_capRange_kernel_data_refs:
   "kernel_data_refs \<inter> capRange (ArchObjectCap (ASIDPoolCap High_pool_ptr asid')) = {}"
   "kernel_data_refs \<inter>
    capRange (ArchObjectCap (FrameCap shared_page_ptr_virt R shared_page_size d m_f)) = {}"
-  by (simp_all add: kernel_data_refs_def capRange_def Int_Un_distrib2 objBits_simps' bit_simps)
-     eval+
+  by (simp_all add: kernel_data_refs_disj_init_user_obj_range' init_user_obj_range'_def
+                    init_global_refs'_def capRange_def objBits_simps' mask_def bit_simps
+                    asid_low_bits_def s0_ptr_defs Diff_eq disjoint_eq_subset_Compl[symmetric]
+                    atLeastAtMost_subseteq_atLeastLessThan_iff)
 
 lemma s0H_valid_global_refs':
   "valid_global_refs' s0H_internal"
