@@ -265,7 +265,7 @@ flush_table :: "obj_ref \<Rightarrow> vspace_ref \<Rightarrow> obj_ref \<Rightar
 "flush_table pml4_ref vptr pt_ref asid \<equiv> do
     assert (vptr && mask (ptTranslationBits + pageBits) = 0);
            pt \<leftarrow> get_pt pt_ref;
-           forM_x [0 .e. (-1::9 word)] (\<lambda>index. do
+           forM_x [0 .e. (-1::pt_index)] (\<lambda>index. do
              pte \<leftarrow> return $ pt index;
              case pte of
                InvalidPTE \<Rightarrow> return ()
