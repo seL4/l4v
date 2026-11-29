@@ -62,18 +62,18 @@ definition
    \<rparr>"
 
 definition [simp]:
-  "global_pml4 \<equiv> (\<lambda>_ :: 9 word. InvalidPML4E)
+  "global_pml4 \<equiv> (\<lambda>_ :: pt_index. InvalidPML4E)
     (0x1FF := PDPointerTablePML4E (addrFromPPtr init_global_pdpt) {} {})"
 
 (* The kernel uses huge page mappings in the global PDPT to get a view of all physical memory.
    The exception is the upper-most PDPT entry, which maps to the global page directory. *)
 definition [simp]:
-  "global_pdpt \<equiv> (\<lambda> i :: 9 word. HugePagePDPTE (ucast i << 30) {} {})
+  "global_pdpt \<equiv> (\<lambda> i :: pt_index. HugePagePDPTE (ucast i << 30) {} {})
                     (0x1FF := PageDirectoryPDPTE (addrFromPPtr init_global_pd) {} {})"
 
 (* C kernel initialisation refines this down to small pages for devices, but we'll stop here. *)
 definition [simp]:
-  "global_pd \<equiv> (\<lambda> i :: 9 word. LargePagePDE (0x03FE00 + ucast i << 21) {} {})"
+  "global_pd \<equiv> (\<lambda> i :: pt_index. LargePagePDE (0x03FE00 + ucast i << 21) {} {})"
 
 definition
   "init_kheap \<equiv>
