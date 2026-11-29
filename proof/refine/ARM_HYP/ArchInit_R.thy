@@ -49,4 +49,47 @@ proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact ARM_HYP.Init_R_assms)?)?)
 qed
 
+
+section \<open>Kernel data\<close>
+
+context Arch begin arch_global_naming
+
+(* Global objects the formalisation cares about *)
+definition init_global_refs' :: "obj_ref set" where
+  "init_global_refs' \<equiv>
+     mask_range idle_thread_ptr tcbBlockSizeBits \<union>
+     mask_range us_global_pd_ptr pdBits \<union>
+     mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
+
+(* Example init state range of memory for user objects. Must not include the global objects. *)
+definition init_user_obj_range' :: "obj_ref set" where
+  "init_user_obj_range' \<equiv>
+     {kernel_base .. kernel_base + mask (pageBitsForSize ARMSection)} - init_global_refs'"
+
+end (* Arch *)
+
+(* Avoid fully defining kernel_data_refs here, because the C level has additional requirements.
+   Instead, provide only the necessary conditions via "specification", using the definitions above
+   as witnesses. *)
+qualify ARM_HYP (in Arch)
+
+specification (ARM_HYP.kernel_data_refs)
+  init_global_refs'_kernel_data_refs:
+    "ARM_HYP.init_global_refs' \<subseteq> ARM_HYP.kernel_data_refs"
+  kernel_data_refs_init_user_obj_range':
+    "ARM_HYP.kernel_data_refs \<inter> ARM_HYP.init_user_obj_range' = {}"
+  by (rule exI[of _ "ARM_HYP.init_global_refs'"])
+     (auto simp: ARM_HYP.init_user_obj_range'_def)
+
+end_qualify
+
+context Arch begin arch_global_naming
+
+lemma kernel_data_refs_disj_init_user_obj_range':
+  "S \<subseteq> init_user_obj_range' \<Longrightarrow> kernel_data_refs \<inter> S = {}"
+  using kernel_data_refs_init_user_obj_range'
+  by blast
+
+end
+
 end

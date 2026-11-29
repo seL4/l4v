@@ -54,4 +54,48 @@ proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact X64.Init_R_assms)?)?)
 qed
 
+
+section \<open>Kernel data\<close>
+
+context Arch begin arch_global_naming
+
+(* Global objects the formalisation cares about *)
+definition init_global_refs' :: "obj_ref set" where
+  "init_global_refs' \<equiv>
+     mask_range idle_thread_ptr tcbBlockSizeBits \<union>
+     mask_range init_global_pml4 pml4Bits \<union>
+     mask_range init_global_pdpt pdptBits \<union> mask_range init_global_pd pdBits \<union>
+     mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
+
+(* Example init state range of memory for user objects. Must not include the global objects. *)
+definition init_user_obj_range' :: "obj_ref set" where
+  "init_user_obj_range' \<equiv>
+     {pptr_base ..< pptr_base + (1 << pdpt_shift_bits)} - init_global_refs'"
+
+end (* Arch *)
+
+(* Avoid fully defining kernel_data_refs here, because the C level has additional requirements.
+   Instead, provide only the necessary conditions via "specification", using the definitions above
+   as witnesses. *)
+qualify X64 (in Arch)
+
+specification (X64.kernel_data_refs)
+  init_global_refs'_kernel_data_refs:
+    "X64.init_global_refs' \<subseteq> X64.kernel_data_refs"
+  kernel_data_refs_init_user_obj_range':
+    "X64.kernel_data_refs \<inter> X64.init_user_obj_range' = {}"
+  by (rule exI[of _ "X64.init_global_refs'"])
+     (auto simp: X64.init_user_obj_range'_def)
+
+end_qualify
+
+context Arch begin arch_global_naming
+
+lemma kernel_data_refs_disj_init_user_obj_range':
+  "S \<subseteq> init_user_obj_range' \<Longrightarrow> kernel_data_refs \<inter> S = {}"
+  using kernel_data_refs_init_user_obj_range'
+  by blast
+
+end
+
 end
