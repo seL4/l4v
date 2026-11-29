@@ -24,31 +24,17 @@ consts
   si_asidpool_id   :: cdl_object_id
   si_asidpool_base :: nat
 
-definition
-  si_cnode_size :: cdl_size_bits
-where
-  "si_cnode_size = 12"
+(* The size of the root CNode that the kernel sets up for the initial thread. *)
+definition si_cnode_size :: cdl_size_bits where
+  "si_cnode_size = CONFIG_ROOT_CNODE_SIZE_BITS"
 
-(* If we axioimise this size, we need it to be smaller than the word size.
- * We need this to prove that:
-   - word_bits - si_cnode_size + si_cnode_size = word_bits.
-   - offset (of_nat slot) si_cnode_size = slot
- *)
-lemma si_cnode_size_less_than_word_size [simp]:
+lemma si_cnode_size_less_than_word_size[simp]:
   "si_cnode_size < word_bits"
-  by (clarsimp simp: si_cnode_size_def word_bits_def)
+  by (simp add: si_cnode_size_def CONFIG_ROOT_CNODE_SIZE_BITS_less_word_bits)
 
 lemma si_cnode_size_less_than_eq_word_size [simp]:
   "si_cnode_size \<le> word_bits"
   by (rule less_imp_le_nat, simp)
-
-lemma si_cnode_size_greater_than_1 [simp]:
-  "1 < si_cnode_size"
-  by (clarsimp simp: si_cnode_size_def)
-
-lemma si_cnode_size_greater_than_2 [simp]:
-  "2 < si_cnode_size"
-  by (clarsimp simp: si_cnode_size_def)
 
 lemma unat_less_2_si_cnode_size:
   "unat (cptr::32 word) < 2 ^ si_cnode_size
@@ -59,6 +45,14 @@ lemma unat_less_2_si_cnode_size':
   "(cptr::32 word) < 2 ^ si_cnode_size
    \<Longrightarrow> unat cptr < 2 ^ si_cnode_size"
   by (metis unat_less_helper word_unat_power)
+
+(* The root CNode has slots for all initial caps. *)
+lemma initial_cap_less_si_cnode_size:
+  "unat cptr < seL4_NumInitialCaps \<Longrightarrow> (cptr::32 word) < 2 ^ si_cnode_size"
+  apply (rule unat_less_2_si_cnode_size)
+  apply (erule less_le_trans)
+  apply (simp add: si_cnode_size_def seL4_NumInitialCaps_le_root_cnode_size)
+  done
 
 (* This is stored in the root TCB. *)
 definition
@@ -218,7 +212,8 @@ lemma guard_equal_si_cnode_cap:
 
 lemma seL4_CapInitThreadASIDPool_si_cnode_size [simp]:
   "seL4_CapInitThreadASIDPool < 2 ^ si_cnode_size"
-  by (clarsimp simp: seL4_CapInitThreadASIDPool_def si_cnode_size_def)
+  by (simp add: initial_cap_less_si_cnode_size seL4_CapInitThreadASIDPool_def
+                seL4_NumInitialCaps_def)
 
 lemma guard_equal_si_cspace_cap_seL4_CapInitThreadASIDPool [simp]:
   "guard_equal si_cspace_cap seL4_CapInitThreadASIDPool word_bits"
@@ -226,14 +221,11 @@ lemma guard_equal_si_cspace_cap_seL4_CapInitThreadASIDPool [simp]:
 
 lemma si_cspace_cap_guard_equal:
   "guard_equal si_cnode_cap src_index word_bits \<Longrightarrow> src_index < 2 ^ si_cnode_size"
-  apply (clarsimp simp: si_cnode_cap_def guard_equal_def
-                        Let_unfold si_cnode_size_def)
+  apply (clarsimp simp: si_cnode_cap_def guard_equal_def Let_unfold)
   apply (subst (asm) shiftr_mask_eq')
    apply (simp add: word_bits_size word_bits_def)
   apply (subst (asm) le_mask_iff [symmetric])
   apply (clarsimp simp: mask_def)
-  apply (insert word32_less_sub_le [where x=src_index and n=12])
-  apply (clarsimp simp: word_bits_def)
   done
 
 lemma one_lvl_lookup_si_cspace_cap [simp]:
@@ -259,12 +251,7 @@ lemma obj_tcb_root_tcb [simp]:
  ***************************)
 lemma seL4_CapInitThreadCNode_less_than_si_cnode_size [simp]:
   "seL4_CapInitThreadCNode < 2 ^ si_cnode_size"
-  apply (insert si_cnode_size_greater_than_1)
-  apply (insert power_strict_increasing [where n=1 and a="(2::nat)" and N=si_cnode_size, simplified])
-  apply (clarsimp)
-  apply (drule  of_nat_less_pow_32)
-   apply (clarsimp simp: seL4_CapInitThreadCNode_def)+
-  done
+  by (simp add: initial_cap_less_si_cnode_size seL4_CapInitThreadCNode_def seL4_NumInitialCaps_def)
 
 lemma offset_seL4_CapInitThreadCNode [simp]:
   "offset seL4_CapInitThreadCNode si_cnode_size = unat seL4_CapInitThreadCNode"
@@ -272,11 +259,7 @@ lemma offset_seL4_CapInitThreadCNode [simp]:
 
 lemma seL4_CapIRQControl_less_than_si_cnode_size [simp]:
   "seL4_CapIRQControl < 2 ^ si_cnode_size"
-  apply (simp add: seL4_CapIRQControl_def)
-  apply (insert si_cnode_size_greater_than_2)
-  apply (insert power_strict_increasing [where n=2 and a="(2::nat)" and N=si_cnode_size, simplified])
-  apply (drule  of_nat_less_pow_32, simp_all)
-  done
+  by (simp add: initial_cap_less_si_cnode_size seL4_CapIRQControl_def seL4_NumInitialCaps_def)
 
 lemma offset_seL4_CapIRQControl [simp]:
   "offset seL4_CapIRQControl si_cnode_size = unat seL4_CapIRQControl"

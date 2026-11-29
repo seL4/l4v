@@ -130,6 +130,24 @@ lemma cacheLineBits_sanity:
   "cacheLineBits \<in> {2..10}"
   by (simp add: cacheLineBits_def Kernel_Config.CONFIG_L1_CACHE_LINE_SIZE_BITS_def)
 
+
+(* Root CNode size conditions *)
+
+(* The sys-init proofs need cptrs for the root CNode to fit into a machine word. *)
+lemma CONFIG_ROOT_CNODE_SIZE_BITS_less_word_bits:
+  "CONFIG_ROOT_CNODE_SIZE_BITS < word_bits"
+  by (simp add: Kernel_Config.CONFIG_ROOT_CNODE_SIZE_BITS_def word_bits_def)
+
+(* FIXME: extract from C. *)
+definition seL4_NumInitialCaps :: nat where
+  "seL4_NumInitialCaps \<equiv> 16"
+
+(* The root CNode must have room for the initial caps; this is part of the kernel's
+   compile_assert root_cnode_size_valid. *)
+lemma seL4_NumInitialCaps_le_root_cnode_size:
+  "seL4_NumInitialCaps \<le> 2 ^ CONFIG_ROOT_CNODE_SIZE_BITS"
+  by (simp add: seL4_NumInitialCaps_def Kernel_Config.CONFIG_ROOT_CNODE_SIZE_BITS_def)
+
 end
 
 end

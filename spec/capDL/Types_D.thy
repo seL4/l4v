@@ -33,11 +33,14 @@ arch_requalify_consts
   pt_size_index
   pd_size_index
   pt_slot_vaddr_mask
+  min_root_cnode_size
 
 arch_requalify_facts
   vmpage_size_simps
   pageBitsForSize_def
   pageForPageBits_def
+  CONFIG_ROOT_CNODE_SIZE_BITS_ge_page
+  seL4_NumInitialCaps_le_root_cnode_size
 
 arch_requalify_types (A)
   asid_high_len
