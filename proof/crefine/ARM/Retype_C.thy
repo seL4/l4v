@@ -4897,6 +4897,12 @@ proof -
     done
 qed
 
+lemma cvariable_array_non_irq_cnodes_upd:
+  "\<lbrakk> cvariable_array_map_relation (non_irq_cnodes cns) ns ptrfun htd;
+     h_t_array_valid htd (ptrfun p) (ns n) \<rbrakk>
+   \<Longrightarrow> cvariable_array_map_relation (non_irq_cnodes (cns(p \<mapsto> n))) ns ptrfun htd"
+  by (fastforce simp: cvariable_array_map_relation_def non_irq_cnodes_def split: if_split_asm)
+
 (* FIXME: with the current state of affairs, we could simplify gs_new_cnodes *)
 lemma gsCNodes_update_ccorres:
   "ccorresG rf_sr G dc xf (\<lambda>_. bits = sz + 4)
@@ -4912,7 +4918,7 @@ lemma gsCNodes_update_ccorres:
                         carch_state_relation_def cmachine_state_relation_def
                         ghost_size_rel_def ghost_assertion_data_get_def
                  cong: if_cong)
-  apply (rule cvariable_array_ptr_upd[unfolded fun_upd_def], simp_all)
+  apply (rule cvariable_array_non_irq_cnodes_upd[unfolded fun_upd_def], simp_all)
   done
 
 (* FIXME: move *)
@@ -5778,13 +5784,17 @@ lemma cnodes_retype_have_size_mono:
 
 context kernel_m begin
 
+lemma cnodes_retype_have_size_non_irq_cnodes:
+  "cnodes_retype_have_size S bits cns \<Longrightarrow> cnodes_retype_have_size S bits (non_irq_cnodes cns)"
+  by (fastforce simp: cnodes_retype_have_size_def dest: non_irq_cnodes_SomeD)
+
 lemma gsCNodes_typ_region_bytes:
-  "cvariable_array_map_relation (gsCNodes \<sigma>) ((^) 2) cte_Ptr (hrs_htd hrs)
-    \<Longrightarrow> cnodes_retype_have_size {ptr..+2 ^ bits} bits (gsCNodes \<sigma>)
+  "cvariable_array_map_relation cns ((^) 2) cte_Ptr (hrs_htd hrs)
+    \<Longrightarrow> cnodes_retype_have_size {ptr..+2 ^ bits} bits cns
     \<Longrightarrow> 0 \<notin> {ptr..+2 ^ bits} \<Longrightarrow> is_aligned ptr bits
     \<Longrightarrow> clift (hrs_htd_update (typ_region_bytes ptr bits) hrs)
         = (clift hrs :: cte_C ptr \<Rightarrow> _)
-    \<Longrightarrow> cvariable_array_map_relation (gsCNodes \<sigma>) ((^) 2) cte_Ptr
+    \<Longrightarrow> cvariable_array_map_relation cns ((^) 2) cte_Ptr
         (typ_region_bytes ptr bits (hrs_htd hrs))"
   apply (clarsimp simp: cvariable_array_map_relation_def
                         h_t_array_valid_def)
@@ -5888,6 +5898,7 @@ lemma ccorres_typ_region_bytes_dummy:
   apply (simp add: cpspace_relation_def htd_safe_typ_region_bytes)
   apply (simp add: h_t_valid_clift_Some_iff)
   apply (simp add: hrs_htd_update gsCNodes_typ_region_bytes
+                   cnodes_retype_have_size_non_irq_cnodes
                    cnodes_retype_have_size_mono[where T=S]
                    tcb_ctes_typ_region_bytes[OF _ _ invs_pspace_aligned'])
   apply (simp add: cmap_array_typ_region_bytes_triv

@@ -1841,12 +1841,15 @@ proof -
       apply blast
       done
 
-    from sr have "cvariable_array_map_relation (gsCNodes s|\<^bsub>(- {ptr..+2 ^ bits})\<^esub>) ((^) 2) cte_Ptr
-       (typ_region_bytes ptr bits (hrs_htd (t_hrs_' (globals s'))))"
+    from sr
+    have "cvariable_array_map_relation
+            (non_irq_cnodes (gsCNodes s)|\<^bsub>(- {ptr..+2 ^ bits})\<^esub>) ((^) 2) cte_Ptr
+            (typ_region_bytes ptr bits (hrs_htd (t_hrs_' (globals s'))))"
       "cvariable_array_map_relation (map_to_tcbs (ksPSpace s|\<^bsub>(- {ptr..+2 ^ bits})\<^esub>)) (\<lambda>x. 5) cte_Ptr
        (typ_region_bytes ptr bits (hrs_htd (t_hrs_' (globals s'))))"
       apply (simp_all add: map_comp_restrict_map rf_sr_def cstate_relation_def Let_def)
        apply (rule cvariable_array_map_relation_detype, clarsimp+)
+       apply (drule non_irq_cnodes_SomeD)
        apply (drule(1) cn_no_overlap)
        apply (simp add: cte_level_bits_def power_add)
       apply (rule cvariable_array_map_relation_detype, clarsimp+)

@@ -36,12 +36,24 @@ lemma c_guard_abs_tcb:
 
 lemmas ccorres_move_c_guard_tcb [ccorres_pre] = ccorres_move_c_guards [OF c_guard_abs_tcb]
 
+(* The separate h_t_valid assumption on the IRQ node avoids conditions on p, which would otherwise
+   be necessary because cte_array_relation excludes the single-slot CNodes of the IRQ node. The
+   h_t_valid assumption is easily available everywhere from rf_sr. *)
 lemma cte_array_relation_array_assertion:
-  "gsCNodes s p = Some n \<Longrightarrow> cte_array_relation s cstate
-    \<Longrightarrow> array_assertion (cte_Ptr p) (2 ^ n) (hrs_htd (t_hrs_' cstate))"
-  apply (rule h_t_array_valid_array_assertion)
-   apply (clarsimp simp: cvariable_array_map_relation_def)
-  apply simp
+  "\<lbrakk> gsCNodes s p = Some n; cte_array_relation s cstate;
+     h_t_valid (hrs_htd (t_hrs_' cstate)) c_guard intStateIRQNode_array_Ptr \<rbrakk>
+   \<Longrightarrow> array_assertion (cte_Ptr p) (2 ^ n) (hrs_htd (t_hrs_' cstate))"
+  apply (drule non_irq_cnodes_cases)
+  apply (erule disjE)
+   (* non-IRQ case *)
+   apply (rule h_t_array_valid_array_assertion)
+    apply (clarsimp simp: cvariable_array_map_relation_def)
+   apply simp
+  (* IRQ case *)
+  apply (clarsimp simp: intStateIRQNode_slots_def)
+  apply (drule array_ptr_valid_array_assertionD)
+  apply (drule_tac j=i in array_assertion_shrink_leftD, simp)
+  apply (fastforce elim: array_assertion_shrink_right)
   done
 
 lemma rf_sr_tcb_ctes_array_assertion':

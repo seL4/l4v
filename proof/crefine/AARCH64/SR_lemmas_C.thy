@@ -2626,5 +2626,17 @@ lemma unat_of_nat_pageBitsForSize[simp]:
   "unat (of_nat (pageBitsForSize sz) :: machine_word) = pageBitsForSize sz"
   by (cases sz, auto simp: bit_simps)
 
+lemma non_irq_cnodes_SomeD:
+  "non_irq_cnodes cns p = Some n \<Longrightarrow> cns p = Some n"
+  by (simp add: non_irq_cnodes_def split: if_split_asm)
+
+lemma non_irq_cnodes_cases:
+  "cns p = Some n \<Longrightarrow> non_irq_cnodes cns p = Some n \<or> p \<in> intStateIRQNode_slots \<and> n = 0"
+  by (simp add: non_irq_cnodes_def)
+
+lemma non_irq_cnodes_restrict_map[simp]:
+  "non_irq_cnodes (cns |` S) = non_irq_cnodes cns |` S"
+  by (auto simp: non_irq_cnodes_def restrict_map_def)
+
 end
 end
