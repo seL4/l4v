@@ -122,7 +122,7 @@ lemma getDomainTime_corres[corres]:
   "corres (=) \<top> \<top> (gets domain_time) getDomainTime"
   by (simp add: getDomainTime_def state_relation_def)
 
-lemma getCurTime_sp:
+lemma getCurTime_sp[sp]:
   "\<lbrace>P\<rbrace> getCurTime \<lbrace>\<lambda>rv s. rv = ksCurTime s \<and> P s\<rbrace>"
   by wpsimp
 
@@ -294,11 +294,11 @@ lemma setWorkUnits_corres[corres]:
 crunch updateTimeStamp
   for valid_objs'[wp]: valid_objs'
 
-lemma getCurSc_sp:
+lemma getCurSc_sp[sp]:
   "\<lbrace>P\<rbrace> getCurSc \<lbrace>\<lambda>rv s. ksCurSc s = rv \<and> P s\<rbrace>"
   by (wpsimp wp: getCurSc_def)
 
-lemma getConsumedTime_sp:
+lemma getConsumedTime_sp[sp]:
   "\<lbrace>P\<rbrace> getConsumedTime \<lbrace>\<lambda>rv s. rv = ksConsumedTime s \<and> P s\<rbrace>"
   by wpsimp
 
@@ -326,7 +326,7 @@ lemma isCurDomainExpired_corres[corres]:
                         state_relation_def)
   done
 
-lemma get_sc_active_sp:
+lemma get_sc_active_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_sc_active sc_ptr
    \<lbrace>\<lambda>rv s. P s

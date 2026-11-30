@@ -17,6 +17,7 @@ imports
   Lib.SplitRule
   Rights_AI
   Lib.MonadicRewrite
+  Monads.SP
 begin
 
 no_notation bind_drop (infixl ">>" 60)

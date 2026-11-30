@@ -108,7 +108,6 @@ lemma handleInterruptEntry_ccorres:
    apply (simp add: callKernel_def handleEvent_def minus_one_norm)
    apply (rule ccorres_stateAssert)+
    apply (simp add: liftE_bind bind_assoc)
-   apply (rule ccorres_rhs_assoc)+
    apply (ctac (no_vcg) add: updateTimestamp_ccorres, rename_tac xfdc')
     apply (rule_tac xf'=xfdc in ccorres_split_nothrow_novcg)
         apply (rule_tac xf''=xfdc in ccorres_call)
@@ -117,7 +116,6 @@ lemma handleInterruptEntry_ccorres:
        apply ceqv
       apply (ctac add: checkInterrupt_ccorres)
         apply (rule ccorres_stateAssert)+
-        apply (rule ccorres_rhs_assoc)+
         apply (ctac (no_vcg) add: schedule_ccorres)
          apply (rule ccorres_stateAssert)+
          apply (ctac (no_vcg) add: activateThread_ccorres)

@@ -1118,7 +1118,7 @@ lemma threadSet_valid_tcbs':
    threadSet f t
    \<lbrace>\<lambda>rv. valid_tcbs'\<rbrace>"
   apply (simp add: threadSet_def)
-  apply (rule bind_wp[OF _ get_tcb_sp'])
+  apply sp
   apply (wpsimp wp: setObject_tcb_valid_tcbs')
   apply (clarsimp simp: obj_at'_def valid_tcbs'_def)
   done
@@ -1153,7 +1153,7 @@ crunch asUser
 global_interpretation asUser: gen_typ_at_all_props' "asUser tptr f"
   by typ_at_props'
 
-lemma threadGet_sp:
+lemma threadGet_sp[sp]:
   "\<lbrace>P\<rbrace> threadGet f ptr \<lbrace>\<lambda>rv s. \<exists>tcb :: tcb. ko_at' tcb ptr s \<and> f tcb = rv \<and> P s\<rbrace>"
   apply (wpsimp wp: threadGet_wp)
   apply (clarsimp simp: obj_at'_def)
@@ -1373,7 +1373,7 @@ lemma readRunnable_SomeD:
 lemmas isRunnable_sp' =
   gets_the_sp[where f="readRunnable tcb_ptr" for tcb_ptr, simplified isRunnable_def[symmetric]]
 
-lemma isRunnable_sp:
+lemma isRunnable_sp[sp]:
   "\<lbrace>Q\<rbrace> isRunnable t \<lbrace>\<lambda>rv s. st_tcb_at' runnable' t s = rv \<and> Q s\<rbrace>"
   by wpsimp
 
@@ -3768,7 +3768,7 @@ lemma no_ofail_readInReleaseQueue[wp]:
 lemmas no_fail_inReleaseQueue[wp] =
   no_ofail_gets_the[OF no_ofail_readInReleaseQueue, simplified inReleaseQueue_def[symmetric]]
 
-lemma inReleaseQueue_sp:
+lemma inReleaseQueue_sp[sp]:
   "\<lbrace>P\<rbrace>
    inReleaseQueue tcb_ptr
    \<lbrace>\<lambda>rv s. \<exists>tcb'. ko_at' tcb' tcb_ptr s \<and> rv = (tcbInReleaseQueue tcb') \<and> P s\<rbrace>"
@@ -3813,7 +3813,7 @@ lemma isRunnable_corres:
   apply (clarsimp simp: obj_at'_weaken)
   done
 
-lemma scActive_sp:
+lemma scActive_sp[sp]:
   "\<lbrace>P\<rbrace> scActive scPtr \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc. ko_at' sc scPtr s \<and> rv = (0 < scRefillMax sc))\<rbrace>"
   apply wpsimp
   apply (clarsimp simp: obj_at'_def)
@@ -3868,7 +3868,7 @@ lemma getSchedulable_wp:
                           active_sc_tcb_at'_def)
   done
 
-lemma getSchedulable_sp:
+lemma getSchedulable_sp[sp]:
   "\<lbrace>P\<rbrace> getSchedulable tcbPtr \<lbrace>\<lambda>rv s. rv = schedulable' tcbPtr s \<and> P s\<rbrace>"
   by (wpsimp wp: getSchedulable_wp)
 
@@ -4446,7 +4446,7 @@ lemma threadSet_schedulable':
    threadSet (tcbState_update (\<lambda>_. st)) t
    \<lbrace>\<lambda>_. schedulable' t\<rbrace>"
   unfolding schedulable'_def threadSet_def
-  apply (rule bind_wp[OF _ getObject_tcb_sp])
+  apply sp
   apply (wpsimp wp: setObject_tcb_wp)
   apply (fastforce simp: opt_pred_def opt_map_def obj_at'_def active_sc_tcb_at'_def
                   split: option.splits)
@@ -4986,7 +4986,7 @@ lemma (in TcbAcc_R_2) ct_in_state'_set:
   apply clarsimp
   done
 
-lemma gts_sp':
+lemma gts_sp'[sp]:
   "\<lbrace>P\<rbrace> getThreadState t \<lbrace>\<lambda>rv. st_tcb_at' (\<lambda>st. st = rv) t and P\<rbrace>"
   apply (simp add: getThreadState_def threadGet_getObject)
   apply wp
@@ -4995,7 +4995,7 @@ lemma gts_sp':
   apply (clarsimp simp: obj_at'_def)
   done
 
-lemma gbn_sp':
+lemma gbn_sp'[sp]:
   "\<lbrace>P\<rbrace> getBoundNotification t \<lbrace>\<lambda>rv. bound_tcb_at' (\<lambda>st. st = rv) t and P\<rbrace>"
   apply (simp add: getBoundNotification_def threadGet_getObject)
   apply wp
@@ -5580,8 +5580,7 @@ lemma tcbQueueRemove_valid_sched_pointers:
    tcbQueueRemove q tcbPtr
    \<lbrace>\<lambda>_. valid_sched_pointers\<rbrace>"
   apply (clarsimp simp: tcbQueueRemove_def valid_sched_pointers_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])+
-  apply (rule bind_wp[OF _ get_tcb_sp'])
+  apply sp
   apply (rule hoare_if)
    \<comment>\<open>q is the singleton containing tcbPtr\<close>
    apply wpsimp
@@ -5880,7 +5879,7 @@ lemma tcbQueuePrepend_sym_heap_sched_pointers:
    \<lbrace>\<lambda>_. sym_heap_sched_pointers\<rbrace>"
   supply if_split[split del]
   apply (clarsimp simp: tcbQueuePrepend_def bind_if_distribR)
-  apply (rule bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (rule hoare_if)
    \<comment> \<open>q was originally empty\<close>
    apply (wpsimp wp: threadSet_wp)
@@ -5902,7 +5901,7 @@ lemma tcbQueueAppend_sym_heap_sched_pointers:
    \<lbrace>\<lambda>_. sym_heap_sched_pointers\<rbrace>"
   supply if_split[split del]
   apply (clarsimp simp: tcbQueueAppend_def bind_if_distribR)
-  apply (rule bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (rule hoare_if)
    \<comment> \<open>q was originally empty\<close>
    apply (wpsimp wp: threadSet_wp)
@@ -5933,7 +5932,6 @@ lemma tcbQueueInsert_sym_heap_sched_pointers:
   apply (rule bind_wp[OF _ getObject_tcb_sp])
   apply (rule bind_wp[OF _ assert_sp])
   apply (rule hoare_ex_pre_conj[simplified conj_commute], rename_tac beforePtr)
-  apply (rule bind_wp[OF _ assert_sp])
   apply (wpsimp wp: threadSet_wp)
   apply normalise_obj_at'
   apply (prop_tac "tcbPtr \<noteq> afterPtr")
@@ -6277,7 +6275,7 @@ end (* TcbAcc_R *)
 crunch setReleaseQueue
   for obj_at'[wp]: "\<lambda>s. Q (obj_at' P ptr s)"
 
-lemma getReleaseQueue_sp:
+lemma getReleaseQueue_sp[sp]:
   "\<lbrace>P\<rbrace> getReleaseQueue \<lbrace>\<lambda>rv s. P s \<and> rv = ksReleaseQueue s\<rbrace>"
   by wpsimp
 

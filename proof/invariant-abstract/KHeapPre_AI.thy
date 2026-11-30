@@ -47,7 +47,7 @@ lemma dmo_return [simp]:
   by (simp add: do_machine_op_def select_f_def return_def gets_def get_def
                 bind_def modify_def put_def)
 
-lemma get_object_sp:
+lemma get_object_sp[sp]:
   "\<lbrace>P\<rbrace> get_object p \<lbrace>\<lambda>r. P and ko_at r p\<rbrace>"
   apply (simp add: get_object_def gets_the_def read_object_def)
   apply wp

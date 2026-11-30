@@ -373,7 +373,7 @@ lemma replySC_update_sym_heap_reply_pointers[wp]:
 lemma breakReplyChainAt_sym_heap_reply_pointers[wp]:
   "breakReplyChainAt replyPtr \<lbrace>sym_heap_reply_pointers\<rbrace>"
   apply (clarsimp simp: breakReplyChainAt_def)
-  apply (rule bind_wp[OF _ get_reply_sp'])
+  apply sp
   \<comment> \<open>break off updates to the replySC and scReply fields\<close>
   apply (subst bind_assoc[symmetric])+
   apply (rule bind_wp)
@@ -434,7 +434,7 @@ crunch breakReplyChainAt
 lemma replyRemove_valid_sched_pointers[wp]:
   "replyRemoveTCB tptr \<lbrace>valid_sched_pointers\<rbrace>"
   apply (clarsimp simp: replyRemoveTCB_def replyUnlink_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (wpsimp wp: setThreadState_not_queued_valid_sched_pointers
                     gts_wp' hoare_vcg_all_lift hoare_drop_imps)
   apply (clarsimp simp: st_tcb_at'_def)
@@ -921,7 +921,7 @@ lemma replyPush_valid_replies'[wp]:
    replyPush scPtr replyPtr
    \<lbrace>\<lambda>_. valid_replies'\<rbrace>"
   apply (clarsimp simp: replyPush_def replyPush_asrt_def)
-  apply (intro bind_wp[OF _ stateAssert_sp] bind_wp[OF _ get_sc_sp'])
+  apply sp
   apply clarsimp
   apply (rename_tac sc)
   apply (case_tac "scReply sc \<noteq> None"; clarsimp; wpsimp wp: replyTCB_update_is_replyObject)

@@ -755,8 +755,7 @@ lemma cteInsert_assume_Null:
   apply (rule hoare_name_pre_state)
   apply (erule impCE)
    apply (simp add: cteInsert_def)
-   apply (rule bind_wp[OF _ stateAssert_sp])
-   apply (rule bind_wp[OF _ getCTE_sp])+
+   apply sp
    apply (rule hoare_name_pre_state)
    apply (clarsimp simp: cte_wp_at_ctes_of)
   apply (erule hoare_weaken_pre)
@@ -2100,13 +2099,13 @@ lemma replyLinkCaller_corres:
   apply (clarsimp simp: valid_reply'_def obj_at'_def)
   done
 
-lemma refillReady_sp:
+lemma refillReady_sp[sp]:
   "\<lbrace>P\<rbrace>
    refillReady scp
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc. scs_of' s scp = Some sc \<and> rv = (rTime (refillHd sc) \<le> ksCurTime s))\<rbrace>"
   by (wpsimp wp: refillReady_wp)
 
-lemma refillSufficient_sp:
+lemma refillSufficient_sp[sp]:
   "\<lbrace>P\<rbrace>
    getRefillSufficient scp usage
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc. scs_of' s scp = Some sc \<and> rv = (refillSufficient usage (refillHd sc)))\<rbrace>"
@@ -2163,7 +2162,7 @@ lemma ko_at_cte_tcbTimeoutHandler:
   apply simp
   done
 
-lemma isValidTimeoutHandler_sp:
+lemma isValidTimeoutHandler_sp[sp]:
   "\<lbrace>P\<rbrace>
    isValidTimeoutHandler x
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>ko. ko_at' ko x s \<and> (rv = is_EndpointCap (cteCap (tcbTimeoutHandler ko))))\<rbrace>"
@@ -2199,10 +2198,8 @@ lemma reply_link_caller_valid_objs:
    reply_link_caller caller callee reply_ptr can_donate
    \<lbrace>\<lambda>_. valid_objs\<rbrace>"
   supply if_split [split del]
-  unfolding reply_link_caller_def get_tcb_obj_ref_def
-  apply simp
-  apply (rule bind_wp[OF _ thread_get_sp])
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply (simp add: reply_link_caller_def get_tcb_obj_ref_def)
+  apply sp
   apply (wpsimp wp: hoare_vcg_if_lift2 hoare_vcg_imp_lift' hoare_vcg_disj_lift
                     get_tcb_obj_ref_wp)
   apply (subgoal_tac "tcb_at caller s \<and> reply_at reply_ptr s", clarsimp)
@@ -2675,7 +2672,7 @@ lemma replyLinkCaller_sym_heap_sched_pointers:
    replyLinkCaller callerPtr calleePtr replyPtr canDonate
    \<lbrace>\<lambda>_. sym_heap_sched_pointers\<rbrace>"
   apply (clarsimp simp: replyLinkCaller_def)
-  apply (intro bind_wp[OF _ stateAssert_sp])
+  apply sp
   by (wpsimp wp: setThreadState_sched_pointers_valid_sched_pointers hoare_vcg_if_lift2
                  hoare_drop_imp)
 
@@ -4110,8 +4107,8 @@ crunch maybe_donate_sc
 lemma cancelIPC_receiveBlocked_not_sched_linked:
   "\<lbrace>st_tcb_at' receiveBlocked t\<rbrace> cancelIPC t \<lbrace>\<lambda>_ s. \<not> is_sched_linked t s\<rbrace>"
   apply (clarsimp simp: cancelIPC_def)
-  apply (intro bind_wp[OF _ stateAssert_inv] bind_wp[OF _ gts_sp'])
-  apply (case_tac state; clarsimp simp: receiveBlocked_def)
+  apply sp
+  apply (rename_tac state, case_tac state; clarsimp simp: receiveBlocked_def)
          apply (clarsimp simp: blockedCancelIPC_def)
          apply wpsimp
         apply (wpsimp wp: hoare_pre_cont,
@@ -4508,8 +4505,7 @@ lemma ntfnSetActive_invs':
 lemma sai_invs'[wp]:
   "sendSignal ntfnptr badge \<lbrace>invs'\<rbrace>"
   apply (simp add: sendSignal_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
+  apply sp
   apply (rule_tac P'="invs' and ko_at' nTFN ntfnptr and valid_ntfn' nTFN and sym_refs_asrt
                       and (\<lambda>s. sym_refs (state_refs_of' s))" in hoare_weaken_pre)
    apply (case_tac "ntfnState nTFN"; clarsimp)
@@ -5943,7 +5939,7 @@ crunch copyMRs, doIPCTransfer
 lemma completeSignal_invs':
   "completeSignal ntfnptr tcb \<lbrace>invs'\<rbrace>"
   apply (simp add: completeSignal_def)
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
+  apply sp
   apply (wpsimp wp: refillUnblockCheck_invs' threadGet_wp)
        apply (rule hoare_strengthen_post[where Q'="\<lambda>_. invs'"])
         apply wpsimp
@@ -5996,11 +5992,8 @@ lemma tcbEPAppend_invs':
 lemma receiveSignal_invs'[wp]:
   "receiveSignal t cap isBlocking \<lbrace>invs'\<rbrace>"
   apply (simp add: receiveSignal_def doNBRecvFailedTransfer_def)
-  apply (intro bind_wp[OF _ stateAssert_sp])
-  apply (intro bind_wp[OF _ isRunnable_sp])
-  apply (intro bind_wp[OF _ assert_sp])
-  apply (intro bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp [OF _ get_ntfn_sp'], rename_tac ntfn)
+  apply sp
+  apply (rename_tac ntfn)
   apply (case_tac "ntfnState ntfn"; clarsimp)
     \<comment> \<open>IdleNtfn\<close>
     apply (clarsimp simp: receiveSignalBlocked_def)
@@ -6100,10 +6093,8 @@ lemma cancelIPC_replyTCBs_of_None:
    \<lbrace>\<lambda>rv s. replyTCBs_of s rptr = None\<rbrace>"
   unfolding cancelIPC_def blockedCancelIPC_def getBlockingObject_def
   apply clarsimp
-  apply (rule bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp[OF _ gts_sp'])
-  apply (case_tac state; clarsimp)
+  apply sp
+  apply (rename_tac state, case_tac state; clarsimp)
          \<comment> \<open>BlockedOnReceive\<close>
          apply (wpsimp wp: getEndpoint_wp
                            hoare_vcg_all_lift hoare_vcg_imp_lift')
@@ -6160,7 +6151,7 @@ lemma ri_invs' [wp]:
   supply if_split[split del] if_cong[cong]
   apply (clarsimp simp: receiveIPC_def
                  split: if_split)
-  apply (intro bind_wp[OF _ stateAssert_sp] bind_wp[OF _ assert_sp])
+  apply sp
   apply (rule bind_wp)
    apply (rule bind_wp)
     apply (rule bind_wp)
@@ -6196,7 +6187,7 @@ lemma ri_invs' [wp]:
              | wp (once) hoare_false_imp)+
       apply (fastforce simp: valid_obj'_def pred_tcb_at'_def obj_at'_def)
      \<comment> \<open>SendEP\<close>
-     apply (rule bind_wp[OF _ gbn_sp'])
+     apply sp
      apply (wpsimp wp: completeSignal_invs' sts_invs' setThreadState_st_tcb threadGet_wp)
                apply (rename_tac scOpt)
                apply (rule_tac Q'="\<lambda>_. invs' and tcb_at' t
@@ -6327,8 +6318,7 @@ lemma si_invs'[wp]:
   supply if_split[split del]
   supply if_cong[cong]
   apply (simp add: sendIPC_def)
-  apply (intro bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp [OF _ get_ep_sp'])
+  apply sp
   apply (rename_tac ep')
   apply (case_tac "epState ep'"; clarsimp)
     apply (find_goal \<open>match premises in "epState _ = IdleEPState" \<Rightarrow> -\<close>)
@@ -6346,8 +6336,8 @@ lemma si_invs'[wp]:
     apply (rename_tac st, case_tac st; clarsimp)
    apply fastforce
   \<comment> \<open>ep' = RecvEP\<close>
-  apply (rule bind_wp[OF _ stateAssert_sp])
-  apply (rule bind_wp[OF _ assert_sp])
+  apply sp_step
+  apply sp_step
   apply (rule hoare_gen_asm_conj)
   apply (clarsimp simp: tcbQueueEmpty_def)
   apply (rename_tac q dest)
@@ -6540,7 +6530,7 @@ lemma hf_invs'[wp]:
    handleFault t f
    \<lbrace>\<lambda>_. invs'\<rbrace>"
   apply (simp add: handleFault_def handleNoFaultHandler_def sendFaultIPC_def debugPrint_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (wpsimp wp: sts_invs_minor' threadSet_invs_trivialT threadSet_pred_tcb_no_state getTCB_wp
                     threadGet_wp hoare_vcg_all_lift hoare_vcg_imp_lift' getSlotCap_wp
                     asUser_inv getRestartPC_inv

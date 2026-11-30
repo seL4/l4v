@@ -1700,7 +1700,7 @@ crunch setBoundNotification
 lemma unbindNotification_invs[wp]:
   "unbindNotification tcb \<lbrace>invs'\<rbrace>"
   apply (simp add: unbindNotification_def invs'_def)
-  apply (rule bind_wp[OF _ gbn_sp'], rename_tac ntfnPtrOpt)
+  apply (sp, rename_tac ntfnPtrOpt)
   apply (case_tac ntfnPtrOpt, clarsimp, wp, clarsimp)
   apply (clarsimp simp: doUnbindNotification_def updateNotification_def)
   apply (wpsimp wp: getNotification_wp sbn'_valid_pspace'_inv valid_irq_node_lift irqs_masked_lift
@@ -1726,7 +1726,7 @@ lemma unbindMaybeNotification_invs[wp]:
   "unbindMaybeNotification ntfnptr \<lbrace>invs'\<rbrace>"
   supply if_cong[cong]
   apply (simp add: unbindMaybeNotification_def invs'_def)
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
+  apply sp
   apply (wpsimp wp: getNotification_wp sbn'_valid_pspace'_inv valid_irq_node_lift irqs_masked_lift
                     valid_dom_schedule'_lift untyped_ranges_zero_lift sym_heap_sched_pointers_lift
               simp: updateNotification_def cteCaps_of_def doUnbindNotification_def)
@@ -1867,7 +1867,7 @@ lemma replyRemove_valid_sched_pointers:
 lemma replyPop_sym_heap_reply_pointers[wp]:
   "replyPop replyPtr \<lbrace>sym_heap_reply_pointers\<rbrace>"
   apply (clarsimp simp: replyPop_def replyPop_asrt_def)
-  apply (intro bind_wp[OF _ get_reply_sp'] bind_wp[OF _ assert_sp] bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply clarsimp
   apply (rename_tac reply)
   apply (subst bind_assoc[symmetric])+
@@ -2094,8 +2094,6 @@ lemma unbindMaybeNotification_valid_tcbs'[wp]:
 lemma unbindMaybeNotification_valid_objs'[wp]:
   "unbindMaybeNotification t \<lbrace>valid_objs'\<rbrace>"
   apply (simp add: unbindMaybeNotification_def)
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
-  apply (rule hoare_pre)
   apply (wpsimp wp: threadSet_valid_objs' gbn_wp' set_ntfn_valid_objs' hoare_vcg_all_lift
                     getNotification_wp
                 simp: setBoundNotification_def updateNotification_def
@@ -2336,7 +2334,6 @@ lemma unbindFromSC_bound_sc_tcb_at'_None:
    unbindFromSC t
    \<lbrace>\<lambda>rv. bound_sc_tcb_at' ((=) None) t\<rbrace>"
   apply (simp add: unbindFromSC_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])
   apply (wpsimp wp: schedContextUnbindTCB_bound_sc_tcb_at'_None threadGet_wp get_sc_inv'
                     hoare_drop_imp)
   apply (auto simp: pred_tcb_at'_def obj_at'_def)
@@ -2400,7 +2397,7 @@ lemma replyPop_replySCs_of_None[wp]:
   (is "\<lbrace>_\<rbrace> _ \<lbrace>?post\<rbrace>")
   supply if_split[split del]
   apply (clarsimp simp: replyPop_def)
-  apply (intro bind_wp[OF _ get_reply_sp'] bind_wp[OF _ assert_sp] bind_wp[OF _ stateAssert_sp])
+  apply sp
   \<comment> \<open>set the replySC field of the reply at replyPtr to None\<close>
   apply (rule_tac Q'="?post" in bind_wp[rotated])
    apply (wpsimp wp: updateReply_wp)
@@ -2422,8 +2419,7 @@ lemma replyRemoveTCB_makes_unlive:
    replyRemoveTCB tptr
    \<lbrace>\<lambda>_. ko_wp_at' (Not \<circ> live') rptr\<rbrace>"
   apply (simp add: replyRemoveTCB_def)
-  apply (intro bind_wp[OF _ stateAssert_sp] bind_wp[OF _ gts_sp'] bind_wp[OF _ assert_sp]
-               bind_wp[OF _ assert_opt_sp])
+  apply sp
   apply (rename_tac rptr')
   apply (rule_tac S="rptr' = rptr" in hoare_gen_asm_spec)
    apply (clarsimp simp: isReply_def replyObject_def pred_tcb_at'_def obj_at'_def)
@@ -2448,7 +2444,7 @@ lemma cancelIPC_makes_unlive:
    \<lbrace>\<lambda>_. ko_wp_at' (Not \<circ> live') rptr\<rbrace>"
   unfolding cancelIPC_def blockedCancelIPC_def Let_def getBlockingObject_def sym_refs_asrt_def
   apply simp
-  apply (intro bind_wp[OF _ stateAssert_sp] bind_wp[OF _ gts_sp'])+
+  apply sp
   apply (case_tac state; clarsimp)
          (* BlockedOnReceive*)
          apply (rename_tac ep pl rp)

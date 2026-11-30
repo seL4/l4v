@@ -526,7 +526,7 @@ lemma get_cap_cte_wp_at:
   apply (clarsimp elim!: cte_wp_at_weakenE)
   done
 
-lemma get_cap_sp:
+lemma get_cap_sp[sp]:
   "\<lbrace>P\<rbrace> get_cap p \<lbrace>\<lambda>rv. P and cte_wp_at (\<lambda>c. c = rv) p\<rbrace>"
   by (wp get_cap_cte_wp_at)
 

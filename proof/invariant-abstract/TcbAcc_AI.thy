@@ -57,7 +57,7 @@ lemmas gts_inv[wp] = get_thread_state_inv
 
 lemmas gbn_inv[wp] = get_tcb_obj_ref_inv
 
-lemma gts_sp:
+lemma gts_sp[sp]:
   "\<lbrace>P\<rbrace> get_thread_state t \<lbrace>\<lambda>st. st_tcb_at (\<lambda>x. st = x) t and P\<rbrace>"
   apply (simp add: pred_conj_def)
   apply (rule hoare_weaken_pre)
@@ -67,7 +67,7 @@ lemma gts_sp:
   apply simp
   done
 
-lemma gbn_sp:
+lemma gbn_sp[sp]:
   "\<lbrace>P\<rbrace> get_tcb_obj_ref tcb_bound_notification t \<lbrace>\<lambda>ntfn. bound_tcb_at (\<lambda>x. ntfn = x) t and P\<rbrace>"
   apply (simp add: pred_conj_def)
   apply (rule hoare_weaken_pre)
@@ -77,7 +77,7 @@ lemma gbn_sp:
   apply simp
   done
 
-lemma gsc_sp:
+lemma gsc_sp[sp]:
   "\<lbrace>P\<rbrace> get_tcb_obj_ref tcb_sched_context t \<lbrace>\<lambda>sc. bound_sc_tcb_at (\<lambda>x. sc = x) t and P\<rbrace>"
   apply (simp add: pred_conj_def)
   apply (rule hoare_weaken_pre)
@@ -87,7 +87,7 @@ lemma gsc_sp:
   apply simp
   done
 
-lemma gyt_sp:
+lemma gyt_sp[sp]:
   "\<lbrace>P\<rbrace> get_tcb_obj_ref tcb_yield_to t \<lbrace>\<lambda>sc. bound_yt_tcb_at (\<lambda>x. sc = x) t and P\<rbrace>"
   apply (simp add: pred_conj_def)
   apply (rule hoare_weaken_pre)
@@ -1009,7 +1009,7 @@ lemmas thread_get_mcpriority_ret =
 lemmas thread_get_fault_wp =
   thread_get_pred_tcb_at_wp[where proj=itcb_fault, simplified comp_def, simplified]
 
-lemma thread_get_sp:
+lemma thread_get_sp[sp]:
   "\<lbrace>P\<rbrace> thread_get f ptr
    \<lbrace>\<lambda>rv. obj_at (\<lambda>ko. \<exists>tcb. ko = TCB tcb \<and> f tcb = rv) ptr and P\<rbrace>"
   apply (clarsimp simp: valid_def obj_at_def)

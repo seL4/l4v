@@ -1785,7 +1785,7 @@ lemma getCTE_cte_wp_at:
   apply (drule getObject_cte_det, simp)
   done
 
-lemma getCTE_sp:
+lemma getCTE_sp[sp]:
   "\<lbrace>P\<rbrace> getCTE p \<lbrace>\<lambda>rv. cte_wp_at' (\<lambda>c. c = rv) p and P\<rbrace>"
   apply (rule hoare_chain)
     apply (rule hoare_vcg_conj_lift)

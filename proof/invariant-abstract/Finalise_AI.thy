@@ -1274,8 +1274,7 @@ lemma reply_remove_tcb_st_tcb_at_general:
    reply_remove_tcb t r
    \<lbrace>\<lambda>_ s. P (st_tcb_at P' t' s)\<rbrace>"
   apply (clarsimp simp: reply_remove_tcb_def)
-  apply (rule bind_wp[OF _ gts_inv])
-  apply (rule bind_wp[OF _ assert_inv])
+  apply sp
   apply (rule bind_wp[OF reply_unlink_tcb_st_tcb_at])
   apply (wpsimp wp: get_sk_obj_ref_wp)
   done
@@ -1287,7 +1286,7 @@ lemma cancel_ipc_st_tcb_at:
     cancel_ipc t
    \<lbrace>\<lambda>rv s. P (st_tcb_at P' t' s)\<rbrace>"
   apply (clarsimp simp: cancel_ipc_def)
-  apply (rule bind_wp[OF _ gts_sp])
+  apply sp
   apply (wpsimp wp: blocked_ipc_st_tcb_at_general reply_remove_tcb_st_tcb_at_general
                     cancel_signal_st_tcb_at_general thread_set_no_change_tcb_pred_gen
                     hoare_drop_imps)
@@ -1539,7 +1538,7 @@ lemma sched_context_donate_bound_sc_tcb_at_None:
           sched_context_donate sc_ptr caller_tcb
    \<lbrace>\<lambda>_. bound_sc_tcb_at ((=) None) t\<rbrace>"
   apply (clarsimp simp: sched_context_donate_def)
-  apply (rule bind_wp[OF _ gsct_sp])
+  apply sp
   apply (wpsimp simp: sched_context_donate_def wp: ssc_bound_tcb_at_cases hoare_vcg_imp_lift')
   done
 
@@ -1595,7 +1594,6 @@ lemma reply_pop_not_live:
    reply_pop reply_ptr sc_ptr
    \<lbrace>\<lambda>_. obj_at (\<lambda>ko. \<not> live ko \<and> is_reply ko) reply_ptr\<rbrace>"
   apply (clarsimp simp: reply_pop_def liftM_def)
-  apply (rule bind_wp[OF _ get_sched_context_sp], rename_tac sc)
   apply (wpsimp wp: update_sched_context_wp update_reply_wp)
   apply (clarsimp simp: obj_at_def live_def live_reply_def is_reply)
   apply (frule valid_objs_valid_sched_context[OF invs_valid_objs])
@@ -1634,7 +1632,6 @@ lemma reply_pop_None:
    reply_pop reply_ptr sc_ptr
    \<lbrace>\<lambda>_. reply_sc_reply_at (\<lambda>sc. sc = None) reply_ptr\<rbrace>"
   apply (clarsimp simp: reply_pop_def reply_sc_reply_at_def liftM_def)
-  apply (rule bind_wp[OF _ get_sched_context_sp], rename_tac sc)
   apply (wpsimp wp: update_reply_wp update_sched_context_wp)
   apply (case_tac "sc_replies sc";
          fastforce dest: valid_objs_valid_sched_context
@@ -1661,7 +1658,7 @@ lemma reply_remove_unlive:
   supply if_split[split del]
   apply (simp add: reply_remove_def assert_opt_def)
   apply (rule hoare_gen_asm[simplified])
-  apply (rule bind_wp[OF _ get_simple_ko_sp])
+  apply sp
   apply (wpsimp wp: not_live_reply_weaken[OF reply_unlink_tcb_not_live]
                     reply_pop_None break_reply_chain_at_None)
   apply (fastforce dest: sc_with_reply_None_reply_sc_reply_at
@@ -1678,13 +1675,14 @@ lemma reply_unlink_tcb_not_live':
 lemma blocked_cancel_ipc_unlive:
   "\<lbrace>st_tcb_at ((=) st) thread and (\<lambda>s. sym_refs (state_refs_of s)) and valid_replies and valid_objs
     and K (rep = Some reply \<and> (\<exists>ep pl. st = BlockedOnReceive ep rep pl))\<rbrace>
-    blocked_cancel_ipc st thread rep
-   \<lbrace>\<lambda>rv. obj_at (Not \<circ> live) reply\<rbrace>"
+   blocked_cancel_ipc st thread rep
+   \<lbrace>\<lambda>_. obj_at (Not \<circ> live) reply\<rbrace>"
   apply (rule hoare_gen_asm, clarsimp)
-  apply (rule_tac Q'="\<lambda>rv. obj_at (\<lambda>ko. \<not>live ko \<and> is_reply ko) reply" in hoare_strengthen_post[rotated]
-         , fastforce simp: obj_at_def)
+  apply (rule_tac Q'="\<lambda>rv. obj_at (\<lambda>ko. \<not>live ko \<and> is_reply ko) reply"
+               in hoare_strengthen_post[rotated],
+         fastforce simp: obj_at_def)
   apply (simp add: blocked_cancel_ipc_def tcb_ep_dequeue_def)
-  apply (rule bind_wp[OF _ gbi_ep_sp])
+  apply sp
   by (wpsimp wp: sts_obj_at_impossible reply_unlink_tcb_not_live
                  get_simple_ko_wp hoare_vcg_all_lift
            simp: is_reply reply_sc_reply_at_def obj_at_def)

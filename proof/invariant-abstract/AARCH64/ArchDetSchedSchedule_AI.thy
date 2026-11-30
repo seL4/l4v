@@ -602,7 +602,7 @@ lemma vgic_maintenance_valid_sched[wp]:
    vgic_maintenance
    \<lbrace>\<lambda>_. valid_sched\<rbrace>"
   unfolding vgic_maintenance_def get_tcb_queue_def bind_assoc
-  apply (intro bind_wp[OF _ gets_sp] bind_wp[OF _ thread_get_sp] bind_wp[OF _ return_sp])
+  apply sp
   by (wpsimp wp: handle_fault_valid_sched gts_wp hoare_vcg_all_lift hoare_drop_imps
                  hoare_vcg_if_lift2
            simp: get_gic_vcpu_ctrl_eisr1_def is_timeout_fault_def valid_fault_def)
@@ -655,7 +655,7 @@ crunch vgic_update_lr
 lemma vgic_maintenance_scheduler_act_sane[wp]:
   "vgic_maintenance \<lbrace>scheduler_act_sane\<rbrace>"
   unfolding vgic_maintenance_def get_tcb_queue_def bind_assoc
-  apply (intro bind_wp[OF _ gets_sp] bind_wp[OF _ thread_get_sp] bind_wp[OF _ return_sp])
+  apply sp
   apply (wpsimp wp: handle_fault_valid_sched gts_wp hoare_vcg_all_lift hoare_drop_imps
                     hoare_vcg_if_lift2)
   apply (fastforce simp: ct_in_state_def vs_all_heap_simps obj_at_kh_kheap_simps
@@ -695,7 +695,7 @@ lemma vgic_maintenance_ct_ready_if_schedulable[wp]:
    \<lbrace>\<lambda>_. ct_ready_if_schedulable\<rbrace>"
   unfolding vgic_maintenance_def
   apply (clarsimp simp: get_tcb_queue_def)
-  apply (intro bind_wp[OF _ gets_sp] bind_wp[OF _ thread_get_sp] bind_wp[OF _ return_sp])
+  apply sp
   apply (wpsimp wp: handle_fault_ct_ready_if_schedulable_not_blocked_on_receive
                     gts_wp hoare_vcg_all_lift hoare_drop_imps hoare_vcg_if_lift2)
   apply (fastforce elim!: st_tcb_weakenE

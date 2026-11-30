@@ -1673,7 +1673,7 @@ lemma setMCPriority_invs':
   "setMCPriority t prio \<lbrace>invs'\<rbrace>"
   unfolding setMCPriority_def
   apply clarsimp
-  apply (rule bind_wp[OF _ assert_sp])
+  apply sp
   apply (rule hoare_gen_asm_conj)
   apply (wpsimp wp: threadSet_invs_trivial simp: inQ_def)
   done
@@ -2899,9 +2899,8 @@ lemma tcbBoundNotification_caps_safe[simp]:
 lemma bindNotification_invs':
   "\<lbrace>invs' and tcb_at' tcbPtr\<rbrace> bindNotification tcbPtr ntfnPtr \<lbrace>\<lambda>_. invs'\<rbrace>"
   unfolding bindNotification_def updateNotification_def invs'_def bind_assoc
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
-  apply (wpsimp wp: set_ntfn_valid_pspace' valid_irq_node_lift untyped_ranges_zero_lift
-                    valid_dom_schedule'_lift irqs_masked_lift sym_heap_sched_pointers_lift
+  apply (wpsimp wp: getNotification_wp valid_irq_node_lift untyped_ranges_zero_lift
+                    valid_dom_schedule'_lift sym_heap_sched_pointers_lift
               simp: cteCaps_of_def)
   apply (frule(1) ntfn_ko_at_valid_objs_valid_ntfn'[OF _ valid_pspace_valid_objs'])
   apply (clarsimp simp: valid_ntfn'_def o_def)
@@ -3143,7 +3142,7 @@ lemma decodeSetMCPriority_corres:
    apply (wpsimp simp: valid_cap_def valid_cap'_def)+
   done
 
-lemma getMCP_sp:
+lemma getMCP_sp[sp]:
   "\<lbrace>P\<rbrace> threadGet tcbMCP t \<lbrace>\<lambda>rv. mcpriority_tcb_at' (\<lambda>st. st = rv) t and P\<rbrace>"
   apply (simp add: threadGet_getObject)
   apply wp

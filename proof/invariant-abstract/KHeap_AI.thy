@@ -382,7 +382,7 @@ lemma get_sk_obj_ref_wp:
   "\<lbrace> \<lambda>s. \<forall>obj. ko_at (C obj) p s \<longrightarrow> Q (f obj) s \<rbrace> get_sk_obj_ref C f p \<lbrace> Q \<rbrace>"
   by (wpsimp simp: get_sk_obj_ref_def wp: get_simple_ko_wp)
 
-lemma get_sk_obj_ref_sp:
+lemma get_sk_obj_ref_sp[sp]:
   "\<lbrace> P \<rbrace> get_sk_obj_ref C proj p \<lbrace> \<lambda>rv s. P s \<and> sk_obj_at_pred C proj (\<lambda>f. f = rv) p s \<rbrace>"
   by (wpsimp wp: get_sk_obj_ref_wp simp: obj_at_def sk_obj_at_pred_def) blast
 
@@ -434,7 +434,7 @@ lemma set_simple_ko_at:
   "\<lbrace>K (inj C)\<rbrace> set_simple_ko C ptr obj \<lbrace>\<lambda>rv. ko_at (C obj) ptr\<rbrace>"
   by (wpsimp wp: set_simple_ko_wp simp: obj_at_def)
 
-lemma get_simple_ko_sp:
+lemma get_simple_ko_sp[sp]:
   "\<lbrace>P\<rbrace> get_simple_ko f p \<lbrace>\<lambda>ep. ko_at (f ep) p and P\<rbrace>"
   by get_simple_ko_method
 
@@ -2318,7 +2318,7 @@ lemma set_sc_replies_iflive[wp]:
    \<lbrace>\<lambda>rv. if_live_then_nonz_cap\<rbrace>"
   by wpsimp
 
-lemma get_sched_context_sp:
+lemma get_sched_context_sp[sp]:
   "\<lbrace>P\<rbrace> get_sched_context sc_ptr \<lbrace>\<lambda>rv s. P s \<and> (\<exists>n. ko_at (SchedContext rv n) sc_ptr s)\<rbrace>"
   unfolding get_sched_context_def
   apply (wpsimp wp: get_object_wp)

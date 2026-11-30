@@ -108,8 +108,8 @@ lemmas getASID_wp = setObject_asidpool.getObject_wp
 lemmas getObject_pte_inv[wp] = setObject_pte.getObject_inv
 lemmas getObject_asidpool_inv = setObject_asidpool.getObject_inv
 
-lemmas get_pte_sp' = setObject_pte.getObject_sp'
-lemmas get_asidpool_sp' = setObject_asidpool.getObject_sp'
+lemmas get_pte_sp'[sp] = setObject_pte.getObject_sp'
+lemmas get_asidpool_sp'[sp] = setObject_asidpool.getObject_sp'
 
 lemmas setObject_ASID_cteCaps_of[wp] = ctes_of_cteCaps_of_lift [OF setObject_asidpool.ctes_of]
 lemmas storePTE_cteCaps_of[wp] = ctes_of_cteCaps_of_lift [OF storePTE.ctes_of]

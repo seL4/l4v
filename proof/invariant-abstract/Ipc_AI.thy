@@ -2074,7 +2074,7 @@ crunch send_signal
  for typ_at[wp]: "\<lambda>s. P (typ_at T t s)"
   (wp: hoare_drop_imps maybeM_inv)
 
-lemma gsc_ntfn_sp:
+lemma gsc_ntfn_sp[sp]:
   "\<lbrace>P\<rbrace> get_ntfn_obj_ref ntfn_sc ntfnptr
    \<lbrace>\<lambda>sc s. (\<exists>ntfn. kheap s ntfnptr = Some (Notification ntfn) \<and> ntfn_sc ntfn = sc) \<and> P s\<rbrace>"
   apply (wpsimp simp: get_sk_obj_ref_def get_simple_ko_def get_object_def)

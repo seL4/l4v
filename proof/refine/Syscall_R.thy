@@ -1190,12 +1190,9 @@ lemma contextYieldToUpdateQueues_invs':
    contextYieldToUpdateQueues scPtr
    \<lbrace>\<lambda>_. invs'\<rbrace>"
   apply (clarsimp simp: contextYieldToUpdateQueues_def)
-  apply (rule bind_wp[OF _ get_sc_sp'], rename_tac sc)
-  apply (rule bind_wp[OF _ assert_sp], rename_tac sc)
-  apply (rule bind_wp[OF _ getSchedulable_sp])
+  apply sp
   apply (rule hoare_if; (solves wpsimp)?)
-  apply (rule bind_wp[OF _ getCurThread_sp], rename_tac ctPtr)
-  apply (rule bind_wp_fwd_skip, solves wpsimp)+
+  apply sp
   apply (rule hoare_if)
    apply wpsimp
   apply clarsimp
@@ -1279,7 +1276,7 @@ lemma invokeSchedControlConfigureFlags_invs':
   apply (clarsimp simp: invokeSchedControlConfigureFlags_def)
   apply (cases iv; clarsimp)
   apply (rename_tac sc_ptr budget period mrefills badge flag)
-  apply (rule bind_wp[OF _ get_sc_sp'])
+  apply sp
   apply (rule_tac Q'="\<lambda>_ s. ?pre s \<and> sc_at' sc_ptr s \<and> ex_nonz_cap_to' sc_ptr s"
                in bind_wp_fwd)
    apply (rule hoare_when_cases, simp)
@@ -1982,7 +1979,7 @@ lemma handleRecv_invs'[wp]:
   "handleRecv isBlocking canReply \<lbrace>invs'\<rbrace>"
   supply if_split[split del]
   apply (simp add: handleRecv_def)
-  apply (intro bind_wp[OF _ stateAssert_sp] bind_wp[OF _ getCurThread_sp])
+  apply sp
   apply (rule bind_wp_fwd_skip, wpsimp)
   apply (rule catch_wp; (solves wpsimp)?)
   apply (rule_tac P=P and

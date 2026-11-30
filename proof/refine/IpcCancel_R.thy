@@ -1685,7 +1685,7 @@ lemma cancelSignal_invs':
    cancelSignal t ntfn
    \<lbrace>\<lambda>_. invs'\<rbrace>"
   apply (simp add: cancelSignal_def invs'_def valid_pspace'_def Let_def)
-  apply (intro bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (wp valid_irq_node_lift irqs_masked_lift valid_dom_schedule'_lift hoare_vcg_all_lift
             hoare_vcg_imp_lift' setThreadState_sched_pointers_valid_sched_pointers sts'_valid_replies')
   apply (clarsimp simp: pred_tcb_at'_def obj_at'_def)
@@ -2575,7 +2575,7 @@ lemma tcbQueueRemove_tcbSchedNexts_of_other:
   apply (clarsimp simp: pred_conj_def)
   apply (subst conj_assoc[symmetric])+
   apply (rule hoare_ex_pre_conj[simplified conj_commute], rename_tac ts)
-  apply (rule bind_wp[OF _ get_tcb_sp'])
+  apply sp
   apply (rule hoare_if)
    \<comment> \<open>q is a singleton\<close>
    apply wpsimp
@@ -3449,12 +3449,11 @@ lemma removeAndRestartEPQueuedThread_valid_replies':
    removeAndRestartEPQueuedThread t epptr
    \<lbrace>\<lambda>_. valid_replies'\<rbrace>"
   apply (clarsimp simp: removeAndRestartEPQueuedThread_def)
-  apply (rule bind_wp[OF _ gts_sp'])
-  apply (rule bind_wp[OF _ assert_sp])
+  apply sp_step
+  apply sp_step
   \<comment> \<open>step over tcbEPDequeue\<close>
   apply forward_inv_step
-  apply (rule bind_wp[OF _ gts_sp'])
-  apply (rule bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (wpsimp wp: restartThreadIfNoFault_valid_replies' replyUnlink_st_tcb_at'
                     hoare_vcg_all_lift hoare_vcg_imp_lift' gts_wp')
   by (elim disjE;
@@ -3467,7 +3466,7 @@ lemma removeAndRestartNTFNQueuedThread_valid_replies':
    removeAndRestartNTFNQueuedThread t ntfnPtr
    \<lbrace>\<lambda>_. valid_replies'\<rbrace>"
   apply (clarsimp simp: removeAndRestartNTFNQueuedThread_def)
-  apply (rule bind_wp[OF _ gts_sp'])
+  apply sp
   apply (wpsimp wp: sts'_valid_replies' hoare_vcg_all_lift hoare_vcg_imp_lift')
   apply (fastforce dest!: valid_replies'_other_state
                     simp: st_tcb_at'_def obj_at'_def isBlockedOnNtfn_def isBlockedOnReply_def
@@ -3508,7 +3507,7 @@ lemma removeAndRestartEPQueuedThread_st_tcb_at:
 lemma cancelAllIPC_st_tcb_at:
   "\<lbrace>st_tcb_at' P t and K (P Inactive \<and> P Restart)\<rbrace> cancelAllIPC epptr \<lbrace>\<lambda>_. st_tcb_at' P t\<rbrace>"
   apply (clarsimp simp: cancelAllIPC_def)
-  apply (intro bind_wp[OF _ stateAssert_inv] bind_wp[OF _ get_ep_sp'])
+  apply sp
   apply (subst endpoint_IdleEPState_split)
   apply (rule hoare_if; (solves wpsimp)?)
   apply wpsimp
@@ -3529,7 +3528,7 @@ lemma removeAndRestartNTFNQueuedThread_st_tcb_at:
 lemma cancelAllSignals_st_tcb_at:
   "\<lbrace>st_tcb_at' P t and K (P Restart)\<rbrace> cancelAllSignals epptr \<lbrace>\<lambda>_. st_tcb_at' P t\<rbrace>"
   apply (clarsimp simp: cancelAllSignals_def)
-  apply (intro bind_wp[OF _ stateAssert_inv] bind_wp[OF _ get_ntfn_sp'])
+  apply sp
   apply (rename_tac ntfn)
   apply (case_tac "ntfnState ntfn"; clarsimp; (solves wpsimp)?)
   apply wpsimp
@@ -3615,7 +3614,7 @@ lemma possibleSwitchTo_unlive_other:
 lemma cancelAllIPC_unlive[wp]:
   "\<lbrace>\<top>\<rbrace> cancelAllIPC epPtr \<lbrace>\<lambda>_. ko_wp_at' (Not \<circ> live') epPtr\<rbrace>"
   apply (clarsimp simp: cancelAllIPC_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])+
+  apply sp
   apply (subst endpoint_IdleEPState_split)
    apply wpsimp
        apply (rule_tac Q'="\<lambda>ep. ko_at' ep epPtr" in hoare_post_imp)
@@ -3660,8 +3659,7 @@ lemma cancelAllSignals_unlive:
    \<lbrace>\<lambda>_. ko_wp_at' (Not \<circ> live') ntfnptr\<rbrace>"
   (is "\<lbrace>?pre\<rbrace> _ \<lbrace>_\<rbrace>")
   apply (clarsimp simp: cancelAllSignals_def)
-  apply (rule bind_wp[OF _ stateAssert_sp])+
-  apply (rule bind_wp[OF _ get_ntfn_sp'])
+  apply sp
   apply (rename_tac ntfn)
   apply (case_tac "ntfnState ntfn"; clarsimp)
     apply wpsimp

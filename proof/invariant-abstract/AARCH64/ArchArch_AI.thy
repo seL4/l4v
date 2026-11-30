@@ -1067,7 +1067,7 @@ crunch vcpu_restore_reg, vcpu_write_reg
   for valid_irq_states[wp]: valid_irq_states
   (wp: crunch_wps dmo_valid_irq_states simp: writeVCPUHardwareReg_def)
 
-lemma is_irq_active_sp:
+lemma is_irq_active_sp[sp]:
   "\<lbrace>P\<rbrace> get_irq_state irq \<lbrace>\<lambda>rv s. P s \<and> (rv = interrupt_states s irq)\<rbrace>"
   by (wpsimp simp: get_irq_state_def)
 

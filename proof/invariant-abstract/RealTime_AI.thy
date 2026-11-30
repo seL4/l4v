@@ -325,19 +325,19 @@ lemma gscrpls_sc_replies_at:
   "\<lbrace>\<top>\<rbrace> liftM sc_replies $ get_sched_context scp \<lbrace>\<lambda>rv. sc_replies_sc_at (\<lambda>rs. rv = rs) scp\<rbrace>"
   by (wpsimp simp: sc_replies_sc_at_def obj_at_def wp: get_sched_context_wp)
 
-lemma gscn_sp:
+lemma gscn_sp[sp]:
   "\<lbrace>P\<rbrace> get_sc_obj_ref sc_ntfn scp \<lbrace>\<lambda>rv. sc_ntfn_sc_at (\<lambda>ntfn. rv = ntfn) scp and P\<rbrace>"
   by (wpsimp simp: get_sc_obj_ref_def sc_ntfn_sc_at_def obj_at_def wp: get_sched_context_wp)
 
-lemma gsct_sp:
+lemma gsct_sp[sp]:
   "\<lbrace>P\<rbrace> get_sc_obj_ref sc_tcb scp \<lbrace>\<lambda>rv. sc_tcb_sc_at (\<lambda>tcb. rv = tcb) scp and P\<rbrace>"
   by (wpsimp simp: get_sc_obj_ref_def sc_tcb_sc_at_def obj_at_def wp: get_sched_context_wp)
 
-lemma gscyf_sp:
+lemma gscyf_sp[sp]:
   "\<lbrace>P\<rbrace> get_sc_obj_ref sc_yield_from scp \<lbrace>\<lambda>rv. sc_yf_sc_at (\<lambda>yf. rv = yf) scp and P\<rbrace>"
   by (wpsimp simp: get_sc_obj_ref_def sc_yf_sc_at_def obj_at_def wp: get_sched_context_wp)
 
-lemma gscrpls_sp:
+lemma gscrpls_sp[sp]:
   "\<lbrace>P\<rbrace> liftM sc_replies $ get_sched_context scp \<lbrace>\<lambda>rv. sc_replies_sc_at (\<lambda>rs. rv = rs) scp and P\<rbrace>"
   by (wpsimp simp: sc_replies_sc_at_def obj_at_def wp: get_sched_context_wp)
 
@@ -661,7 +661,7 @@ lemma scheduling_context_update [iff]: (* FIXME: move it to Invariants_AI *)
 lemma sched_context_donate_valid_objs [wp]:
   "sched_context_donate sc_ptr tcb_ptr \<lbrace>valid_objs\<rbrace>"
   apply (simp add: sched_context_donate_def)
-  apply (rule bind_wp[OF _ gsct_sp])
+  apply sp
   \<comment> \<open>step over things until we get to the update of the sc and tcb fields\<close>
   apply (rule_tac Q'="\<lambda>_. valid_objs" in bind_wp[rotated])
    apply (wpsimp simp: test_reschedule_def)
@@ -825,8 +825,9 @@ lemma reply_pop_iflive[wp]:
    reply_pop reply_ptr sc_ptr
    \<lbrace>\<lambda>_. if_live_then_nonz_cap\<rbrace>"
   apply (simp add: reply_pop_def liftM_def)
-  apply (rule bind_wp[OF _ get_sched_context_sp], rename_tac sc)
-  apply (intro bind_wp[OF _ assert_sp] bind_wp[OF _ get_simple_ko_sp])
+  apply sp
+  apply clarsimp
+  apply (rename_tac sc)
   apply (case_tac "tl (sc_replies sc)"; clarsimp)
    apply (wpsimp wp: hoare_vcg_disj_lift)
   apply (wpsimp wp: hoare_drop_imps hoare_vcg_disj_lift)
@@ -853,9 +854,11 @@ lemma reply_remove_iflive[wp]:
     and (\<lambda>s. reply_tcb_reply_at (\<lambda>p. \<forall>tp. p = (Some tp) \<longrightarrow> ex_nonz_cap_to tp s) rp s)
     and valid_objs and valid_replies and sym_refs o state_refs_of\<rbrace>
    reply_remove t rp
-   \<lbrace>\<lambda>_ s. if_live_then_nonz_cap s\<rbrace>"
+   \<lbrace>\<lambda>_. if_live_then_nonz_cap\<rbrace>"
   apply (simp add: reply_remove_def)
-  apply (rule bind_wp [OF _ get_simple_ko_sp])
+  apply sp
+  apply clarsimp
+  apply (rename_tac reply r_sc_opt)
   apply (case_tac "reply_tcb reply = None")
    apply (wpsimp wp: hoare_drop_imp hoare_vcg_if_lift2)
   apply (wpsimp simp: obj_at_def reply_tcb_reply_at_def
