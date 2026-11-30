@@ -62,7 +62,7 @@ lemma get_refills_wp:
    \<lbrace>P\<rbrace>"
   by (wpsimp simp: get_refills_def)
 
-lemma get_refills_sp:
+lemma get_refills_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_refills sc_ptr
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc n. ko_at (SchedContext sc n) sc_ptr s \<and> rv = sc_refills sc)\<rbrace>"
@@ -70,7 +70,7 @@ lemma get_refills_sp:
   apply (clarsimp simp: obj_at_def)
   done
 
-lemma get_refill_head_sp:
+lemma get_refill_head_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_refill_head sc_ptr
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc n. ko_at (SchedContext sc n) sc_ptr s \<and> rv = refill_hd sc)\<rbrace>"
@@ -821,7 +821,7 @@ lemma commit_times_invs_helper:
                   wp: valid_irq_node_typ valid_cur_fpu_lift hoare_vcg_imp_lift')
   done
 
-lemma get_sc_active_sp:
+lemma get_sc_active_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_sc_active sc_ptr
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc n. ko_at (SchedContext sc n) sc_ptr s \<and> rv = (0 < sc_refill_max sc))\<rbrace>"

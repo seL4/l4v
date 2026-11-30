@@ -319,7 +319,7 @@ lemma tcb_dequeue_rv_wf':
   apply (clarsimp simp: removeAll_filter_not_eq valid_def return_def)
   by (metis remove1_filter set_filter set_remove1_eq)
 
-lemma gt_reply_sp:
+lemma gt_reply_sp[sp]:
   "\<lbrace>P\<rbrace> get_reply_obj_ref reply_tcb rptr
    \<lbrace>\<lambda>t s. (\<exists>r. kheap s rptr = Some (Reply r) \<and> reply_tcb r = t) \<and> P s\<rbrace>"
   apply (wpsimp simp: get_sk_obj_ref_def get_simple_ko_def get_object_def)
@@ -438,7 +438,7 @@ lemma cancel_ipc_reply_at_tcb_in:
                       dest!: sym[where t="tcb_state t" for t]\<close>)
   done
 
-lemma get_notification_default_sp:
+lemma get_notification_default_sp[sp]:
   "\<lbrace> P \<rbrace>
     case ptr_opt of None \<Rightarrow> return default_notification | Some p \<Rightarrow> get_notification p
    \<lbrace> \<lambda>rv. P and (case_option (\<lambda>s. rv = default_notification) (ko_at (Notification rv)) ptr_opt) \<rbrace>"
@@ -728,7 +728,7 @@ lemma si_blk_makes_simple:
    send_ipc True call bdg x can_reply_grant can_donate t' epptr
    \<lbrace>\<lambda>rv. st_tcb_at simple t\<rbrace>"
   apply (simp add: send_ipc_def)
-  apply (rule bind_wp[OF _ get_simple_ko_inv])
+  apply (sp_step rules: get_simple_ko_inv)
   apply (case_tac ep; simp add: send_ipc_blocked_def)
     apply (wpsimp wp: sts_st_tcb_at_cases)
    apply (wpsimp wp: sts_st_tcb_at_cases)
@@ -762,7 +762,7 @@ lemma hf_makes_simple:
   apply clarsimp
   done
 
-lemma grt_sp:
+lemma grt_sp[sp]:
   "\<lbrace>P\<rbrace> get_reply_tcb reply_ptr \<lbrace>\<lambda>rv. reply_tcb_reply_at (\<lambda>x. x = rv) reply_ptr and P\<rbrace>"
   apply (wpsimp simp: get_simple_ko_def get_object_def)
   apply (auto simp: reply_tcb_reply_at_def obj_at_def)
@@ -785,10 +785,7 @@ lemma reply_unlink_tcb_sym_refs_BlockedOnReceive:
                                     else state_refs_of s x))\<rbrace>
    reply_unlink_tcb tptr rptr \<lbrace>\<lambda>rv s. sym_refs (state_refs_of s)\<rbrace>"
   apply (clarsimp simp: reply_unlink_tcb_def pred_tcb_at_eq_commute)
-  apply (rule bind_wp[OF _ get_simple_ko_sp])
-  apply (rule bind_wp[OF _ assert_sp, OF hoare_gen_asm_conj], clarsimp)
-  apply (rule bind_wp[OF _ gts_sp])
-  apply (rule bind_wp[OF _ assert_sp, OF hoare_gen_asm_conj], clarsimp)
+  apply sp
   apply wpsimp
   apply (rule_tac V="tptr \<noteq> rptr" in revcut_rl; clarsimp simp: pred_tcb_at_def obj_at_def)
   by (erule delta_sym_refs
@@ -890,7 +887,7 @@ lemma receive_ipc_preamble_rv:
   unfolding receive_ipc_preamble_def
   apply (cases reply; clarsimp intro!: hoare_weaken_pre[OF return_wp])
   apply (thin_tac _, rename_tac reply_ptr R)
-  apply (rule bind_wp[OF _ grt_sp]; simp?)
+  apply sp
   apply (rename_tac t_opt)
   apply (case_tac t_opt;
          clarsimp intro!: hoare_weaken_pre[OF return_wp] reply_tcb_reply_at_None_imp_reply_sc_reply_at_None'
@@ -1047,8 +1044,8 @@ lemma reply_link_caller_sender_sc_Some_invs:
                  | Some x \<Rightarrow> is_timeout_fault x))
    \<lbrace>\<lambda>r. invs\<rbrace>"
   apply (clarsimp simp: reply_link_caller_def reply_push_def bind_assoc)
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
+  apply (rename_tac sc_caller sc_callee)
   apply (rule_tac S="sender_sc = sc_caller \<and> sender \<noteq> thread \<and> sender \<noteq> reply_ptr \<and> thread \<noteq> reply_ptr"
                in hoare_gen_asm_spec, fastforce simp: sk_obj_at_pred_def pred_tcb_at_def obj_at_def)
   apply (rule subst[of "do _ <- do _ <- a; b od; c od"
@@ -1286,8 +1283,7 @@ lemma maybe_return_sc_sym_refs_state_refs_of[wp]:
   "\<lbrace>\<lambda>s. sym_refs (state_refs_of s) \<and> valid_objs s\<rbrace> maybe_return_sc ntfn_ptr tcb_ptr
    \<lbrace>\<lambda>rv s. sym_refs (state_refs_of s)\<rbrace>"
   apply (simp add: maybe_return_sc_def)
-  apply (rule bind_wp[OF _ gsc_ntfn_sp])
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
   apply wpsimp
   apply safe
    apply (fastforce simp: pred_tcb_at_def valid_obj_def valid_tcb_def valid_bound_obj_def
@@ -1473,9 +1469,7 @@ lemma ri_invs[wp]:
                      receive_ipc_preamble_st_tcb_at receive_ipc_preamble_rv
                simp: ex_nonz_cap_to_def cte_wp_at_caps_of_state)
   apply (rename_tac reply_opt)
-  apply (rule bind_wp[OF _ get_simple_ko_sp[simplified pred_conj_comm]])
-  apply (rule bind_wp[OF _ gbn_sp[simplified pred_conj_comm]])
-  apply (rule bind_wp[OF _ get_notification_default_sp])
+  apply sp
   apply (rule hoare_weaken_pre)
    apply (rule_tac P''="receive_ipc_preconds thread ep_ptr reply reply_opt ep invs"
           in hoare_vcg_if_split)
@@ -1495,7 +1489,7 @@ lemma ri_invs[wp]:
   apply (case_tac ep; clarsimp simp: receive_ipc_blocked_invs[where reply=reply])
     (* SendEP *)
   apply (rename_tac queue)
-  apply (rule bind_wp[OF _ assert_sp], simp)
+  apply sp
   apply (case_tac queue; clarsimp cong: if_cong list.case_cong)
   apply (rename_tac sender queue)
   (* dequeue sender *)
@@ -1512,7 +1506,7 @@ lemma ri_invs[wp]:
    apply (frule (1) valid_objs_ko_at)
    apply (clarsimp simp: valid_obj_def valid_ep_def mk_ep_def)
                   (* get_thread_state *)
-  apply (rule bind_wp[OF _ gts_sp])
+  apply sp
   apply (case_tac sender_state; clarsimp)
   apply (rename_tac ep_ptr' sender_data)
     (* do_ipc_transfer, and stash some knowledge that will be useful later *)
@@ -1547,10 +1541,10 @@ lemma ri_invs[wp]:
    apply (clarsimp simp: sym_refs_def)
    apply (drule_tac x=ep_ptr in spec; clarsimp simp: mk_ep_def split: if_splits;
           erule (1) TCBBlockedSend_in_state_refs_of_unique)
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
   apply (rule bind_wp_fwd_skip)
    apply (wpsimp wp: hoare_vcg_ball_lift receive_ipc_preamble_rv_lift)
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply sp
     (* if not call and no fault: sender \<rightarrow> Running *)
   apply (rule hoare_if[rotated]
          , wpsimp wp: set_thread_state_invs cong: if_cong
@@ -1560,8 +1554,7 @@ lemma ri_invs[wp]:
          , wpsimp wp: set_thread_state_invs cong: if_cong
          , fastforce simp: replies_blocked_def st_tcb_at_def obj_at_def)
        (* otherwise (grant and reply and (call or fault)): reply_link_caller *)
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (clarsimp)
+  apply sp
   apply (rename_tac rply)
   apply (wp reply_link_caller_sender_sc_Some_invs)
   apply (clarsimp)
@@ -1602,7 +1595,7 @@ lemma sched_context_donate_sym_refs_BlockedOnReceive:
                          else state_refs_of s a)\<rbrace>"
   supply if_weak_cong[cong del]
   apply (simp add: sched_context_donate_def)
-  apply (rule bind_wp[OF _ gsct_sp])
+  apply sp
   apply (simp add: when_def)
   apply (intro conjI)
    apply wpsimp
@@ -1766,8 +1759,8 @@ lemma reply_link_caller_invs':
    \<lbrace>\<lambda>_. invs\<rbrace>"
   supply if_weak_cong[cong del]
   apply (simp add: reply_link_caller_def reply_push_def bind_assoc)
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
+  apply (rename_tac sc_caller sc_callee)
   apply (case_tac sc_caller; simp)
    apply (wpsimp simp: invs_def valid_state_def valid_pspace_def
                    wp: sts_only_idle valid_irq_node_typ set_reply_tcb_valid_tcb_state
@@ -1933,8 +1926,7 @@ lemma si_invs'_helper_no_reply:
      possible_switch_to dest
   od
   \<lbrace>\<lambda>r s. invs s \<and> Q s\<rbrace>"
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply sp
   apply (case_tac "call \<or> (\<exists>y. fault = Some y)"; simp)
    apply (wpsimp simp: if_cond_refill_unblock_check_def)
       apply (wp hoare_vcg_all_lift hoare_drop_imps)
@@ -2065,8 +2057,7 @@ lemma si_invs'_helper_some_reply:
       possible_switch_to dest
    od
    \<lbrace>\<lambda>r s. invs s \<and> Q s\<rbrace>"
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply sp
   apply (case_tac "call \<or> fault \<noteq> None"; clarsimp split del: if_split)
    apply (wpsimp simp: if_cond_refill_unblock_check_def)
       apply (wp hoare_vcg_all_lift hoare_drop_imps)
@@ -2188,9 +2179,9 @@ lemma si_invs'_helper_fault:
       if_sporadic_cur_sc_test_refill_unblock_check dest_sc;
       possible_switch_to dest
    od
-   \<lbrace>\<lambda>rv s. invs s \<and> Q s\<rbrace>"
+   \<lbrace>\<lambda>_ s. invs s \<and> Q s\<rbrace>"
   supply if_weak_cong[cong del]
-  apply (rule bind_wp[OF _ gts_sp])
+  apply sp
   apply (case_tac recv_state; simp split del: if_split)
   apply (rename_tac r pl)
   apply (case_tac r, simp split del: if_split)
@@ -2315,7 +2306,7 @@ lemma tcb_ep_append_valid_objs[wp]:
    tcb_ep_append tptr ep_ptr is_recv
    \<lbrace>\<lambda>_. valid_objs\<rbrace>"
   unfolding tcb_ep_append_def tcb_append_def
-  apply (rule bind_wp[OF _ get_simple_ko_sp], rename_tac ep)
+  apply (sp, rename_tac ep)
   apply (wpsimp wp: hoare_drop_imps simp: valid_ep_def endpoint_IdleEP_split
              split: if_splits)
   apply (fastforce dest!: valid_objs_valid_ep simp: valid_ep_def obj_at_def ep_at_pred_def
@@ -2381,8 +2372,8 @@ lemma si_invs':
   supply if_weak_cong[cong del]
   unfolding tcb_ep_append_def
   apply (simp add: send_ipc_def)
-  apply (rule bind_wp [OF _ get_simple_ko_sp])
-  apply (case_tac ep, simp_all)
+  apply sp
+  apply (rename_tac ep, case_tac ep, simp_all)
     apply (cases bl, simp_all)[1]
      apply (wpsimp wp: send_ipc_blocked_invs_Q)
      apply (clarsimp simp: ep_at_pred_def obj_at_def)
@@ -2503,8 +2494,8 @@ lemma si_invs'_fault:
    \<lbrace>\<lambda>r s. invs s \<and> Q s\<rbrace>"
   supply if_weak_cong[cong del]
   apply (simp add: send_ipc_def)
-  apply (rule bind_wp [OF _ get_simple_ko_sp])
-  apply (case_tac ep, simp_all)
+  apply sp
+  apply (rename_tac ep, case_tac ep, simp_all)
     apply (wpsimp wp: send_ipc_blocked_invs_Q_fault)
     apply (clarsimp simp: ep_at_pred_def obj_at_def)
    apply (wpsimp wp: send_ipc_blocked_invs_Q_fault)
@@ -2653,8 +2644,7 @@ lemma schedule_tcb_invs':
    \<lbrace>\<lambda>_. invs\<rbrace>"
   apply (rule hoare_vcg_disj_lift[where Q = "\<lambda>_. invs" and Q' = "\<lambda>_. invs", simplified])
    apply (simp add: schedule_tcb_def)
-   apply (rule bind_wp[OF _ gets_sp])
-   apply (rule bind_wp[OF _ gets_sp])+
+   apply sp
    apply (simp add: when_def reschedule_required_def)
    apply (intro conjI)
     prefer 2
@@ -2662,7 +2652,7 @@ lemma schedule_tcb_invs':
     apply (clarsimp simp: schedulable_def pred_tcb_at_def obj_at_def opt_pred_def opt_map_def
                           opt_map_red tcbs_of_kh_def)
    apply clarsimp
-   apply (rule bind_wp[OF _ gets_sp])
+   apply sp
    apply (case_tac action; simp)
      apply (wpsimp simp: set_scheduler_action_def wp_del: set_scheduler_action_invs)
      apply (clarsimp simp: invs_def valid_state_def cur_sc_tcb_def sc_tcb_sc_at_def obj_at_def)
@@ -2783,7 +2773,7 @@ lemma rai_invs':
   supply if_weak_cong[cong del]
   apply (simp add: receive_signal_def)
   apply (cases cap, simp_all)
-  apply (rule bind_wp [OF _ get_simple_ko_sp])
+  apply sp
   apply (rename_tac notification, case_tac "ntfn_obj notification"; simp)
     apply (clarsimp simp: receive_signal_blocked_def)
     apply (case_tac is_blocking; simp)

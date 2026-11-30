@@ -29,9 +29,8 @@ lemma pred_tcb_at_upd_apply:
 
 lemma thread_set_tcb_arch_ct_schedulable[wp]:
   "thread_set (\<lambda>tcb. tcb\<lparr>tcb_arch := arch_tcb_context_set us (tcb_arch tcb)\<rparr>) t \<lbrace>ct_schedulable\<rbrace>"
-  apply (clarsimp simp: schedulable_def)
-  apply (simp add: thread_set_def)
-  apply (rule bind_wp[OF _ assert_get_tcb_ko'])
+  apply (clarsimp simp: schedulable_def thread_set_def)
+  apply sp
   apply (wpsimp wp: set_object_wp)
   by (fastforce simp: obj_at_def opt_pred_def opt_map_def tcbs_of_kh_def scs_of_kh_def
                split: option.splits)
@@ -39,7 +38,7 @@ lemma thread_set_tcb_arch_ct_schedulable[wp]:
 lemma thread_set_tcb_arch_ct_not_running[wp]:
   "thread_set (\<lambda>tcb. tcb\<lparr>tcb_arch := arch_tcb_context_set us (tcb_arch tcb)\<rparr>) t \<lbrace>\<lambda>s. \<not> ct_running s\<rbrace>"
   apply (simp add: thread_set_def)
-  apply (rule bind_wp[OF _ assert_get_tcb_ko'])
+  apply sp
   apply (wpsimp wp: set_object_wp)
   apply (clarsimp simp: ct_in_state_def pred_tcb_at_def obj_at_def split: if_splits)
   done
@@ -251,9 +250,7 @@ lemma sched_context_unbind_tcb_schact_is_rct_imp_cur_sc_active:
    \<lbrace>\<lambda>_ s. schact_is_rct s \<longrightarrow> sc_ptr \<noteq> cur_sc s \<and> cur_sc_active s\<rbrace>"
   (is "\<lbrace>_\<rbrace> _ \<lbrace>?Q\<rbrace>")
   apply (clarsimp simp: sched_context_unbind_tcb_def)
-  apply (rule bind_wp[OF _ get_sched_context_sp])
-  apply (rule bind_wp[OF _ assert_opt_sp])
-  apply (rule bind_wp[OF _ gets_sp])
+  apply sp
   apply (rule_tac Q'="?Q" in bind_wp_fwd)
    apply (rule hoare_when_cases)
     apply (clarsimp simp: invs_def cur_sc_tcb_def sc_at_pred_n_def obj_at_def schact_is_rct_def)
@@ -280,7 +277,7 @@ lemma finalise_cap_sc_tcb_are_bound_imp_is_active_sc:
                        in bind_wp_fwd)
            apply (rule hoare_when_cases)
             apply (clarsimp simp: sched_context_unbind_all_tcbs_def)
-           apply (rule bind_wp[OF _ get_sched_context_sp])
+           apply sp
            apply (rule hoare_when_cases)
             apply (intro conjI impI; fastforce?)
             apply clarsimp
@@ -455,7 +452,7 @@ lemma handle_invocation_schact_is_rct_imp_cur_sc_active:
   (is "\<lbrace>?P\<rbrace> _ \<lbrace>\<lambda>_. ?Q\<rbrace>")
   apply (clarsimp simp: handle_invocation_def)
   apply (subst liftE_bindE)
-  apply (rule bind_wp[OF _  gets_sp])
+  apply sp
   apply (subst liftE_bindE)
   apply (rule_tac Q'="\<lambda>rv. ?P and (\<lambda>s. cur_thread s = thread) and K (valid_message_info rv)"
                in bind_wp_fwd)
@@ -624,10 +621,9 @@ lemma choose_thread_active_sc_tcb_at_cur_thread:
    choose_thread
    \<lbrace>\<lambda>_ s. active_sc_tcb_at (cur_thread s) s\<rbrace>"
   apply (clarsimp simp: choose_thread_def)
-  apply (intro bind_wp[OF _ gets_sp])
+  apply sp
   apply (rule hoare_if)
    apply (clarsimp simp: switch_to_idle_thread_def)
-   apply (intro bind_wp[OF _ gets_sp])
    apply wpsimp
    apply (clarsimp simp: valid_idle_def vs_all_heap_simps pred_tcb_at_def obj_at_def
                          MIN_REFILLS_def active_sc_def)
@@ -659,7 +655,7 @@ lemma schedule_cur_sc_active:
   apply (clarsimp simp: schedule_def)
   apply (rule bind_wp_fwd_skip, wpsimp wp: awaken_valid_sched hoare_vcg_imp_lift')
   apply (rule bind_wp_fwd_skip, wpsimp wp: hoare_vcg_imp_lift' cur_sc_active_lift)
-  apply (rule bind_wp[OF _ gets_sp])+
+  apply sp
   apply (rule bind_wp[OF sc_and_timer_cur_sc_active])
   apply (case_tac action; clarsimp)
     apply wpsimp
@@ -705,7 +701,7 @@ lemma invoke_sched_control_configure_flags_schact_is_rct_imp_ct_not_in_release_q
   apply (simp add: invoke_sched_control_configure_flags_def)
   apply (cases iv; clarsimp)
   apply (rename_tac sc_ptr budget period mrefills badge flag)
-  apply (rule bind_wp[OF _ get_sched_context_sp])
+  apply sp
   apply (rule_tac Q'="\<lambda>_ s. ct_not_in_release_q s \<and> invs s \<and> schact_is_rct s
                            \<and> ex_nonz_cap_to sc_ptr s
                            \<and> sc_tcb_sc_at (\<lambda>to. to = sc_tcb sc) sc_ptr s"
@@ -726,9 +722,7 @@ lemma invoke_sched_control_configure_flags_schact_is_rct_imp_ct_not_in_release_q
                                 \<longrightarrow> heap_ref_eq (cur_thread s) sc_ptr (sc_tcbs_of s))"
                 in bind_wp_fwd)
     apply (wpsimp wp: hoare_vcg_imp_lift' sched_context_resume_ct_not_in_release_q)
-   apply (rule bind_wp[OF _ assert_opt_sp])
-   apply (rule bind_wp[OF _ gts_sp])
-   apply (rule bind_wp[OF _ gets_sp])
+   apply sp
    apply (rule hoare_if)
     apply (rule_tac Q'="\<lambda>_ s. scheduler_action s = choose_new_thread" in hoare_post_imp)
      apply (clarsimp simp: schact_is_rct_def)
@@ -778,8 +772,7 @@ lemma restart_ct_not_in_release_q_not_cur_thread:
    restart thread
    \<lbrace>\<lambda>_. ct_not_in_release_q\<rbrace>"
   apply (clarsimp simp: restart_def)
-  apply (rule bind_wp[OF _ gts_sp])
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
   apply (rule hoare_when_cases, simp)
   apply (rule_tac Q'="\<lambda>_ s. ct_not_in_release_q s \<and> thread \<noteq> cur_thread s
                            \<and> bound_sc_tcb_at ((=) sc_opt) thread s \<and> invs s"
@@ -1280,7 +1273,7 @@ lemma schedule_ct_not_in_release_q:
   apply (clarsimp simp: schedule_def)
   apply (rule bind_wp_fwd_skip, wpsimp wp: awaken_valid_sched hoare_vcg_imp_lift')
   apply (rule bind_wp_fwd_skip, wpsimp wp: hoare_vcg_imp_lift' cur_sc_active_lift)
-  apply (rule bind_wp[OF _ gets_sp])+
+  apply sp
   apply (rule bind_wp)
    apply wpsimp
   apply (case_tac action; clarsimp)
@@ -2122,8 +2115,7 @@ lemma commit_time_cur_sc_offset_ready_and_sufficient_consumed_time:
    commit_time
    \<lbrace>\<lambda>_ s. cur_sc_offset_ready (consumed_time s) s \<and> cur_sc_offset_sufficient (consumed_time s) s\<rbrace>"
   apply (clarsimp simp: commit_time_def)
-  apply (rule bind_wp[OF _ gets_sp])
-  apply (rule bind_wp[OF _ get_sc_active_sp])
+  apply sp
   apply (rule bind_wp)
    apply wpsimp
   apply clarsimp
@@ -2131,14 +2123,14 @@ lemma commit_time_cur_sc_offset_ready_and_sufficient_consumed_time:
    apply (intro conjI)
     apply fastforce
    apply (fastforce intro: strengthen_cur_sc_offset_sufficient)
-  apply (rule bind_wp[OF _ gets_sp])
+  apply sp
   apply (rule bind_wp)
    apply wpsimp
   apply (rule hoare_when_cases)
    apply (intro conjI)
     apply fastforce
    apply (fastforce intro: strengthen_cur_sc_offset_sufficient)
-  apply (rule bind_wp[OF _ is_round_robin_sp])
+  apply sp
   apply (rule hoare_vcg_conj_lift_pre_fix)
    apply (rule_tac Q'="\<lambda>_ s. is_refill_ready (cur_sc s) s" in hoare_post_imp)
     apply (rule is_refill_ready_imp_cur_sc_offset_ready_zero; fastforce)
@@ -2203,11 +2195,8 @@ lemma switch_sched_context_cur_sc_offset_ready_and_sufficient_consumed_time:
    \<lbrace>\<lambda>_ s. cur_sc_offset_ready (consumed_time s) s \<and> cur_sc_offset_sufficient (consumed_time s) s\<rbrace>"
   (is "\<lbrace>_\<rbrace> _ \<lbrace>\<lambda>_. ?Q\<rbrace>")
   apply (clarsimp simp: switch_sched_context_def)
-  apply (rule bind_wp[OF _ gets_sp], rename_tac cur_sc_ptr)
-  apply (rule bind_wp[OF _ gets_sp])
-  apply (rule bind_wp[OF _ gsc_sp])
-  apply (rule bind_wp[OF _ assert_opt_sp], rename_tac scp)
-  apply (rule bind_wp[OF _ get_sched_context_sp])
+  apply sp
+  apply (rename_tac cur_sc_ptr cur_th sc_opt scp sc')
 
   apply (rule_tac P="\<lambda>s. cur_thread s = idle_thread s" in hoare_pre_tautI)
    apply (rule_tac P'1="\<lambda>s. scp = idle_sc_ptr" in hoare_pre_add[THEN iffD2, simplified pred_conj_def])
@@ -2318,7 +2307,7 @@ lemma choose_thread_cur_sc_offset_ready_and_sufficient:
    \<lbrace>\<lambda>_ s. cur_sc_tcb_are_bound s \<and> cur_thread s \<noteq> idle_thread s
           \<longrightarrow> cur_sc_offset_ready (consumed_time s) s \<and> cur_sc_offset_sufficient (consumed_time s) s\<rbrace>"
   apply (clarsimp simp: choose_thread_def)
-  apply (intro bind_wp[OF _ gets_sp])
+  apply sp
   apply (rule hoare_if)
    apply (rule_tac Q'="\<lambda>_ s. cur_thread s = idle_thread s" in hoare_post_imp)
     apply fastforce
@@ -2359,8 +2348,7 @@ lemma schedule_switch_thread_branch_cur_sc_offset_ready_and_sufficient:
    apply (clarsimp simp: schedulable_def2 ct_ready_if_schedulable_def vs_all_heap_simps
                          obj_at_kh_kheap_simps)
   apply clarsimp
-  apply (rule bind_wp[OF _ gets_sp])
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply sp
   apply (rule bind_wp_fwd_skip, solves wpsimp)+
   apply (rule hoare_if)
    apply (simp flip: bind_assoc)
@@ -2406,7 +2394,7 @@ lemma choose_thread_ct_not_idle_imp_ct_released[wp]:
    choose_thread
    \<lbrace>\<lambda>_ s. cur_thread s \<noteq> idle_thread s \<longrightarrow> ct_released s\<rbrace>"
   apply (clarsimp simp: choose_thread_def guarded_switch_to_def)
-  apply (intro bind_wp[OF _ gets_sp])
+  apply sp
   apply (rule hoare_if)
    apply (rule_tac Q'="\<lambda>_ s. cur_thread s = idle_thread s" in hoare_post_imp)
     apply fastforce
@@ -2474,7 +2462,7 @@ lemma schedule_cur_sc_offset_ready_and_sufficient:
    apply fastforce
   apply (rule bind_wp_fwd_skip)
    apply (wpsimp wp: hoare_vcg_imp_lift' awaken_valid_sched hoare_vcg_ex_lift awaken_valid_sched)
-  apply (rule bind_wp[OF _ gets_sp])+
+  apply sp
   apply (simp flip: bind_assoc)
   apply (rule bind_wp[OF sc_and_timer_cur_sc_offset_ready_and_sufficient_consumed_time])
   apply (intro hoare_vcg_conj_lift_pre_fix)

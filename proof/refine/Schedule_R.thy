@@ -1301,7 +1301,7 @@ lemma chooseThread_invs'':
   "chooseThread \<lbrace>invs'\<rbrace>"
   unfolding chooseThread_def Let_def
   apply (simp only: return_bind, simp split del: if_split)
-  apply (intro bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply (rule bind_wp[where Q'="\<lambda>rv s. invs' s \<and> rv = ksCurDomain s \<and> ready_qs_runnable s"])
    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> curdom = ksCurDomain s \<and>
                              rv = ksReadyQueuesL1Bitmap s curdom \<and> ready_qs_runnable s"
@@ -1894,13 +1894,12 @@ lemma schedule_invs':
   "schedule \<lbrace>invs'\<rbrace>"
   supply if_split [split del]
   apply (simp add: schedule_def scAndTimer_def)
-  apply (intro bind_wp[OF _ stateAssert_sp])
+  apply sp
   apply clarsimp
   apply (rule_tac bind_wp, rename_tac t)
    apply (rule_tac P'="invs' and cur_tcb'" in hoare_weaken_pre)
     apply (rule bind_wp_fwd_skip, wpsimp)
-    apply (rule_tac bind_wp[OF _ getCurThread_sp])
-    apply (rule_tac bind_wp[OF _ getSchedulerAction_sp])
+    apply sp
     apply (rule bind_wp)
      apply (wpsimp wp: switchSchedContext_invs' hoare_drop_imp)
     apply (wpsimp wp: scheduleChooseNewThread_invs' getSchedulable_wp setSchedulerAction_invs'

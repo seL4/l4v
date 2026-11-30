@@ -1808,7 +1808,7 @@ lemma getObject_inv:
 
 lemmas get_inv = getObject_inv[folded g_def]
 
-lemma getObject_sp:
+lemma getObject_sp[sp]:
   "\<lbrace>P\<rbrace> getObject r \<lbrace>\<lambda>rv::'a. P and ko_at' rv r\<rbrace>"
   apply (clarsimp simp: getObject_def loadObject_default_def default_load
                         in_monad valid_def obj_at'_def project_inject
@@ -1816,7 +1816,7 @@ lemma getObject_sp:
                  split: if_split_asm option.split_asm)
   by (clarsimp simp: objBits_def)
 
-lemmas getObject_sp' = getObject_sp[folded g_def]
+lemmas getObject_sp'[sp] = getObject_sp[folded g_def]
 
 lemma setObject_preserves_some_obj_at':
   "\<lbrace>\<lambda>s. obj_at' (\<lambda>_ :: 'a. True) p s \<longrightarrow> P (obj_at' (\<lambda>_ :: 'a. True) p' s)\<rbrace>
@@ -2207,11 +2207,11 @@ lemmas get_tcb_inv' = set_tcb'.get_inv
 lemmas get_reply_inv' = set_reply'.get_inv
 lemmas get_sc_inv' = set_sc'.get_inv
 
-lemmas get_ep_sp' = set_ep'.getObject_sp'
-lemmas get_ntfn_sp' = set_ntfn'.getObject_sp'
-lemmas get_tcb_sp' = set_tcb'.getObject_sp'
-lemmas get_reply_sp' = set_reply'.getObject_sp'
-lemmas get_sc_sp' = set_sc'.getObject_sp'
+lemmas get_ep_sp'[sp] = set_ep'.getObject_sp'
+lemmas get_ntfn_sp'[sp] = set_ntfn'.getObject_sp'
+lemmas get_tcb_sp'[sp] = set_tcb'.getObject_sp'
+lemmas get_reply_sp'[sp] = set_reply'.getObject_sp'
+lemmas get_sc_sp'[sp] = set_sc'.getObject_sp'
 
 lemmas setObject_tcb_wp = set_tcb'.setObject_wp
 lemmas setObject_sc_wp = set_sc'.setObject_wp
@@ -3217,23 +3217,23 @@ lemma updateSchedContext_wp:
   by (wpsimp simp: updateSchedContext_def wp: set_sc'.set_wp)
      (clarsimp simp: obj_at'_def opt_map_red elim!: rsubst[where P=Q])
 
-lemma getCurThread_sp:
+lemma getCurThread_sp[sp]:
   "\<lbrace>P\<rbrace> getCurThread \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksCurThread s)\<rbrace>"
   by (wpsimp simp: getCurThread_def)
 
-lemma getSchedulerAction_sp:
+lemma getSchedulerAction_sp[sp]:
   "\<lbrace>P\<rbrace> getSchedulerAction \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksSchedulerAction s)\<rbrace>"
   by (wpsimp simp: getSchedulerAction_def)
 
-lemma getReprogramTimer_sp:
+lemma getReprogramTimer_sp[sp]:
   "\<lbrace>P\<rbrace> getReprogramTimer \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksReprogramTimer s)\<rbrace>"
   by (wpsimp simp: getReprogramTimer_def)
 
-lemma getIdleThread_sp:
+lemma getIdleThread_sp[sp]:
   "\<lbrace>P\<rbrace> getIdleThread \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksIdleThread s)\<rbrace>"
   by wpsimp
 
-lemma getIdleSC_sp:
+lemma getIdleSC_sp[sp]:
   "\<lbrace>P\<rbrace> getIdleSC \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksIdleSC s)\<rbrace>"
   by wpsimp
 
@@ -3264,7 +3264,7 @@ lemma curDomain_wp[wp]:
   unfolding curDomain_def
   by wpsimp
 
-lemma curDomain_sp:
+lemma curDomain_sp[sp]:
   "\<lbrace>P\<rbrace> curDomain \<lbrace>\<lambda>rv. P and (\<lambda>s. rv = ksCurDomain s)\<rbrace>"
   by wpsimp
 
@@ -3363,11 +3363,11 @@ lemma readRefillTail_wp[wp]:
 lemmas getRefillTail_wp[wp] =
   ovalid_gets_the[OF readRefillTail_wp, simplified getRefillTail_def[symmetric]]
 
-lemma getRefillHead_sp:
+lemma getRefillHead_sp[sp]:
   "\<lbrace>P\<rbrace> getRefillHead scPtr \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc. scs_of' s scPtr = Some sc \<and> refillHd sc = rv)\<rbrace>"
   by wpsimp
 
-lemma getRefillTail_sp:
+lemma getRefillTail_sp[sp]:
   "\<lbrace>P\<rbrace> getRefillTail scPtr \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc. scs_of' s scPtr = Some sc \<and> refillTl sc = rv)\<rbrace>"
   by wpsimp
 

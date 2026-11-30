@@ -1097,7 +1097,7 @@ lemma refillNew_invs':
    apply (rule maybeAddEmptyTail_invs')
   apply (simp add: bind_assoc)
   apply (clarsimp simp: setRefillHd_def updateRefillHd_def)
-  apply (rule bind_wp[OF _ getCurTime_sp])
+  apply sp
   apply (rule hoare_weaken_pre)
    (* combine the separate updateSchedContext steps into one *)
    apply (rule monadic_rewrite_refine_valid,
@@ -1456,10 +1456,10 @@ lemma invokeSchedControlConfigureFlags_corres:
       apply (clarsimp simp: current_time_bounded_def active_sc_def MIN_REFILLS_def)
      apply (wpsimp wp: hoare_vcg_imp_lift' hoare_vcg_all_lift)
 
-    apply (rule bind_wp[OF _ get_sc_active_sp])
+    apply sp
     apply (rule hoare_if)
      apply (rule bind_wp_fwd_skip, wpsimp)
-     apply (rule bind_wp[OF _ gts_sp])
+     apply sp
      apply (rule hoare_if)
 
       apply (wps_conj_solves wp: refill_update_valid_sched_action refill_update_invs)

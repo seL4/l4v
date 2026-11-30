@@ -316,7 +316,7 @@ crunch tcb_release_remove
 lemma tcb_sched_action_valid_tcb[wp]:
   "tcb_sched_action action thread \<lbrace>\<lambda>s. valid_tcb ptr tcb s\<rbrace>"
   apply (clarsimp simp: tcb_sched_action_def set_tcb_queue_def get_tcb_queue_def)
-  apply (intro bind_wp[OF _ thread_get_sp])
+  apply sp
   apply (wpsimp wp: thread_get_wp)
   apply (clarsimp simp: obj_at_def update_valid_tcb is_tcb_def)
   done

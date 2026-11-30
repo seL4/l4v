@@ -3711,7 +3711,7 @@ crunch refill_unblock_check
   for active_sc_tcb_at[wp]: "\<lambda>s. P (active_sc_tcb_at tcb_ptr s)"
   (wp: crunch_wps simp: update_refill_hd_rewrite ignore: update_sched_context)
 
-lemma is_round_robin_sp:
+lemma is_round_robin_sp[sp]:
   "\<lbrace>Q\<rbrace>
    is_round_robin scp
    \<lbrace>\<lambda>rv s. Q s \<and> (rv = round_robin scp s)\<rbrace>"
@@ -3964,7 +3964,7 @@ lemma refill_unblock_check_valid_sched_action[wp]:
   apply (wpsimp wp: hoare_vcg_all_lift hoare_vcg_imp_lift'')
   done
 
-lemma get_sc_refill_ready_sp:
+lemma get_sc_refill_ready_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_sc_refill_ready sc_ptr
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc n. ko_at (SchedContext sc n) sc_ptr s
@@ -3973,7 +3973,7 @@ lemma get_sc_refill_ready_sp:
   apply (clarsimp simp: obj_at_def)
   done
 
-lemma get_sc_refill_sufficient_sp:
+lemma get_sc_refill_sufficient_sp[sp]:
   "\<lbrace>P\<rbrace>
    get_sc_refill_sufficient sc_ptr usage
    \<lbrace>\<lambda>rv s. P s \<and> (\<exists>sc n. ko_at (SchedContext sc n) sc_ptr s
@@ -9962,7 +9962,7 @@ lemma schedule_used_window:
   apply (fastforce simp: le_trans unat_plus_gt word_le_nat_alt)
   done
 
-lemma refill_full_sp:
+lemma refill_full_sp[sp]:
   "\<lbrace>Q\<rbrace>
    refill_full sc_ptr
    \<lbrace>\<lambda>rv s. Q s \<and> (\<exists>sc n. kheap s sc_ptr = Some (SchedContext sc n)
@@ -10075,7 +10075,7 @@ lemma head_refill_overrun_true_imp_unat_buffer:
                      (sc_refill_cfgs_of s) sc_ptr)"
    by (fastforce simp: head_refill_overrun_true_imp_buffer[where usage=usage] word_less_nat_alt)
 
-lemma refill_single_sp:
+lemma refill_single_sp[sp]:
   "\<lbrace>P\<rbrace>
    refill_single sc_ptr
    \<lbrace>\<lambda>rv s. P s
@@ -13736,7 +13736,8 @@ lemma reply_remove_sc_tcbs_of_retract[wp]:
   apply (case_tac r_sc_opt, wpsimp, simp)
   apply (rule bind_wp_fwd_skip, wpsimp)
   apply (rule bind_wp_fwd_skip, wpsimp)
-  apply (rule bind_wp[OF _ gsc_sp], clarsimp simp: pred_conj_def obj_at_kh_kheap_simps pred_map_eq_normalise)
+  apply sp
+  apply (clarsimp simp: pred_conj_def obj_at_kh_kheap_simps pred_map_eq_normalise)
   apply (wpsimp wp: sched_context_donate_sc_tcbs_of_retract)
   done
 
@@ -14074,12 +14075,9 @@ lemma reply_link_caller_released_if_bound_callee:
         \<and> (can_donate \<longrightarrow> released_if_bound_sc_tcb_at caller s)\<rbrace>
    reply_link_caller caller callee reply_ptr can_donate
    \<lbrace>\<lambda>_. released_if_bound_sc_tcb_at callee\<rbrace>"
-  supply if_split[split del]
   apply (simp add: reply_link_caller_def reply_push_def)
-  apply (rule bind_wp[OF _ gsc_sp])+
+  apply sp
   apply (rule bind_wp_fwd_skip, solves \<open>wpsimp\<close>)+
-  apply (rule hoare_when_cases; clarsimp simp: pred_conj_def obj_at_kh_kheap_simps pred_map_eq_normalise)
-  apply (rule bind_wp_fwd_skip, solves \<open>wpsimp wp: hoare_drop_imps\<close>)+
   apply (wpsimp wp: sched_context_donate_released_if_bound_callee)
   apply (clarsimp simp: obj_at_kh_kheap_simps pred_map_eq_normalise vs_all_heap_simps)
   done
@@ -15995,9 +15993,7 @@ lemma receive_ipc_valid_sched:
                       receive_ipc_preamble_lift[OF cancel_ipc_st_tcb_at_active]
                       receive_ipc_preamble_rv)
   apply (rename_tac reply_opt)
-  apply (rule bind_wp[OF _ get_simple_ko_sp[simplified pred_conj_comm]])
-  apply (rule bind_wp[OF _ gbn_sp[simplified pred_conj_comm]])
-  apply (rule bind_wp[OF _ get_notification_default_sp])
+  apply sp
   apply (rule hoare_weaken_pre)
    apply (rule_tac P''="receive_ipc_valid_sched_preconds
                           thread ep_ptr reply_cap reply_opt ep (invs and current_time_bounded)"
@@ -16025,7 +16021,7 @@ lemma receive_ipc_valid_sched:
    apply (fastforce simp: ep_at_pred_def obj_at_def)
   \<comment> \<open>SendEP\<close>
   apply (rename_tac queue)
-  apply (rule bind_wp[OF _ assert_sp], simp)
+  apply sp
   apply (rule_tac S="ep_ptr \<notin> set queue \<and> distinct queue" in hoare_gen_asm_spec)
    apply (clarsimp simp: obj_at_def)
    apply (erule (1) pspace_valid_objsE[OF _ invs_valid_objs])
@@ -16049,7 +16045,7 @@ lemma receive_ipc_valid_sched:
    apply (clarsimp simp: valid_obj_def valid_ep_def mk_ep_def)
    apply (fastforce elim!: obj_at_valid_objsE if_live_then_nonz_capD2  simp: live_def)
   \<comment> \<open>get_thread_state\<close>
-  apply (rule bind_wp[OF _ gts_sp])
+  apply sp
   apply (rename_tac sender_state)
   apply (case_tac sender_state; clarsimp)
   apply (rename_tac ep_ptr' sender_data)
@@ -16071,11 +16067,10 @@ lemma receive_ipc_valid_sched:
     apply (clarsimp simp: ep_at_pred_def obj_at_def)
    apply (frule ko_at_state_refs_ofD, simp)
   \<comment> \<open>refill_unblock_check\<close>
-  apply (rule bind_wp[OF _ gsc_sp])
+  apply sp
   apply (rule bind_wp_fwd_skip)
    apply (rename_tac scpopt, case_tac scpopt; clarsimp simp: maybeM_def, (solves wpsimp)?)
-   apply (rule bind_wp[OF _ get_sched_context_sp])
-   apply (rule bind_wp[OF _ gets_sp])
+   apply sp
    apply (rule hoare_pre)
     apply (rule hoare_when_weak_wp)
     apply (rule hoare_when_weak_wp)
@@ -16088,7 +16083,7 @@ lemma receive_ipc_valid_sched:
      apply (clarsimp dest!: sym[where t="tcb_state _"] simp: pred_tcb_at_def obj_at_def)
     apply clarsimp+
   \<comment> \<open>thread_get tcb_fault\<close>
-  apply (rule bind_wp[OF _ thread_get_sp])
+  apply sp
   apply (rule hoare_if[rotated])
    \<comment> \<open>if not call and no fault: sender \<rightarrow> Running\<close>
    apply (wpsimp wp: set_thread_state_possible_switch_to_valid_sched)
@@ -20225,7 +20220,7 @@ lemma reply_link_caller_released_if_bound_not_callee:
    reply_link_caller caller callee reply_ptr can_donate
    \<lbrace>\<lambda>_. released_if_bound_sc_tcb_at t\<rbrace>"
   apply (simp add: reply_link_caller_def reply_push_def)
-  apply (rule bind_wp[OF _ gsc_sp])+
+  apply sp
   apply (wpsimp wp: sched_context_donate_released_if_bound_not_callee
                     get_simple_ko_wp hoare_vcg_if_lift)
     apply (wpsimp wp: hoare_vcg_disj_lift hoare_vcg_imp_lift' hoare_vcg_all_lift
