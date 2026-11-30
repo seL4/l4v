@@ -7,6 +7,7 @@
 theory SubMonadLib
 imports
   Monads.Nondet_Empty_Fail
+  Monads.SP
   Corres_UL
 begin
 
@@ -327,7 +328,7 @@ lemma corres_select_f_stronger:
       \<Longrightarrow> corres_underlying sr nf nf' rvr \<top> \<top> (select_f S) (select_f S')"
   by (clarsimp simp: select_f_def corres_underlying_def)
 
-lemma stateAssert_sp:
+lemma stateAssert_sp[sp]:
   "\<lbrace>P\<rbrace> stateAssert Q l \<lbrace>\<lambda>_. P and Q\<rbrace>"
   by (clarsimp simp: valid_def stateAssert_def in_monad)
 
