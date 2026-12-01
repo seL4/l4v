@@ -316,7 +316,7 @@ lemma doReplyTransfer_ccorres:
   apply (cinit' lift: sender_' reply_' grant_' simp: liftM_def)
    apply (rule ccorres_pre_getObject_reply, rename_tac reply)
    apply (simp add: option.case_eq_if)
-   apply (rule ccorres_move_c_guard_reply)
+   apply (rule ccorres_rhs_assoc2)
    apply (rule_tac xf'=ret__int_'
                and val="from_bool (replyTCB reply = None)"
                and R="ko_at' reply replyPtr and valid_objs'"
@@ -326,7 +326,8 @@ lemma doReplyTransfer_ccorres:
       apply (frule (1) obj_at_cslift_reply)
       apply (frule (1) reply_ko_at_valid_objs_valid_reply')
       apply (fastforce dest: tcb_at_not_NULL
-                       simp: creply_relation_def typ_heap_simps valid_reply'_def option_to_ctcb_ptr_def
+                       simp: creply_relation_def Let_def typ_heap_simps valid_reply'_def
+                             option_to_ctcb_ptr_def
                       split: option.splits)
      apply ceqv
     apply (rule ccorres_cond_seq)
@@ -350,7 +351,7 @@ lemma doReplyTransfer_ccorres:
        apply (frule (1) obj_at_cslift_reply)
        apply (frule (1) obj_at_cslift_tcb)
        apply (rename_tac tcb)
-       apply (clarsimp simp: creply_relation_def typ_heap_simps option_to_ctcb_ptr_def isReply_def)
+       apply (clarsimp simp: creply_relation_def Let_def typ_heap_simps option_to_ctcb_ptr_def isReply_def)
        apply (case_tac "tcbState tcb";
               simp add: ctcb_relation_def cthread_state_relation_def ThreadState_defs)
       apply ceqv
@@ -362,15 +363,14 @@ lemma doReplyTransfer_ccorres:
       apply (rule ccorres_return_void_C)
      \<comment> \<open>receiver is BlockedOnReply; call replyRemove\<close>
      apply ccorres_rewrite
-     apply (rule ccorres_move_c_guard_reply)
-     apply (rule_tac xf'=receiver_'
+     apply (rule_tac xf'=receiver___ptr_to_struct_tcb_C_'
                  and val="option_to_ctcb_ptr (replyTCB reply)"
                  and R="ko_at' reply replyPtr"
                   in ccorres_symb_exec_r_known_rv[where R'=UNIV])
         apply (rule conseqPre, vcg)
         apply normalise_obj_at'
         apply (frule (1) obj_at_cslift_reply)
-        apply (clarsimp simp: creply_relation_def typ_heap_simps)
+        apply (clarsimp simp: creply_relation_def Let_def typ_heap_simps)
        apply ceqv
       apply (ctac add: reply_remove_ccorres, rename_tac xfdc')
         apply simp
@@ -686,26 +686,34 @@ lemma doReplyTransfer_ccorres:
   apply (intro conjI impI allI; clarsimp)
      apply (fastforce dest: sym_ref_replyTCB_Receive_or_Reply simp: pred_tcb_at'_def obj_at'_def)
     apply (clarsimp simp: pred_tcb_at'_def obj_at'_def)
-   apply (clarsimp simp: option_to_ctcb_ptr_def)
+   apply (clarsimp simp: option_to_ctcb_ptr_def split: option.splits)
   apply (clarsimp simp: typ_heap_simps ctcb_relation_def)
   done
 
 lemma performInvocation_Reply_ccorres:
   "ccorres (K (K \<bottom>) \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-     (invs' and st_tcb_at' active' sender and reply_at' reply)
+     (invs' and st_tcb_at' active' sender and reply_at' replyPtr)
      (\<lbrace>\<acute>thread = tcb_ptr_to_ctcb_ptr sender\<rbrace>
-      \<inter> \<lbrace>\<acute>reply = reply_Ptr reply\<rbrace>
-      \<inter> \<lbrace>\<acute>canGrant = from_bool grant\<rbrace>) []
-     (liftE (doReplyTransfer sender reply grant))
+      \<inter> \<lbrace>\<acute>reply = reply_Ptr replyPtr\<rbrace>) []
+     (doE g \<leftarrow> liftE (liftM replyCanGrant (getReply replyPtr));
+          liftE (doReplyTransfer sender replyPtr g)
+      odE)
      (Call performInvocation_Reply_'proc)"
-  apply cinit
+  apply (cinit lift: thread_' reply_')
+   apply (simp flip: liftE_liftE add: liftM_def liftE_bindE bind_assoc)
+   apply (rule ccorres_pre_getObject_reply)
+   apply (simp add: liftE_def)
+   apply (rule ccorres_move_c_guard_reply)
+   apply csymbr
    apply (ctac add: doReplyTransfer_ccorres)
      apply (simp add: return_returnOk)
      apply (rule ccorres_return_CE, simp+)[1]
     apply wp
    apply simp
    apply (vcg exspec=doReplyTransfer_modifies)
-  apply (simp add: rf_sr_ksCurThread)
+  apply normalise_obj_at'
+  apply (frule (1) obj_at_cslift_reply)
+  apply (simp add: rf_sr_ksCurThread typ_heap_simps creply_relation_def Let_def)
   done
 
 lemma decodeInvocation_ccorres:
@@ -835,10 +843,10 @@ lemma decodeInvocation_ccorres:
                       performInvocation_def bindE_assoc)
     apply (ctac add: setThreadState_ccorres)
       apply csymbr
-      apply csymbr
       apply (simp flip: liftE_liftE add: bindE_assoc)
       apply (simp add: liftE_bindE[where a=getCurThread])
       apply (rule ccorres_pre_getCurThread)
+      apply (subst bindE_assoc[symmetric])
       apply (ctac add: performInvocation_Reply_ccorres)
          apply (simp add: liftE_bindE)
          apply (rule ccorres_alternative2)

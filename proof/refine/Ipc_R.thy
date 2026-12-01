@@ -2004,7 +2004,6 @@ lemma replyLinkCaller_corres:
               and valid_idle)
    (sym_heap_sched_pointers and valid_sched_pointers and valid_objs'
     and pspace_aligned' and pspace_distinct' and pspace_bounded'
-    and valid_replies'_sc_asrt reply_ptr
     and (\<lambda>s. \<not> is_sched_linked caller s))
    (reply_link_caller caller callee reply_ptr can_donate)
    (replyLinkCaller caller callee reply_ptr can_donate')"
@@ -4788,7 +4787,7 @@ crunch doIPCTransfer
 definition receiveIPC_preamble where
   "receiveIPC_preamble replyCap thread \<equiv>
     case replyCap of NullCap \<Rightarrow> return Nothing
-                 | ReplyCap r _ \<Rightarrow>
+                 | ReplyCap r \<Rightarrow>
                  (do tptrOpt <- liftM replyTCB (getReply (r));
                      when (tptrOpt \<noteq> Nothing \<and> tptrOpt \<noteq> Some thread) $ cancelIPC (the tptrOpt);
                      return (Just r)
@@ -4880,7 +4879,7 @@ lemma ri_preamble_not_in_sc:
 lemma receiveIPC_corres_helper:
   "(do replyOpt <-
                  case replyCap of capability.NullCap \<Rightarrow> return Nothing
-                 | capability.ReplyCap r v18 \<Rightarrow> return (Just r)
+                 | capability.ReplyCap r \<Rightarrow> return (Just r)
                  | _ \<Rightarrow> haskell_fail [];
                  y <-
                  when (\<exists>y. replyOpt = Some y)
@@ -4891,7 +4890,7 @@ lemma receiveIPC_corres_helper:
                  f replyOpt
           od) = (do replyOpt <-
                  case replyCap of capability.NullCap \<Rightarrow> return Nothing
-                 | capability.ReplyCap r _ \<Rightarrow>
+                 | capability.ReplyCap r \<Rightarrow>
                  (do tptrOpt <- liftM replyTCB (getReply (r));
                      when (tptrOpt \<noteq> Nothing \<and> tptrOpt \<noteq> Some thread) $ cancelIPC (the tptrOpt);
                      return (Just r)
@@ -4904,6 +4903,16 @@ lemma receiveIPC_corres_helper:
 crunch updateReply
   for obj_at'_endpoint[wp]: "\<lambda>s. Q (obj_at' (P :: endpoint \<Rightarrow> bool) epPtr s)"
 
+lemma replyTCB_update_valid_objs'[wp]:
+  "\<lbrace>valid_objs' and valid_bound_tcb' ptrOpt\<rbrace>
+   updateReply replyPtr (replyTCB_update (\<lambda>_. ptrOpt))
+   \<lbrace>\<lambda>_. valid_objs'\<rbrace>"
+  by (wpsimp wp: updateReply_valid_objs' hoare_vcg_all_lift simp: valid_reply'_def)
+
+lemma replyCanGrant_update_valid_objs'[wp]:
+  "updateReply replyPtr (replyCanGrant_update (\<lambda>_. b)) \<lbrace>valid_objs'\<rbrace>"
+  by (wpsimp wp: updateReply_valid_objs' hoare_vcg_all_lift simp: valid_reply'_def)
+
 lemma receiveIPCBlocked_corres:
   "corres dc
      (einvs and st_tcb_at runnable thread and not_queued thread and not_in_release_q thread
@@ -4911,8 +4920,8 @@ lemma receiveIPCBlocked_corres:
       and ep_at epptr and receive_ipc_preamble_rv reply_cap replyOpt)
      (invs' and valid_bound_reply' replyOpt
       and obj_at' (\<lambda>ep. epState ep \<noteq> IdleEPState \<longrightarrow> epState ep = ReceiveEPState) epptr)
-     (receive_ipc_blocked isBlocking thread epptr replyOpt)
-     (receiveIPCBlocked isBlocking thread epptr replyOpt)"
+     (receive_ipc_blocked isBlocking thread epptr replyOpt canGrant)
+     (receiveIPCBlocked isBlocking thread epptr replyOpt canGrant)"
   supply if_split[split del] if_cong[cong]
   apply (rule_tac Q'="st_tcb_at' runnable' thread" in corres_cross_add_guard)
    apply (fastforce intro: st_tcb_at_runnable_cross)
@@ -4935,26 +4944,20 @@ lemma receiveIPCBlocked_corres:
           apply (subst if_swap)
           apply (rule corres_if_strong[where R=\<top> and R'=\<top>])
             apply fastforce
-           apply (rule updateReply_corres; clarsimp simp: reply_relation_def)
+           apply (rule corres_split[OF updateReply_corres]; simp add: reply_relation_def)
+             apply (rule updateReply_corres; clarsimp simp: reply_relation_def)
+            apply wpsimp
+           apply wpsimp
           apply (rule corres_return_trivial)
          apply (rule tcbEPAppend_corres, simp, simp)
-         apply simp
-        apply (wpsimp wp: when_wp)
-       apply (wpsimp wp: when_wp updateReply_valid_objs')
+        apply wpsimp
+       apply wpsimp
       apply (wpsimp wp: set_thread_state_ep_queues_blocked_not_queued
                         set_thread_state_ntfn_queues_blocked_not_queued
                         set_thread_state_ready_queues_runnable_not_queued
                         set_thread_state_release_q_runnable_not_in_release_q
                         hoare_vcg_if_lift2 hoare_vcg_imp_lift')
      apply (wpsimp wp: hoare_vcg_if_lift2 hoare_vcg_imp_lift')
-      apply (rule_tac Q'="\<lambda>_ s. tcb_at' thread s \<and> \<not> is_sched_linked thread s
-                                \<and> obj_at' (\<lambda>ep. epState ep \<noteq> IdleEPState
-                                                \<longrightarrow> epState ep = ReceiveEPState)
-                                          epptr s"
-                   in hoare_post_imp)
-       apply (clarsimp simp: valid_reply'_def)
-      apply wpsimp
-     apply (wpsimp wp: hoare_vcg_imp_lift')
     apply (clarsimp cong: conj_cong)
     apply (frule invs_sym_refs)
     apply (frule valid_sched_valid_ready_qs)
@@ -5142,9 +5145,18 @@ lemma receiveIPC_corres:
                                  apply (simp add: fault_rel_optionation_def)
                                 apply (rule corres_if2)
                                   apply simp
-                                 apply (rule corres_split_eqr[OF threadGet_corres replyLinkCaller_corres])
+                                 apply (rule corres_split_eqr[OF threadGet_corres])
                                     apply (clarsimp simp: tcb_relation_def)
-                                   apply (clarsimp simp: fault_rel_optionation_def split: option.splits)
+                                   apply (rule corres_split[OF updateReply_corres])
+                                         apply (clarsimp simp: reply_relation_def)
+                                        apply clarsimp
+                                       apply clarsimp
+                                      apply clarsimp
+                                     apply (rule replyLinkCaller_corres)
+                                     apply (clarsimp simp: fault_rel_optionation_def
+                                                    split: option.splits)
+                                    apply wpsimp
+                                   apply wpsimp
                                   prefer 3 \<comment> \<open> defer wp until corres complete \<close>
                                   apply (rule setThreadState_corres, simp)
                                  prefer 3 \<comment> \<open> defer wp until corres complete \<close>
@@ -5174,15 +5186,16 @@ lemma receiveIPC_corres:
                                apply (prop_tac "st_tcb_at (\<lambda>st. reply_object st = None) sender s")
                                 apply (fastforce elim!: pred_tcb_weakenE
                                                   simp: is_blocked_on_send_def)
+                               apply (prop_tac "replyOpt \<noteq> None \<longrightarrow> ex_nonz_cap_to (the replyOpt) s")
+                                apply fastforce
                                apply (frule valid_sched_action_weak_valid_sched_action)
                                apply (clarsimp simp: valid_sched_def
                                               split: if_splits cong: conj_cong)
-                               subgoal by fastforce
+                               subgoal by (fastforce simp: reply_at_ppred_def obj_at_def is_reply)
                               apply (fastforce simp: image_def)
                              apply (clarsimp, frule valid_objs'_valid_tcbs')
                              apply (clarsimp simp: valid_sched_def split: if_splits
                                              cong: conj_cong)
-                             apply (case_tac replyOpt; simp)
                             apply wpsimp
                            apply wpsimp
                           apply (wpsimp simp: if_cond_refill_unblock_check_def
@@ -6132,6 +6145,15 @@ lemma tcbEPDequeue_invs'[wp]:
   apply (wpsimp wp: valid_irq_node_lift valid_dom_schedule'_lift)
   done
 
+lemma updateReply_replyCanGrant_invs'[wp]:
+  "updateReply rptr (replyCanGrant_update f) \<lbrace>invs'\<rbrace>"
+  apply (wpsimp wp: updateReply_valid_objs' sym_heap_reply_pointers_lift
+                    updateReply_valid_replies' updateReply_field_inv
+              simp: invs'_def valid_pspace'_def valid_reply'_def)
+  apply (fastforce dest!: valid_replies'D[where rptr=rptr]
+                    simp: is_reply_linked_def obj_at'_def opt_map_def)
+  done
+
 (* t = ksCurThread s *)
 lemma ri_invs' [wp]:
   "receiveIPC t cap isBlocking replyCap \<lbrace>invs'\<rbrace>"
@@ -6215,7 +6237,7 @@ lemma ri_invs' [wp]:
                         hoare_drop_imp[where Q'="\<lambda>_ s. \<exists>ko. ko_at' ko _ s"] hoare_vcg_imp_lift')+
   apply (rename_tac s)
   apply (clarsimp simp: comp_def invs'_def valid_pspace'_def)
-  apply (prop_tac "\<forall>r g. replyCap = ReplyCap r g \<longrightarrow> \<not>obj_at' (\<lambda>a. replyTCB a = Some t) r s")
+  apply (prop_tac "\<forall>r g. replyCap = ReplyCap r \<longrightarrow> \<not> obj_at' (\<lambda>a. replyTCB a = Some t) r s")
    apply (clarsimp simp: pred_tcb_at'_def obj_at'_def)
    apply (drule_tac ko="ko :: reply" for ko in sym_refs_ko_atD'[rotated])
     apply (fastforce simp: obj_at'_def)

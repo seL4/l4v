@@ -320,6 +320,9 @@ definition update_reply :: "(reply \<Rightarrow> reply) \<Rightarrow> obj_ref \<
 
 abbreviation
   "get_reply_tcb r \<equiv> liftM reply_tcb (get_reply r)"
+
+abbreviation
+  "get_reply_can_grant r \<equiv> liftM reply_can_grant (get_reply r)"
 (*
 abbreviation
   "get_reply_caller r \<equiv> liftM reply_caller (get_reply r)"

@@ -517,6 +517,7 @@ lemma replies_relation_lift_rcorres[rcorres_lift]:
     "\<And>P s. \<lbrace>\<lambda>s'. P (dom (replies_of' s')) \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (dom (replies_of' s'))\<rbrace>"
     "\<And>P s. \<lbrace>\<lambda>s'. P (replyTCBs_of s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (replyTCBs_of s')\<rbrace>"
     "\<And>P s. \<lbrace>\<lambda>s'. P (replySCs_of s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (replySCs_of s')\<rbrace>"
+    "\<And>P s. \<lbrace>\<lambda>s'. P (replyCanGrants_of s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (replyCanGrants_of s')\<rbrace>"
   shows "rcorres (\<lambda>s s'. replies_relation s s' \<and> Q s s') f  f' (\<lambda>_ _. replies_relation)"
   apply (rule rcorres_from_valid_det)
    apply (fastforce intro: det_wp_pre det)
@@ -555,9 +556,17 @@ lemma replies_relation_lift_rcorres[rcorres_lift]:
     apply (clarsimp simp: opt_map_def)
    apply (rule hoare_weaken_pre, assumption)
    apply fastforce
-  apply (prop_tac "(replies_of s ||> reply_tcb) p = (replies_of t ||> reply_tcb) p")
-   apply (force elim!: use_valid[OF _ abs])
-  apply (rule_tac Q'="\<lambda>_ s'. replyTCBs_of s' p = replyTCBs_of conc_state p"
+  apply (rule hoare_vcg_conj_lift_pre_fix)
+   apply (prop_tac "(replies_of s ||> reply_tcb) p = (replies_of t ||> reply_tcb) p")
+    apply (force elim!: use_valid[OF _ abs])
+   apply (rule_tac Q'="\<lambda>_ s'. replyTCBs_of s' p = replyTCBs_of conc_state p"
+                in hoare_post_imp)
+    apply (clarsimp simp: opt_map_def)
+   apply (rule hoare_weaken_pre, assumption)
+   apply fastforce
+   apply (prop_tac "(replies_of s ||> reply_can_grant) p = (replies_of t ||> reply_can_grant) p")
+    apply (force elim!: use_valid[OF _ abs])
+   apply (rule_tac Q'="\<lambda>_ s'. replyCanGrants_of s' p = replyCanGrants_of conc_state p"
                in hoare_post_imp)
    apply (clarsimp simp: opt_map_def)
   apply (rule hoare_weaken_pre, assumption)

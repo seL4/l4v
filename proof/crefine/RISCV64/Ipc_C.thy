@@ -288,8 +288,7 @@ lemma ccap_relation_ep_helpers:
 (* FIXME move *)
 lemma ccap_relation_reply_helpers:
   "\<lbrakk>ccap_relation cap cap'; cap_get_tag cap' = scast cap_reply_cap\<rbrakk>
-   \<Longrightarrow> capReplyCanGrant_CL (cap_reply_cap_lift cap') = from_bool (capReplyCanGrant cap)
-       \<and> capReplyPtr_CL (cap_reply_cap_lift cap') = capReplyPtr cap"
+   \<Longrightarrow> capReplyPtr_CL (cap_reply_cap_lift cap') = capReplyPtr cap"
   by (clarsimp simp: cap_lift_reply_cap cap_to_H_simps cap_reply_cap_lift_def word_size
               elim!: ccap_relationE)
 
@@ -5273,18 +5272,21 @@ lemma reply_push_ccorres:
           apply (case_tac scReplyOpt; clarsimp split: if_splits)
          apply (rule updateReply_ccorres_lemma2[where P=\<top>])
           apply vcg
-         apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+         apply (fastforce intro!: rf_sr_reply_update2
+                            simp: typ_heap_simps' creply_relation_def Let_def)
         apply (rule ccorres_return_Skip)
        apply ceqv
       apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
           apply (rule updateReply_ccorres_lemma2[where P=\<top>])
            apply vcg
-          apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+          apply (fastforce intro!: rf_sr_reply_update2
+                             simp: typ_heap_simps' creply_relation_def Let_def)
          apply ceqv
         apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
             apply (rule updateReply_ccorres_lemma3[where P=\<top> and P'=\<top>])
              apply vcg
-            apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+            apply (fastforce intro!: rf_sr_reply_update2
+                               simp: typ_heap_simps' creply_relation_def Let_def)
            apply ceqv
           apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
               apply (clarsimp simp: when_def)
@@ -5293,7 +5295,8 @@ lemma reply_push_ccorres:
                 apply (case_tac scReplyOpt; clarsimp split: if_splits)
                apply (rule updateReply_ccorres_lemma2[where P=\<top>])
                 apply vcg
-               apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+               apply (fastforce intro!: rf_sr_reply_update2
+                                  simp: typ_heap_simps' creply_relation_def Let_def)
               apply (rule ccorres_return_Skip)
              apply ceqv
             apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
@@ -5307,7 +5310,8 @@ lemma reply_push_ccorres:
                apply ceqv
               apply (rule updateReply_ccorres_lemma2[where P=\<top>])
                apply vcg
-              apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+              apply (fastforce intro!: rf_sr_reply_update2
+                                 simp: typ_heap_simps' creply_relation_def Let_def)
              apply wpsimp
             apply vcg
            apply wpsimp
@@ -5335,7 +5339,8 @@ lemma reply_link_caller_ccorres:
   supply Collect_const[simp del]
   apply (ccorres_exec_l_pre ccorres_exec_l_pre: get_reply_sp' threadGet_sp)+
   apply (cinit' lift: tcb_caller_' tcb_callee_' reply_' canDonate_')
-   apply (rename_tac scPtrOptDonated scPtrOptCallee canDonate' reply tcb_callee tcb_caller)
+   apply clarsimp
+   apply (rename_tac scPtrOptDonated scPtrOptCallee)
          apply (rule_tac xf'=sc_donated_'
                      and val="option_to_ptr scPtrOptDonated"
                      and R="obj_at' (\<lambda>tcb. tcbSchedContext tcb = scPtrOptDonated) callerPtr"
@@ -5345,13 +5350,20 @@ lemma reply_link_caller_ccorres:
       apply (frule (1) obj_at_cslift_tcb)
       apply (clarsimp simp: typ_heap_simps' ctcb_relation_def)
      apply ceqv
-    apply (rule ccorres_move_c_guard_reply)
     apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
-        apply (rule updateReply_ccorres_lemma2[where P=\<top>])
-         apply vcg
-        apply (frule (1) obj_at_cslift_reply)
-        apply (fastforce intro!: rf_sr_reply_update2
-                           simp: typ_heap_simps' creply_relation_def option_to_ctcb_ptr_def)
+        apply (rule_tac P'="reply_at' replyPtr and tcb_at' callerPtr and pspace_canonical'"
+                    and Q="\<lambda>s reply. {s'. (s, s') \<in> rf_sr \<and> ko_at' reply replyPtr s
+                                          \<and> tcb_at' callerPtr s \<and> pspace_canonical' s }"
+                     in updateReply_ccorres_lemma3[where P=\<top>])
+         apply (rule conseqPre, vcg)
+         apply (clarsimp cong: StateSpace.state.fold_congs)
+         apply (frule (1) tcb_and_not_mask_canonical[where n=1])
+          apply (fastforce simp: tcbBlockSizeBits_def)
+         apply (fastforce dest: obj_at_cslift_reply
+                        intro!: rf_sr_reply_update2
+                          simp: typ_heap_simps' creply_relation_def Let_def option_to_ctcb_ptr_def
+                     simp flip: canonical_bit_def)
+        apply clarsimp
        apply ceqv
       apply (ctac add: setThreadStateBlockedOnReply_ccorres, rename_tac xfdc')
         apply (rule ccorres_rhs_assoc2)
@@ -6936,6 +6948,19 @@ lemma ep_SendEPState_split:
   apply (cases ep; clarsimp)
   by (rename_tac state queue; case_tac state; clarsimp split: if_splits)
 
+lemma updateReply_decompose:
+  "updateReply replyPtr (g o f)
+   = (do updateReply replyPtr f;
+         updateReply replyPtr g
+      od)"
+  apply (rule monadic_rewrite_to_eq)
+  apply (clarsimp simp: bind_assoc updateReply_def getReply_def setReply_def)
+  apply (rule monadic_rewrite_guard_imp)
+   apply (subst bind_dummy_ret_val)+
+   apply (rule set_reply'.updateKernelObject_unbundle[simplified bind_assoc comp_def])
+    apply (clarsimp simp: gen_objBits_simps)+
+  done
+
 lemma receiveIPC_ccorres[corres]:
   "ccorres dc xfdc
      (invs' and sch_act_not thread and valid_cap' cap and valid_cap' replyCap
@@ -6995,16 +7020,15 @@ lemma receiveIPC_ccorres[corres]:
                apply clarsimp
               apply ceqv
              apply csymbr
-             apply (rule ccorres_move_c_guard_reply)
              apply (rule_tac val="option_to_ctcb_ptr (replyTCB reply)"
-                         and xf'=reply_tcb_'
+                         and xf'=reply_tcb___ptr_to_struct_tcb_C_'
                          and R="ko_at' reply (capReplyPtr replyCap) and tcb_at' thread
                                 and valid_objs' and no_0_obj'"
                           in ccorres_symb_exec_r_known_rv[where R'=UNIV])
                 apply (rule conseqPre, vcg)
                 apply normalise_obj_at'
                 apply (frule (1) obj_at_cslift_reply)
-                apply (clarsimp simp: creply_relation_def typ_heap_simps)
+                apply (clarsimp simp: creply_relation_def Let_def typ_heap_simps)
                apply ceqv
               apply (rule_tac Q="tcb_at' thread and valid_bound_tcb' (replyTCB reply)"
                            in ccorres_cond_both'[where Q'=\<top>])
@@ -7117,24 +7141,54 @@ lemma receiveIPC_ccorres[corres]:
                                                        then None else Some (capReplyPtr replyCap))"
                                        in ccorres_cond_both')
                             apply (clarsimp split: if_splits)
-                           apply (rule_tac P'="tcb_at' thread"
-                                       and R="\<lbrace>\<acute>replyPtr
-                                               = option_to_ptr
-                                                   (if isNullCap replyCap
-                                                    then None else Some (capReplyPtr replyCap))\<rbrace>"
-                                        in updateReply_ccorres_lemma4[where P=\<top>])
-                            apply vcg
-                           apply (frule (1) obj_at_cslift_reply)
-                           apply normalise_obj_at'
-                           apply (fastforce dest: obj_at'_is_canonical intro!: rf_sr_reply_update2
-                                            simp: typ_heap_simps' creply_relation_def
-                                                  sign_extend_canonical_address
-                                                  option_to_ctcb_ptr_def
-                                           split: if_splits)
+                           apply (rule ccorres_rhs_assoc)+
+                           apply (rule_tac val="from_bool (capEPCanGrant cap)"
+                                       and xf'=ret__unsigned_longlong_'
+                                        in ccorres_symb_exec_r_known_rv[where R=\<top> and R'=UNIV])
+                              apply (rule conseqPre, vcg)
+                              apply clarsimp
+                              apply (frule ccap_relation_ep_helpers[where cap=cap])
+                               apply (clarsimp simp: cap_get_tag_isCap)
+                              apply (clarsimp simp: cap_get_tag_isCap)
+                             apply ceqv
+                            apply (csymbr, rename_tac ret__struct_reply_tcb_C)
+                            apply (subst bind_dummy_ret_val)
+                            apply (subst updateReply_decompose[symmetric])
+                            apply (rule_tac P'="reply_at' (capReplyPtr replyCap) and tcb_at' thread
+                                                and pspace_canonical'"
+                                        and Q="\<lambda>s reply. {s'. (s, s') \<in> rf_sr
+                                                              \<and> ko_at' reply (capReplyPtr replyCap) s
+                                                              \<and> tcb_at' thread s
+                                                              \<and> pspace_canonical' s
+                                                              \<and> replyPtr_' s'
+                                                                 = reply_Ptr (capReplyPtr replyCap)}"
+                                        and R="\<lbrace>\<acute>replyPtr = reply_Ptr (capReplyPtr replyCap)\<rbrace>"
+                                         in updateReply_ccorres_lemma4[where P=\<top>])
+                             apply (rule conseqPre, vcg)
+                             apply (clarsimp cong: StateSpace.state.fold_congs)
+                             apply (frule (1) tcb_and_not_mask_canonical[where n=1])
+                              apply (fastforce simp: tcbBlockSizeBits_def)
+                             apply (rule conjI)
+                              apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps')
+                             apply (frule (1) obj_at_cslift_reply)
+                             apply normalise_obj_at'
+                             apply (rule_tac creply="replyTCB_C_update
+                                                       (\<lambda>_. ret__struct_reply_tcb_C) ko'"
+                                          in rf_sr_reply_update2)
+                                apply fastforce
+                               apply fastforce
+                              apply (frule (1) obj_at_cslift_reply)
+                              apply clarsimp
+                              apply (fastforce simp: typ_heap_simps')
+                             apply (clarsimp simp: typ_heap_simps' creply_relation_def Let_def
+                                                   option_to_ctcb_ptr_def
+                                        simp flip: canonical_bit_def)
+                            apply clarsimp
+                           apply vcg
                           apply (rule ccorres_return_Skip)
                          apply ceqv
                         apply (ctac add: tcbEPAppend_ccorres)
-                       apply (wpsimp wp: updateReply_valid_objs')
+                       apply wpsimp
                       apply vcg
                      apply (rule_tac Q'="\<lambda>_ s. valid_objs' s \<and> no_0_obj' s \<and> pspace_canonical' s
                                                \<and> valid_cap' cap s \<and> valid_cap' replyCap s
@@ -7388,7 +7442,28 @@ lemma receiveIPC_ccorres[corres]:
                                              apply (clarsimp simp: ctcb_relation_def typ_heap_simps
                                                                    valid_tcb'_def)
                                             apply ceqv
-                                           apply (ctac add: reply_link_caller_ccorres)
+                                           apply (rule ccorres_rhs_assoc2)+
+                                           apply (rule ccorres_split_nothrow[where r'=dc and xf'=xfdc])
+                                               apply csymbr
+                                               apply (rule_tac P'="tcb_at' thread"
+                                                           and R="\<lbrace>\<acute>replyPtr
+                                                                   = Ptr (capReplyPtr replyCap)\<rbrace>"
+                                                            in updateReply_ccorres_lemma4[where P=\<top>])
+                                                apply vcg
+                                               apply (frule (1) obj_at_cslift_reply)
+                                               apply normalise_obj_at'
+                                               apply (frule ccap_relation_ep_helpers[where cap=cap])
+                                                apply (clarsimp simp: cap_get_tag_isCap)
+                                               apply (rule conjI)
+                                                apply (force simp: typ_heap_simps')
+                                               apply (clarsimp cong: StateSpace.state.fold_congs)
+                                               subgoal
+                                                 by (force intro!: rf_sr_reply_update2
+                                                             simp: creply_relation_def Let_def)
+                                              apply ceqv
+                                             apply (ctac add: reply_link_caller_ccorres)
+                                            apply wpsimp
+                                           apply (vcg exspec=cap_endpoint_cap_get_capCanGrant_modifies)
                                           apply vcg
                                          apply wpsimp
                                         apply (wpsimp wp: threadGet_wp)
@@ -7472,7 +7547,9 @@ lemma receiveIPC_ccorres[corres]:
                   apply (clarsimp simp: isReplyCap_def option_to_ptr_def split: if_splits)
                  apply (prop_tac "isNullCap replyCap \<longrightarrow> replyPtr_' s' = NULL")
                   apply (force simp: NULL_ptr_val)
-                 apply (clarsimp simp: endpoint_state_defs)
+                 apply (prop_tac "cap_get_tag cap' = SCAST(32 signed \<rightarrow> 64) cap_endpoint_cap")
+                  apply (force simp: cap_get_tag_isCap)
+                 apply clarsimp
                  apply (cases "isReplyCap replyCap"; clarsimp)
                   apply (intro conjI impI allI;
                          force simp: typ_heap_simps tcbQueueEmpty_def obj_at'_def objBits_simps'
@@ -7594,7 +7671,7 @@ lemma sendSignal_ccorres[corres]:
                    in ccorres_symb_exec_r_known_rv_UNIV[where R'=UNIV])
          apply (rule conseqPre, vcg)
          apply clarsimp
-         apply (erule (1) cmap_relation_ko_atE [OF cmap_relation_ntfn])
+         apply (frule (1) obj_at_cslift_ntfn)
          apply (clarsimp simp: cnotification_relation_def Let_def typ_heap_simps
                         split: ntfnstate.splits)
         apply ceqv
