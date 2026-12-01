@@ -727,7 +727,8 @@ lemma removeAndRestartEPQueuedThread_ccorres:
      apply (rule conseqPre, vcg exspec=thread_state_get_tsType_modifies, rule subset_refl)
     apply (rule_tac Q'="\<lambda>_ s. tcb_at' t s \<and> valid_objs' s \<and> no_0_obj' s
                               \<and> pspace_aligned' s \<and> pspace_distinct' s \<and> pspace_bounded' s
-                              \<and> ksCurDomain s \<le> maxDomain \<and> weak_sch_act_wf (ksSchedulerAction s) s"
+                              \<and> pspace_canonical' s \<and> ksCurDomain s \<le> maxDomain
+                              \<and> weak_sch_act_wf (ksSchedulerAction s) s"
                  in hoare_post_imp)
      apply clarsimp
     apply (wpsimp wp: hoare_vcg_all_lift hoare_vcg_imp_lift')
@@ -1829,24 +1830,23 @@ lemma finaliseCap_True_cases_ccorres:
              apply (clarsimp simp: valid_cap'_def isCap_simps split: bool.splits)
             apply ceqv
            apply ccorres_rewrite
-           apply (rule ccorres_move_c_guard_reply)
+           apply (rule ccorres_rhs_assoc)+
+           apply (rule ccorres_rhs_assoc2)
            apply (rule_tac xf'=ret__int_'
-                       and val="from_bool (replyTCB reply \<noteq> None) "
+                       and val="from_bool (replyTCB reply \<noteq> None)"
                        and R="ko_at' reply (capReplyPtr cap) and valid_reply' reply and no_0_obj'"
                         in ccorres_symb_exec_r_known_rv[where R'=UNIV])
               apply (rule conseqPre, vcg)
               apply normalise_obj_at'
               apply (frule (1) obj_at_cslift_reply)
-              apply (clarsimp simp: creply_relation_def typ_heap_simps
-                                    option_to_ctcb_ptr_def valid_reply'_def)
-              apply (case_tac "replyTCB reply"; clarsimp )
-              apply (fastforce dest: tcb_at_not_NULL)
+              apply (clarsimp simp: creply_relation_def Let_def typ_heap_simps'
+                                    option_to_ctcb_ptr_def valid_reply'_def from_bool_def)
+              apply (case_tac "replyTCB reply"; fastforce dest: tcb_at_not_NULL)
              apply ceqv
             apply (rule ccorres_cond_both'[where Q=\<top> and Q'=\<top>])
               apply fastforce
              \<comment> \<open>the reply is linked to a TCB\<close>
              apply (rule ccorres_rhs_assoc)+
-             apply (rule ccorres_move_c_guard_reply)
              apply (rule_tac xf'=tcb_'
                          and val="option_to_ctcb_ptr (replyTCB reply) "
                          and R="ko_at' reply (capReplyPtr cap) and valid_reply' reply and no_0_obj'"
@@ -1854,7 +1854,8 @@ lemma finaliseCap_True_cases_ccorres:
                 apply (rule conseqPre, vcg)
                 apply normalise_obj_at'
                 apply (frule (1) obj_at_cslift_reply)
-                apply (clarsimp simp: creply_relation_def typ_heap_simps)
+                apply (clarsimp simp: creply_relation_def Let_def option_to_ctcb_ptr_def
+                                      typ_heap_simps)
                apply ceqv
               apply (simp add: replyClear_def)
               apply (rule getThreadState_ccorres_foo)
@@ -3128,7 +3129,8 @@ lemma schedContext_unbindReply_ccorres:
           apply normalise_obj_at'
           apply (frule (1) obj_at_cslift_sc)
           apply (fastforce intro!: rf_sr_reply_update2
-                             simp: typ_heap_simps' creply_relation_def csched_context_relation_def)
+                             simp: typ_heap_simps' creply_relation_def Let_def
+                                   csched_context_relation_def)
          apply ceqv
         apply (rule updateSchedContext_ccorres_lemma2[where P=\<top>])
           apply vcg

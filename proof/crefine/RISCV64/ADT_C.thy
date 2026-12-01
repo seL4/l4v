@@ -1374,16 +1374,18 @@ lemma cpspace_reply_relation_unique:
   apply (frule (3) map_to_ko_atI[where s=as'])
   apply (thin_tac "map_to_replies x y = Some z" for x y z)+
   apply (case_tac "the (clift ch (reply_Ptr replyPtr))")
-  apply (clarsimp simp: creply_relation_def option_to_ctcb_ptr_def option_to_ptr_def option_to_0_def)
+  apply (clarsimp simp: creply_relation_def Let_def option_to_ctcb_ptr_def option_to_ptr_def
+                        option_to_0_def)
   apply (rule reply.expand)
   apply (intro conjI)
-     apply (case_tac "replyTCB reply"; case_tac "replyTCB reply'"; clarsimp)
+      apply (case_tac "replyTCB reply"; case_tac "replyTCB reply'"; clarsimp)
+        apply (force dest!: kernel.tcb_at_not_NULL)
        apply (force dest!: kernel.tcb_at_not_NULL)
-      apply (force dest!: kernel.tcb_at_not_NULL)
-     apply (force simp: tcb_ptr_to_ctcb_ptr_inj)
-    apply (case_tac "replySC reply"; case_tac "replySC reply'"; clarsimp)
-   apply (case_tac" replyPrev reply'"; case_tac "replyPrev reply"; clarsimp)
-  apply (case_tac" replyNext reply'"; case_tac "replyNext reply"; clarsimp)
+      apply (force simp: tcb_ptr_to_ctcb_ptr_inj)
+     apply (case_tac "replySC reply"; case_tac "replySC reply'"; clarsimp)
+    apply (case_tac "replyPrev reply'"; case_tac "replyPrev reply"; clarsimp)
+   apply (case_tac "replyNext reply'"; case_tac "replyNext reply"; clarsimp)
+  apply (case_tac "replyCanGrant reply"; case_tac "replyCanGrant reply"; clarsimp simp: true_def)
   done
 
 lemma cpspace_refill_relation_unique:

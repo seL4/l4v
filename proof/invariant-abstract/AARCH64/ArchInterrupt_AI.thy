@@ -128,8 +128,8 @@ lemma invoke_irq_handler_invs'[Arch_assms]:
    (\<lambda>s. cte_wp_at (is_derived (cdt s) src cap) src s) and
    (\<lambda>s. cte_wp_at (\<lambda>cap'. \<forall>irq\<in>cap_irqs cap - cap_irqs cap'. irq_issued irq s)
          src s) and
-   (\<lambda>s. \<forall>t R. cap = ReplyCap t R \<longrightarrow>
-            st_tcb_at awaiting_reply t s \<and> \<not> has_reply_cap t s))\<rbrace>
+   (\<lambda>s. \<forall>r. cap = ReplyCap r \<longrightarrow>
+            st_tcb_at awaiting_reply r s \<and> \<not> has_reply_cap r s))\<rbrace>
   cap_insert cap src dest \<lbrace>\<lambda>rv s. invs s \<and> ex_inv s\<rbrace>"
    apply wp
    apply (auto simp: cte_wp_at_caps_of_state)

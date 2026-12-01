@@ -286,6 +286,21 @@ lemma update_reply_tcb_iflive[wp]:
   apply (clarsimp simp: obj_at_def live_def live_reply_def)
   done
 
+lemma update_reply_can_grant_valid_objs[wp]:
+  "update_reply (reply_can_grant_update f) rptr \<lbrace>valid_objs\<rbrace>"
+  apply (clarsimp simp: update_reply_def)
+  apply (wpsimp wp: get_simple_ko_wp)
+  apply (fastforce simp: valid_obj_def valid_reply_def obj_at_def)
+  done
+
+lemma update_reply_can_grant_iflive[wp]:
+  "update_reply (reply_can_grant_update f) rptr \<lbrace>if_live_then_nonz_cap\<rbrace>"
+  apply (clarsimp simp: update_reply_def)
+  apply (wpsimp wp: get_simple_ko_wp)
+  apply (clarsimp simp: if_live_then_nonz_cap_def, drule_tac x=rptr in spec)
+  apply (clarsimp simp: obj_at_def live_def live_reply_def)
+  done
+
 lemma update_reply_sc_refs_of[wp]:
   "\<lbrace>\<lambda>s. P ((state_refs_of s)(r := {p. if snd p = ReplySchedContext
                                       then sc = Some (fst p)
@@ -304,6 +319,14 @@ lemma update_reply_tcb_refs_of[wp]:
    \<lbrace>\<lambda>rv s. P (state_refs_of s)\<rbrace>"
   apply (clarsimp simp: update_reply_def)
   apply (wpsimp wp: get_sched_context_wp get_simple_ko_wp)
+  apply (fastforce elim!: rsubst[where P=P]
+                    simp: state_refs_of_def obj_at_def Un_def split_def Collect_eq get_refs_def2
+                   split: option.splits if_splits)
+  done
+
+lemma update_reply_can_grant_sym_refs[wp]:
+  "update_reply (reply_can_grant_update f) ptr \<lbrace>\<lambda>s. P (state_refs_of s)\<rbrace>"
+  apply (wpsimp wp: update_reply_wp get_simple_ko_wp)
   apply (fastforce elim!: rsubst[where P=P]
                     simp: state_refs_of_def obj_at_def Un_def split_def Collect_eq get_refs_def2
                    split: option.splits if_splits)

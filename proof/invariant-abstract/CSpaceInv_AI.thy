@@ -42,7 +42,7 @@ lemma is_valid_vtable_root_simps[simp]:
   "\<not> is_valid_vtable_root (CNodeCap cnode_ref sz guard)"
   "\<not> is_valid_vtable_root (EndpointCap ep_ref badge R)"
   "\<not> is_valid_vtable_root (NotificationCap ep_ref badge R)"
-  "\<not> is_valid_vtable_root (ReplyCap tcb_ref R)"
+  "\<not> is_valid_vtable_root (ReplyCap tcb_ref)"
   "\<not> is_valid_vtable_root (Zombie e f g)"
   "\<not> is_valid_vtable_root (NullCap)"
   "\<not> is_valid_vtable_root (DomainCap)"
@@ -348,7 +348,7 @@ where
  | cap.ThreadCap ref \<Rightarrow> cap.ThreadCap ref
  | cap.DomainCap \<Rightarrow> cap.DomainCap
  | cap.SchedContextCap ref n \<Rightarrow> cap.SchedContextCap ref n \<comment> \<open>?\<close>
- | cap.ReplyCap ref R \<Rightarrow> cap.ReplyCap ref UNIV
+ | cap.ReplyCap ref \<Rightarrow> cap.ReplyCap ref
  | cap.UntypedCap dev ref n f \<Rightarrow> cap.UntypedCap dev ref n 0
  | cap.ArchObjectCap acap \<Rightarrow> cap.ArchObjectCap (cap_master_arch_cap acap)
  | _ \<Rightarrow> cap"
@@ -381,8 +381,8 @@ lemma cap_master_cap_eqDs1:
      \<Longrightarrow> cap = cap.SchedContextCap ref n"
   "cap_master_cap cap = cap.SchedControlCap
      \<Longrightarrow> cap = cap.SchedControlCap"
-  "cap_master_cap cap = cap.ReplyCap ref rghts
-     \<Longrightarrow> rghts = UNIV \<and> (\<exists>rghts. cap = cap.ReplyCap ref rghts)"
+  "cap_master_cap cap = cap.ReplyCap ref
+     \<Longrightarrow> cap = cap.ReplyCap ref"
   by (clarsimp simp: cap_master_cap_def
               split: cap.split_asm)+
 
@@ -404,7 +404,7 @@ lemma cap_badge_simps [simp]:
  "cap_badge (CNodeCap r bits guard)            = None"
  "cap_badge (ThreadCap r)                      = None"
  "cap_badge (DomainCap)                        = None"
- "cap_badge (ReplyCap r rights)                = None"
+ "cap_badge (ReplyCap r)                       = None"
  "cap_badge (IRQControlCap)                    = None"
  "cap_badge (SchedContextCap sc n)             = None"
  "cap_badge (SchedControlCap)                  = None"
