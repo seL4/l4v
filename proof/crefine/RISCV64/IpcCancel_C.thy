@@ -2542,7 +2542,7 @@ lemmas rf_sr_reply_update2 = rf_sr_obj_update_helper[OF rf_sr_reply_update, simp
 
 lemma reply_unlink_ccorres:
   "ccorres dc xfdc
-    (no_0_obj' and pspace_aligned' and pspace_distinct'
+    (no_0_obj' and pspace_aligned' and pspace_distinct' and pspace_canonical'
      and (\<lambda>s. weak_sch_act_wf (ksSchedulerAction s) s))
     (\<lbrace>\<acute>reply = Ptr replyPtr\<rbrace> \<inter> \<lbrace>\<acute>tcb = tcb_ptr_to_ctcb_ptr tcbPtr\<rbrace>) hs
     (replyUnlink replyPtr tcbPtr) (Call reply_unlink_'proc)"
@@ -2552,13 +2552,18 @@ lemma reply_unlink_ccorres:
          apply (rule ccorres_assert)
          apply (rule ccorres_symb_exec_l)
             apply (rule ccorres_stateAssert)
-            apply (rule ccorres_move_c_guard_reply)
             apply (rule ccorres_split_nothrow)
-                apply (rule updateReply_ccorres_lemma2[where P=\<top>])
-                 apply vcg
-                apply (frule (1) obj_at_cslift_reply)
-                apply (fastforce intro!: rf_sr_reply_update2
-                                   simp: typ_heap_simps' creply_relation_def option_to_ctcb_ptr_def)
+                apply (rule_tac P'="\<lambda>s. reply_at' replyPtr s \<and> pspace_canonical' s"
+                            and Q="\<lambda>s reply. {s'. (s, s') \<in> rf_sr \<and> ko_at' reply replyPtr s
+                                                  \<and> pspace_canonical' s }"
+                             in updateReply_ccorres_lemma3[where P=\<top>])
+                 apply (rule conseqPre, vcg)
+                 apply (clarsimp cong: StateSpace.state.fold_congs)
+                 apply (fastforce dest: obj_at_cslift_reply
+                                intro!: rf_sr_reply_update2
+                                  simp: typ_heap_simps' creply_relation_def Let_def
+                                        option_to_ctcb_ptr_def)
+                apply clarsimp
                apply ceqv
               apply (ctac add: setThreadState_ccorres)
              apply (wpsimp wp: updateReply_valid_objs')
@@ -2678,7 +2683,7 @@ lemma break_reply_chain_at_ccorres:
                and R="ko_at' areply replyPtr"
                 in ccorres_symb_exec_r_known_rv[where R'=UNIV])
       apply (rule conseqPre, vcg)
-      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def)
+      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def Let_def)
      apply ceqv
     apply (rule ccorres_move_c_guard_reply)
     apply (rule_tac xf'=next___ptr_to_struct_reply_C_'
@@ -2686,7 +2691,7 @@ lemma break_reply_chain_at_ccorres:
                 and R="ko_at' areply replyPtr"
                  in ccorres_symb_exec_r_known_rv[where R'=UNIV])
        apply (rule conseqPre, vcg)
-       apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def)
+       apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def Let_def)
       apply ceqv
      apply (rule ccorres_rhs_assoc2)
      apply (rule ccorres_rhs_assoc)
@@ -2701,7 +2706,8 @@ lemma break_reply_chain_at_ccorres:
           apply (rule_tac P'="valid_bound_reply' (replyPrev areply)"
                        in updateReply_ccorres_lemma3[where P=\<top>])
            apply vcg
-          apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+          apply (fastforce intro!: rf_sr_reply_update2
+                             simp: typ_heap_simps' creply_relation_def Let_def)
          apply (rule ccorres_return_Skip)
         apply ceqv
        apply (simp add: bind_assoc)
@@ -2715,19 +2721,21 @@ lemma break_reply_chain_at_ccorres:
             apply (rule_tac P'="valid_bound_reply' (replyPrev areply)"
                          in updateReply_ccorres_lemma3[where P=\<top>])
              apply vcg
-            apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+            apply (fastforce intro!: rf_sr_reply_update2
+                               simp: typ_heap_simps' creply_relation_def Let_def)
            apply (rule ccorres_return_Skip)
           apply ceqv
          apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
              apply (rule updateReply_ccorres_lemma2[where P=\<top>])
               apply vcg
-             apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+             apply (fastforce intro!: rf_sr_reply_update2
+                                simp: typ_heap_simps' creply_relation_def Let_def)
             apply ceqv
            apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
                apply (rule updateReply_ccorres_lemma2[where P=\<top>])
                 apply vcg
                apply (fastforce intro!: rf_sr_reply_update2
-                                  simp: typ_heap_simps' creply_relation_def)
+                                  simp: typ_heap_simps' creply_relation_def Let_def)
               apply ceqv
              apply (rule ccorres_move_c_guard_reply)
              apply (rule_tac xf'=replySC_'
@@ -2736,7 +2744,8 @@ lemma break_reply_chain_at_ccorres:
                           in ccorres_symb_exec_r_known_rv[where R'=UNIV])
                 apply (rule conseqPre, vcg)
                 apply (fastforce dest: obj_at_cslift_reply
-                                 simp: opt_map_red obj_at'_def typ_heap_simps creply_relation_def)
+                                 simp: opt_map_red obj_at'_def typ_heap_simps creply_relation_def
+                                       Let_def)
                apply ceqv
               apply (rule_tac P="\<exists>ptr. replySC areply = Some ptr" in ccorres_cases;
                      simp add: when_def)
@@ -2753,7 +2762,7 @@ lemma break_reply_chain_at_ccorres:
                  apply (rule updateReply_ccorres_lemma2[where P=\<top>])
                   apply vcg
                  apply (fastforce intro!: rf_sr_reply_update2
-                                    simp: typ_heap_simps' creply_relation_def)
+                                    simp: typ_heap_simps' creply_relation_def Let_def)
                 apply wpsimp
                apply vcg
               \<comment> \<open>the reply is not linked to an sc; return/SKIP\<close>
@@ -2784,7 +2793,7 @@ lemma break_reply_chain_at_ccorres:
 
 lemma reply_remove_tcb_ccorres:
   "ccorres dc xfdc
-     (valid_objs' and no_0_obj' and pspace_aligned' and pspace_distinct'
+     (valid_objs' and no_0_obj' and pspace_aligned' and pspace_distinct' and pspace_canonical'
       and (\<lambda>s. weak_sch_act_wf (ksSchedulerAction s) s))
      \<lbrace>\<acute>tcb = tcb_ptr_to_ctcb_ptr tptr\<rbrace> hs
      (replyRemoveTCB tptr) (Call reply_remove_tcb_'proc)"
@@ -3020,7 +3029,7 @@ lemma reply_pop_ccorres:
                and R="ko_at' areply replyPtr and K (replySC areply = Some scPtr)"
                 in ccorres_symb_exec_r_known_rv[where R'=UNIV])
       apply (rule conseqPre, vcg)
-      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def)
+      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def Let_def)
      apply ceqv
     apply (rule ccorres_move_c_guard_reply)
     apply (rule_tac xf'=prev___ptr_to_struct_reply_C_'
@@ -3028,17 +3037,17 @@ lemma reply_pop_ccorres:
                 and R="ko_at' areply replyPtr"
                  in ccorres_symb_exec_r_known_rv[where R'=UNIV])
        apply (rule conseqPre, vcg)
-       apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def)
+       apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def Let_def)
       apply ceqv
      apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
          apply (rule updateReply_ccorres_lemma3[where P=\<top> and P'=\<top>])
           apply vcg
-         apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+         apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def Let_def)
         apply ceqv
        apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
            apply (rule updateReply_ccorres_lemma3[where P=\<top> and P'=\<top>])
             apply vcg
-           apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+           apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def Let_def)
           apply ceqv
          apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
              apply (clarsimp simp: when_def)
@@ -3047,7 +3056,7 @@ lemma reply_pop_ccorres:
                apply (case_tac "replyPrev areply"; clarsimp split: if_splits)
               apply (rule updateReply_ccorres_lemma3[where P=\<top> and P'=\<top>])
                apply vcg
-              apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+              apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def Let_def)
              apply (rule ccorres_return_Skip)
             apply ceqv
            apply (simp add: bind_assoc)
@@ -3067,7 +3076,7 @@ lemma reply_pop_ccorres:
               apply (rule ccorres_assert)
               apply (rule updateReply_ccorres_lemma2[where P=\<top>])
                apply vcg
-              apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def)
+              apply (fastforce intro!: rf_sr_reply_update2 simp: typ_heap_simps' creply_relation_def Let_def)
              apply (rule ccorres_return_Skip)
             apply wpsimp
            apply vcg
@@ -3102,7 +3111,7 @@ lemma reply_remove_ccorres:
                and R="ko_at' areply replyPtr"
                 in ccorres_symb_exec_r_known_rv[where R'=UNIV])
       apply (rule conseqPre, vcg)
-      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def)
+      apply (fastforce dest: obj_at_cslift_reply simp: typ_heap_simps creply_relation_def Let_def)
      apply ceqv
     apply (rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow)
         apply (rule_tac Q="ko_at' areply replyPtr and K (replySCOpt = replySC areply)

@@ -5295,11 +5295,10 @@ proof (intro impI allI)
     apply (simp add: typ_info_simps reply_C_tag_def)
     apply (simp add: ti_typ_pad_combine_empty_ti ti_typ_pad_combine_td align_of_def padup_def
                      final_pad_def)
-    apply (simp add: update_ti_adjust_ti  typ_info_simps)
-    apply (simp add: eval_nat_numeral update_ti_t_ptr_0s)
-    apply (simp add: align_td_array' size_td_array typ_info_array array_tag_def array_tag_n.simps
-                     update_ti_adjust_ti ti_typ_combine_def empty_typ_info_def
-                     update_ti_t_machine_word_0s option_to_ctcb_ptr_def)
+    apply (simp add: typ_info_simps eval_nat_numeral update_ti_t_ptr_0s reply_tcb_C_tag_def
+                     reply_tcb_lift_def final_pad_def ti_typ_pad_combine_def typ_info_array
+                     array_tag_def array_tag_n.simps update_ti_adjust_ti ti_typ_combine_def
+                     empty_typ_info_def update_ti_t_machine_word_0s option_to_ctcb_ptr_def)
     done
 
   (* /obj specific *)

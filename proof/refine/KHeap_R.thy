@@ -1277,10 +1277,12 @@ lemma get_reply_corres:
 lemma getReply_TCB_corres:
   "corres (=) (reply_at ptr) (reply_at' ptr)
      (get_reply_tcb ptr) (liftM replyTCB (getReply ptr))"
-  apply clarsimp
-  apply (rule get_reply_corres[THEN corres_rel_imp])
-  apply (clarsimp simp: reply_relation_def)
-  done
+  by (corres corres: get_reply_corres simp: liftM_def reply_relation_def)
+
+lemma getReply_canGrant_corres:
+  "corres (=) (reply_at ptr) (reply_at' ptr)
+     (get_reply_can_grant ptr) (liftM replyCanGrant (getReply ptr))"
+  by (corres corres: get_reply_corres simp: liftM_def reply_relation_def)
 
 lemma get_sc_corres_size:
   "corres (\<lambda>sc sc'. sc_relation sc n sc')

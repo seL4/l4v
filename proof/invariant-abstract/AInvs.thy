@@ -1056,8 +1056,9 @@ lemma receive_ipc_schact_is_rct_imp_ct_not_in_release_q:
   apply (wpsimp wp: complete_signal_schact_is_rct_imp_ct_not_in_release_q)
            apply ((wpsimp wp: hoare_vcg_imp_lift' thread_get_wp')+)[2]
          apply (wpsimp wp: thread_get_wp')
-                    apply (wpsimp wp: hoare_vcg_imp_lift')
-                   apply wpsimp
+                     apply (wpsimp wp: hoare_vcg_imp_lift')
+                    apply wpsimp
+                   apply (wpsimp wp: hoare_vcg_imp_lift')
                   apply (wpsimp wp: hoare_vcg_imp_lift')
                  apply (wpsimp wp: hoare_vcg_imp_lift')
                 apply (rule_tac Q'="\<lambda>rv s. fault_tcb_at ((=) rv) (hd x2) s
@@ -1935,7 +1936,7 @@ lemma receive_ipc_schact_is_rct_imp_ct_activatable[wp]:
     apply (wpsimp wp: set_simple_ko_wp hoare_vcg_imp_lift')
    apply (rule bind_wp_fwd_skip, solves \<open>(wpsimp | wpsimp wp: hoare_vcg_imp_lift')+\<close>)+
    apply (intro hoare_if)
-     apply (rule bind_wp_fwd_skip, wpsimp)
+     apply (forward_inv_step wp: hoare_vcg_imp_lift')+
      apply wpsimp
     apply wpsimp
    apply (rule bind_wp_fwd_skip, wpsimp)

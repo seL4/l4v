@@ -89,13 +89,8 @@ lemma sc_at_pred_n_detype[simp]:
   "sc_at_pred_n N proj (P s) p (detype S s) = (sc_at_pred_n N proj (P s) p s \<and> p \<notin> S)"
   by (fastforce simp: sc_at_pred_n_def)
 
-
-definition
-  obj_reply_refs :: "cap \<Rightarrow> machine_word set"
-where
- "obj_reply_refs cap \<equiv> obj_refs cap \<union>
-   (case cap of cap.ReplyCap t R \<Rightarrow> {t} | _ \<Rightarrow> {})"
-
+definition obj_reply_refs :: "cap \<Rightarrow> machine_word set" where
+  "obj_reply_refs cap \<equiv> obj_refs cap \<union> (case cap of cap.ReplyCap r \<Rightarrow> {r} | _ \<Rightarrow> {})"
 
 lemma ex_cte_cap_to_obj_ref_disj:
   "ex_cte_cap_wp_to P ptr s
