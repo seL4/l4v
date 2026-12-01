@@ -22,11 +22,11 @@ text \<open>
 
 (* Some address sufficiently aligned for one page *)
 definition arm_global_pt_ptr :: obj_ref where
-  "arm_global_pt_ptr = pptr_base + 0x2000"
+  "arm_global_pt_ptr = kernel_elf_base + 0x2000"
 
 (* Sufficiently aligned for irq type + cte_level_bits *)
 definition init_irq_node_ptr :: obj_ref where
-  "init_irq_node_ptr = pptr_base + 0xc000"
+  "init_irq_node_ptr = kernel_elf_base + 0xc000"
 
 (* The highest user-virtual address that is still canonical.
    It can be larger than user_vtop, which is the highest address we allow to be mapped.
@@ -40,7 +40,8 @@ definition canonical_user :: "vspace_ref" where
    page table in hyp mode, not the user-level page tables, which have no kernel mappings. *)
 definition init_vspace_uses :: "vspace_ref \<Rightarrow> arm_vspace_region_use" where
   "init_vspace_uses p \<equiv>
-     if p \<in> {pptr_base ..< pptr_base + (1 << 30)} then ArmVSpaceKernelWindow
+     if p \<in> {pptr_base ..< pptrTop} then ArmVSpaceKernelWindow
+     else if p \<in> {kernel_elf_base ..< kdev_base} then ArmVSpaceKernelELFWindow
      else ArmVSpaceInvalidRegion"
 
 

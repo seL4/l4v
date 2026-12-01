@@ -525,7 +525,7 @@ locale Schedule_R =
     "corres dc (valid_arch_state and valid_objs and valid_asid_map and valid_arch_caps
                 and pspace_aligned and pspace_distinct and valid_global_objs
                 and (\<lambda>s. sym_refs (state_hyp_refs_of s))
-                and valid_vspace_objs and pspace_in_kernel_window and valid_cur_fpu and tcb_at t)
+                and valid_vspace_objs and cap_refs_in_kernel_window and valid_cur_fpu and tcb_at t)
                (no_0_obj')
                (arch_switch_to_thread t) (Arch.switchToThread t)"
   assumes arch_switchToIdleThread_corres_interface:
@@ -742,7 +742,7 @@ lemmas arch_switch_to_thread_ready_qs_distinct[wp] =
 lemma switchToThread_corres:
   "corres dc (valid_arch_state and valid_objs and valid_asid_map
                 and valid_vspace_objs and pspace_aligned and pspace_distinct
-                and valid_arch_caps and valid_global_objs and pspace_in_kernel_window
+                and valid_arch_caps and valid_global_objs and cap_refs_in_kernel_window
                 and st_tcb_at runnable t and (\<lambda>s. sym_refs (state_hyp_refs_of s))
                 and valid_queues and valid_idle and valid_cur_fpu)
              (no_0_obj' and sym_heap_sched_pointers and valid_objs')
@@ -1214,7 +1214,7 @@ lemma gts_exs_valid[wp]:
 lemma (in Schedule_R) guarded_switch_to_corres:
   "corres dc (valid_arch_state and valid_objs and valid_asid_map
                 and valid_vspace_objs and pspace_aligned and pspace_distinct
-                and valid_arch_caps and valid_global_objs and pspace_in_kernel_window
+                and valid_arch_caps and valid_global_objs and cap_refs_in_kernel_window
                 and st_tcb_at runnable t and (\<lambda>s. sym_refs (state_hyp_refs_of s))
                 and valid_queues and valid_idle and valid_cur_fpu)
              (no_0_obj' and sym_heap_sched_pointers and valid_objs')
