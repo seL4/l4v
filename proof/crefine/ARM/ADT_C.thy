@@ -49,9 +49,12 @@ definition
    if e = SyscallEvent syscall.SysCall \<or> e = SyscallEvent syscall.SysReplyRecv
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 definition
@@ -1559,9 +1562,12 @@ definition
    if e = SyscallEvent syscall.SysCall \<or> e = SyscallEvent syscall.SysReplyRecv
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 definition

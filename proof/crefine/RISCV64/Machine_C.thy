@@ -99,45 +99,6 @@ assumes isIRQPending_ccorres:
 assumes getActiveIRQ_Normal:
   "\<Gamma> \<turnstile> \<langle>Call getActiveIRQ_'proc, Normal s\<rangle> \<Rightarrow> s' \<Longrightarrow> isNormal s'"
 
-
-(* The following are fastpath specific assumptions.
-   We might want to move them somewhere else. *)
-
-(*
-  @{text slowpath} is an assembly stub that switches execution
-  from the fastpath to the slowpath. Its contract is equivalence
-  to the toplevel slowpath function @{term callKernel} for the
-  @{text SyscallEvent} case.
-*)
-assumes slowpath_ccorres:
-  "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s)
-     ({s. syscall_' s = syscall_from_H ev})
-     [SKIP]
-     (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
-
-(*
-  @{text slowpath} does not return, but uses the regular
-  slowpath kernel exit instead.
-*)
-assumes slowpath_noreturn_spec:
-  "\<Gamma> \<turnstile> UNIV Call slowpath_'proc {},UNIV"
-
-(*
-  @{text fastpath_restore} updates badge and msgInfo registers
-  and returns to the user.
-*)
-assumes fastpath_restore_ccorres:
-  "ccorres dc xfdc
-     (\<lambda>s. t = ksCurThread s)
-     ({s. badge_' s = bdg} \<inter> {s. msgInfo_' s = msginfo}
-      \<inter> {s. cur_thread_' s = tcb_ptr_to_ctcb_ptr t})
-     [SKIP]
-     (asUser t (zipWithM_x setRegister
-               [RISCV64_H.badgeRegister, RISCV64_H.msgInfoRegister]
-               [bdg, msginfo]))
-     (Call fastpath_restore_'proc)"
-
 context kernel_m begin
 
 lemma index_xf_for_sequence:
