@@ -528,13 +528,13 @@ lemma ccorres_get_registers:
            obj_at' (\<lambda>tcb. (user_regs o atcbContextGet o tcbArch) tcb ARM_H.capRegister = cptr
                       \<and>   (user_regs o atcbContextGet o tcbArch) tcb ARM_H.msgInfoRegister = msgInfo)
              (ksCurThread s) s) and R)
-     (UNIV \<inter> \<lbrace>\<acute>cptr = cptr\<rbrace> \<inter> \<lbrace>\<acute>msgInfo = msgInfo\<rbrace>) [] m c \<rbrakk>
+     (UNIV \<inter> \<lbrace>\<acute>cptr = cptr\<rbrace> \<inter> \<lbrace>\<acute>msgInfo = msgInfo\<rbrace>) hs m c \<rbrakk>
       \<Longrightarrow>
    ccorres dc xfdc
      (P and Q and ct_in_state' \<top> and R)
      {s. \<exists>v. cslift s (ksCurThread_' (globals s)) = Some v
               \<and> cptr_' s = index (registers_C (tcbContext_C (tcbArch_C v))) (unat Kernel_C.capRegister)
-              \<and> msgInfo_' s = index (registers_C (tcbContext_C (tcbArch_C v))) (unat Kernel_C.msgInfoRegister)} []
+              \<and> msgInfo_' s = index (registers_C (tcbContext_C (tcbArch_C v))) (unat Kernel_C.msgInfoRegister)} hs
      m c"
   apply (rule ccorres_assume_pre)
   apply (clarsimp simp: ct_in_state'_def st_tcb_at'_def)
@@ -566,11 +566,18 @@ lemma callKernel_withFastpath_corres_C:
   apply (rule ccorres_guard_imp2)
    apply (rule ccorres_rhs_assoc)+
    apply (rule ccorres_symb_exec_r)+
+       apply (rule ccorres_Catch)
        apply (rule ccorres_Cond_rhs)
         apply simp
-        apply (ctac add: ccorres_get_registers[OF fastpath_call_ccorres_callKernel])
+        apply (rule ccorres_call_hSkip)
+          apply (rule ccorres_get_registers[OF fastpath_call_ccorres_callKernel])
+         apply simp
+        apply simp
        apply simp
-       apply (ctac add: ccorres_get_registers[OF fastpath_reply_recv_ccorres_callKernel])
+       apply (rule ccorres_call_hSkip)
+         apply (rule ccorres_get_registers[OF fastpath_reply_recv_ccorres_callKernel])
+        apply simp
+       apply simp
       apply vcg
      apply (rule conseqPre, vcg, clarsimp)
     apply vcg

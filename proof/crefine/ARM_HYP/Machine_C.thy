@@ -384,10 +384,12 @@ assumes clearExMonitor_fp_ccorres:
    (Call clearExMonitor_fp_'proc)"
 
 (*
-  @{text slowpath} is an assembly stub that switches execution
-  from the fastpath to the slowpath. Its contract is equivalence
-  to the toplevel slowpath function @{term callKernel} for the
-  @{text SyscallEvent} case.
+  @{text slowpath} is the C function that switches execution from the fastpath
+  to the slowpath. It calls @{text handleSyscall} and then leaves the kernel via
+  @{text restore_user_context}. Its contract is equivalence to the toplevel
+  slowpath function @{term callKernel} for the @{text SyscallEvent} case.
+  This is an assumption about translated C code for now. It is consistent,
+  because the semantics of @{text restore_user_context} is uninterpreted.
 *)
 assumes slowpath_ccorres:
   "ccorres dc xfdc
@@ -397,15 +399,9 @@ assumes slowpath_ccorres:
      (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
 
 (*
-  @{text slowpath} does not return, but uses the regular
-  slowpath kernel exit instead.
-*)
-assumes slowpath_noreturn_spec:
-  "\<Gamma> \<turnstile> UNIV Call slowpath_'proc {},UNIV"
-
-(*
-  @{text fastpath_restore} updates badge and msgInfo registers
-  and returns to the user.
+  @{text fastpath_restore} is a DONT_RETURN assembly exit stub that updates
+  badge and msgInfo registers and returns to the user. It terminates abruptly,
+  and the exception it throws is handled in the ADT framework.
 *)
 assumes fastpath_restore_ccorres:
   "ccorres dc xfdc
