@@ -77,7 +77,8 @@ proof -
   also have Q: "entries_align pde_range_sz (global_pd :: 12 word \<Rightarrow> _)"
     by (clarsimp simp: entries_align_def)
   thus ?thesis using P
-    by (auto simp: init_A_st_def init_kheap_def
+    by (auto simp: init_A_st_def init_kheap_def init_gen_kheap_def init_irq_cnodes_def
+                   init_arch_kheap_def
             elim!: ranE split: if_split_asm)
 qed
 

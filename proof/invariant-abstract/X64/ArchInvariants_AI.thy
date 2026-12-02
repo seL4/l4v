@@ -15,7 +15,7 @@ qualify X64 (in Arch)
 
 (* FIXME: move to spec level *)
 (* global data and code of the kernel, not covered by any cap *)
-consts'
+consts
   kernel_data_refs :: "word64 set"
 
 end_qualify
@@ -3471,6 +3471,12 @@ qed
 (* unused on this architecture *)
 declare is_irq_control_descendant_def[simp]
 declare should_be_arch_parent_of_def[simp]
+
+lemma above_pptr_base_canonical:
+  "pptr_base \<le> p \<Longrightarrow> canonical_address p"
+  unfolding canonical_address_def canonical_address_of_def scast_ucast_mask_compare
+  by (rule disjI2, erule order_trans[rotated])
+     (simp add: pptr_base_def pptrBase_def mask_def)
 
 end
 

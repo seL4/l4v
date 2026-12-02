@@ -19,7 +19,9 @@ text \<open>
 \<close>
 
 lemmas ptr_defs = idle_thread_ptr_def init_irq_node_ptr_def arm_global_pt_ptr_def
-lemmas state_defs = init_A_st_def init_kheap_def init_arch_state_def
+lemmas init_kheap_defs = init_kheap_def init_gen_kheap_def init_irq_cnodes_def init_idle_tcb_def
+                         init_arch_kheap_def
+lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def
                     init_vspace_uses_def ptr_defs global_pt_obj_def
 
 lemma is_tcb_TCB[simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
@@ -287,7 +289,7 @@ lemma init_kheap_obj_addrs_kernel_elf_window:
   "init_kheap p = Some ko \<Longrightarrow> obj_addrs ko p \<subseteq> kernel_elf_window init_A_st"
   using idle_thread_in_kernel_elf_window_init_st global_pt_in_kernel_elf_window_init_st
         irq_node_in_kernel_elf_window_init_st
-  by (fastforce simp: init_kheap_def global_pt_obj_def add_mask_fold pt_bits_def
+  by (fastforce simp: init_kheap_defs global_pt_obj_def add_mask_fold pt_bits_def
                 simp del: atLeastAtMost_iff
                 split: if_split_asm)
 
@@ -301,6 +303,15 @@ lemma dom_init_kheap_kernel_elf_window:
   apply (drule init_kheap_aligned)
   apply (fastforce dest: is_aligned_no_overflow)
   done
+
+lemma init_kheap_global_pt:
+  "init_kheap arm_global_pt_ptr = Some (ArchObj global_pt_obj)"
+  by (simp add: init_kheap_def init_arch_kheap_def)
+
+lemma arm_global_pt_ptr_kernel_elf_window:
+  "arm_global_pt_ptr \<in> kernel_elf_window_range"
+  using dom_init_kheap_kernel_elf_window init_kheap_global_pt
+  by (auto simp: kernel_elf_window_init_st)
 
 lemma pspace_in_kernel_window_init_A_st:
   "pspace_in_kernel_window init_A_st"
@@ -356,7 +367,7 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs valid_arch_idle_def)
   apply (rule conjI, clarsimp simp: only_idle_def pred_tcb_at_def obj_at_def state_defs)
@@ -410,6 +421,21 @@ lemma invs_A:
                    caps_of_state_init_A_st_Null valid_refs_def[unfolded cte_wp_at_caps_of_state])
   done
 
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def arm_global_pt_ptr_def
+                        kernel_elf_base_num)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs)
+  apply (simp add: init_irq_node_ptr_def kernel_elf_base_num)
+  done
 
 end
 
