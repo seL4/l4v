@@ -188,7 +188,7 @@ lemma valid_list_init[Arch_assms, simp]:
 lemma valid_sched_init[Arch_assms, simp]:
   "valid_sched init_A_st"
   apply (simp add: valid_sched_def init_A_st_def ext_init_def)
-  apply (clarsimp simp: init_kheap_def st_tcb_at_kh_def obj_at_kh_def
+  apply (clarsimp simp: init_kheap_defs st_tcb_at_kh_def obj_at_kh_def
                     obj_at_def idle_thread_ptr_def
                     valid_queues_2_def ct_not_in_q_def not_queued_def
                     valid_sched_action_def is_activatable_def init_irq_node_ptr_def

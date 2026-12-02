@@ -22,7 +22,9 @@ text \<open>
 
 lemmas ptr_defs = idle_thread_ptr_def init_irq_node_ptr_def
                   init_global_pml4_def init_global_pdpt_def init_global_pd_def
-lemmas state_defs = init_A_st_def init_kheap_def init_arch_state_def ptr_defs
+lemmas init_kheap_defs = init_kheap_def init_gen_kheap_def init_irq_cnodes_def init_idle_tcb_def
+                         init_arch_kheap_def
+lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def ptr_defs
 
 lemma [simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
 
@@ -296,7 +298,7 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs valid_arch_idle_def)
   apply (rule conjI, clarsimp simp: only_idle_def pred_tcb_at_def obj_at_def state_defs)
