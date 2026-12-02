@@ -1431,7 +1431,7 @@ fun process_decl fname (d:declaration wrap) (e as CSE {senv,...}) = let
 in
   case node d of
     VarDecl (ty,s,storage_specs,iopt,attrs) => let
-      val s = if node s = phantom_state_name then
+      val s = if node s = phantom_state_name orelse node s = global_heap then
                 (Feedback.errorStr'
                      (left s, right s,
                       "Not allowed to use this as a variable name");
@@ -1643,30 +1643,33 @@ in
             NONE => e
           | SOME (fn_modifies slist) => let
               fun doit (varname, e) =
-                  case Symtab.lookup (get_vars e) varname of
-                    NONE => let
-                    in
-                      if varname = phantom_state_name then
-                        add_modification fname PhantomState e
-                      else if varname = ghost_state_name then
-                        add_modification fname GhostState e
-                      else
-                        (Feedback.errorStr'(left fname0, right fname0,
-                                            "MODIFIES spec for function "^fname^
-                                            " mentions non-existent variable "^
-                                            varname);
-                         e)
-                    end
-                  | SOME vis => let
-                    in
-                      case List.find is_global vis of
-                        NONE =>
-                        (Feedback.errorStr'(left fname0, right fname0,
-                                            "MODIFIES spec for function "^fname^
-                                            " mentions non-global variable "^
-                                            varname); e)
-                      | SOME vi => add_modification fname (M vi) e
-                    end
+                  if varname = global_heap then
+                    add_modification fname TheHeap e
+                  else
+                    case Symtab.lookup (get_vars e) varname of
+                      NONE => let
+                      in
+                        if varname = phantom_state_name then
+                          add_modification fname PhantomState e
+                        else if varname = ghost_state_name then
+                          add_modification fname GhostState e
+                        else
+                          (Feedback.errorStr'(left fname0, right fname0,
+                                              "MODIFIES spec for function "^fname^
+                                              " mentions non-existent variable "^
+                                              varname);
+                           e)
+                      end
+                    | SOME vis => let
+                      in
+                        case List.find is_global vis of
+                          NONE =>
+                          (Feedback.errorStr'(left fname0, right fname0,
+                                              "MODIFIES spec for function "^fname^
+                                              " mentions non-global variable "^
+                                              varname); e)
+                        | SOME vi => add_modification fname (M vi) e
+                      end
             in
               if null slist then
                 cse_fupdmodifies
