@@ -201,3 +201,4 @@
   statements.
 - Fix the value of SCHAR_MAX to 8 bit. This affects signed char only.
 - On X64, plain `char` is now signed, matching the x86-64 System V ABI.
+- Allow `t_hrs` in `MODIFIES` annotations to specify that the heap changes.
