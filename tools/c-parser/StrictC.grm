@@ -840,6 +840,7 @@ end
     | SPEC_BEGIN
     | SPEC_END
     | DONT_TRANSLATE
+    | DONT_RETURN
     | STRING_LITERAL of string
     | SPEC_BLOCKEND
     | GCC_ATTRIBUTE
@@ -948,6 +949,8 @@ special_function_spec
                 (wrap(relspec rel_spec, RELSPECleft, right rel_spec))
 | DONT_TRANSLATE
                 (wrap(didnt_translate, DONT_TRANSLATEleft, DONT_TRANSLATEright))
+| DONT_RETURN
+                (wrap(dont_return, DONT_RETURNleft, DONT_RETURNright))
 
 fnspecs
 : ID YCOLON STRING_LITERAL
