@@ -119,7 +119,7 @@ crunch do_machine_op
 
 lemma pspace_in_kernel_window_set_vcpu[wp]:
   "\<lbrace>pspace_in_kernel_window\<rbrace> set_vcpu p vcpu \<lbrace>\<lambda>_.pspace_in_kernel_window\<rbrace>"
-  by (rule pspace_in_kernel_window_atyp_lift, wp+)
+  by (rule pspace_in_kernel_window_atyp_lift_strong; wp)
 
 crunch vcpu_switch
   for pspace_in_kernel_window[wp]: "pspace_in_kernel_window"

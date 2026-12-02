@@ -129,6 +129,19 @@ lemma cacheLineBits_sanity:
   "cacheLineBits \<in> {2..12}"
   by (simp add: cacheLineBits_def Kernel_Config.CONFIG_L1_CACHE_LINE_SIZE_BITS_def)
 
+
+(* physBase conditions *)
+
+(* All addresses in the kernel ELF window must translate to valid physical addresses of the
+   platform. *)
+lemma kernelELFWindow_addrFromKPPtr:
+  "\<lbrakk> kernelELFBase \<le> p; p < kdevBase \<rbrakk> \<Longrightarrow>
+   addrFromKPPtr p \<le> mask pa_bits"
+  unfolding addrFromKPPtr_def kernelELFBaseOffset_def kernelELFBase_def kernelELFPAddrBase_def
+            kdevBase_def pa_bits_def
+  by (simp add: Kernel_Config.physBase_def mask_def split: if_split)
+     unat_arith
+
 end
 
 end

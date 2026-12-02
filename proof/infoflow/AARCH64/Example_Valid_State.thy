@@ -210,10 +210,9 @@ subsubsection \<open>Defining the State\<close>
 definition "ntfn_ptr \<equiv> pptr_base + 0x20"
 
 definition "Low_tcb_ptr \<equiv> pptr_base + 0x800"
-definition "idle_tcb_ptr = pptr_base + 0x1000" (* FIXME IF: change to idle_thread_ptr *)
 definition "High_tcb_ptr = pptr_base + 0x1800"
 
-lemma "arm_global_pt_ptr = pptr_base + 0x2000" using arm_global_pt_ptr_def .
+lemma "arm_global_pt_ptr = kernel_elf_base + 0x2000" using arm_global_pt_ptr_def .
 
 definition "Low_pt_ptr = pptr_base + 0x4000"
 definition "High_pt_ptr = pptr_base + 0x5000"
@@ -243,14 +242,15 @@ definition "High_domain \<equiv> 1 :: domain"
 lemmas s0_ptr_defs =
   Low_pool_ptr_def High_pool_ptr_def Low_cnode_ptr_def High_cnode_ptr_def Silc_cnode_ptr_def
   ntfn_ptr_def Low_pd_ptr_def High_pd_ptr_def Low_pt_ptr_def High_pt_ptr_def
-  Low_tcb_ptr_def High_tcb_ptr_def idle_tcb_ptr_def timer_irq_def Low_prio_def High_prio_def
+  Low_tcb_ptr_def High_tcb_ptr_def idle_thread_ptr_def timer_irq_def Low_prio_def High_prio_def
   Low_time_slice_def Low_domain_def High_domain_def init_irq_node_ptr_def arm_global_pt_ptr_def
   pptr_base_def pptrBase_def canonical_bit_def shared_page_ptr_virt_def
+  kernel_elf_base_def kernelELFBase_def
 
 (* Distinctness proof of kernel pointers. *)
 
 distinct ptrs_distinct[simp]:
-  Low_tcb_ptr High_tcb_ptr idle_tcb_ptr ntfn_ptr init_irq_node_ptr
+  Low_tcb_ptr High_tcb_ptr idle_thread_ptr ntfn_ptr init_irq_node_ptr
   Low_pt_ptr High_pt_ptr shared_page_ptr_virt Low_pd_ptr High_pd_ptr
   Low_cnode_ptr High_cnode_ptr Low_pool_ptr High_pool_ptr
   Silc_cnode_ptr arm_global_pt_ptr
@@ -647,7 +647,7 @@ definition kh0 :: kheap where
           High_pt_ptr    \<mapsto> High_pt,
           Low_tcb_ptr    \<mapsto> Low_tcb,
           High_tcb_ptr   \<mapsto> High_tcb,
-          idle_tcb_ptr   \<mapsto> idle_tcb,
+          idle_thread_ptr   \<mapsto> idle_tcb,
           shared_page_ptr_virt \<mapsto> shared_page,
           arm_global_pt_ptr \<mapsto> ArchObj global_pt_obj)"
 
@@ -729,7 +729,7 @@ lemma irq_node_offs_range_distinct[simp]:
   "High_pt_ptr \<notin> irq_node_offs_range"
   "Low_tcb_ptr \<notin> irq_node_offs_range"
   "High_tcb_ptr \<notin> irq_node_offs_range"
-  "idle_tcb_ptr \<notin> irq_node_offs_range"
+  "idle_thread_ptr \<notin> irq_node_offs_range"
   "arm_global_pt_ptr \<notin> irq_node_offs_range"
   "shared_page_ptr_virt \<notin> irq_node_offs_range"
   by(simp add: irq_node_offs_range_def irq_node_size_def irq_len_val cte_level_bits_def s0_ptr_defs)+
@@ -747,13 +747,13 @@ lemma irq_node_offs_distinct[simp]:
   "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> High_pt_ptr"
   "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> Low_tcb_ptr"
   "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> High_tcb_ptr"
-  "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> idle_tcb_ptr"
+  "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> idle_thread_ptr"
   "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> arm_global_pt_ptr"
   "init_irq_node_ptr + (ucast (irq:: irq) << 5) \<noteq> shared_page_ptr_virt"
   by (simp add:not_inD[symmetric, OF _ irq_node_offs_in_range])+
 
 lemma kh0_dom:
-  "dom kh0 = {shared_page_ptr_virt, arm_global_pt_ptr, idle_tcb_ptr, High_tcb_ptr, Low_tcb_ptr,
+  "dom kh0 = {shared_page_ptr_virt, arm_global_pt_ptr, idle_thread_ptr, High_tcb_ptr, Low_tcb_ptr,
               High_pt_ptr, Low_pt_ptr, High_pd_ptr, Low_pd_ptr, ntfn_ptr,
               Silc_cnode_ptr, High_pool_ptr, Low_pool_ptr, High_cnode_ptr, Low_cnode_ptr} \<union>
              irq_node_offs_range"
@@ -771,7 +771,7 @@ lemma kh0_SomeD:
   "kh0 x = Some y \<Longrightarrow>
         x = shared_page_ptr_virt \<and> y = shared_page \<or>
         x = arm_global_pt_ptr \<and> y = ArchObj global_pt_obj \<or>
-        x = idle_tcb_ptr \<and> y = idle_tcb \<or>
+        x = idle_thread_ptr \<and> y = idle_tcb \<or>
         x = High_tcb_ptr \<and> y = High_tcb \<or>
         x = Low_tcb_ptr \<and> y = Low_tcb \<or>
         x = High_pt_ptr \<and> y = High_pt \<or>
@@ -813,6 +813,7 @@ definition machine_state0 :: "machine_state" where
 definition init_vspace_uses :: "vspace_ref \<Rightarrow> arm_vspace_region_use" where
   "init_vspace_uses p \<equiv>
      if p \<in> kernel_window_range then ArmVSpaceKernelWindow
+     else if p \<in> kernel_elf_window_range then ArmVSpaceKernelELFWindow
      else ArmVSpaceInvalidRegion"
 
 definition max_numlistregs :: nat where
@@ -839,7 +840,7 @@ definition s0_internal :: "det_ext state" where
      is_original_cap = (\<lambda>_. False) ((Low_tcb_ptr, tcb_cnode_index 2) := True,
                                     (High_tcb_ptr, tcb_cnode_index 2) := True),
      cur_thread = Low_tcb_ptr,
-     idle_thread = idle_tcb_ptr,
+     idle_thread = idle_thread_ptr,
      scheduler_action = resume_cur_thread,
      domain_list = [(0, 10), (1, 10), (0, 0)],
      domain_index = 0,
@@ -858,7 +859,7 @@ lemma kh_s0_def:
   "(kheap s0_internal x = Some y) = (
         x = shared_page_ptr_virt \<and> y = shared_page \<or>
         x = arm_global_pt_ptr \<and> y = ArchObj global_pt_obj \<or>
-        x = idle_tcb_ptr \<and> y = idle_tcb \<or>
+        x = idle_thread_ptr \<and> y = idle_tcb \<or>
         x = High_tcb_ptr \<and> y = High_tcb \<or>
         x = Low_tcb_ptr \<and> y = Low_tcb \<or>
         x = High_pt_ptr \<and> y = High_pt \<or>
@@ -897,7 +898,7 @@ definition Sys1AgentMap :: "(auth_graph_label subject_label) agent_map" where
     High_pt_ptr := partition_label High,
     Low_tcb_ptr := partition_label Low,
     High_tcb_ptr := partition_label High,
-    idle_tcb_ptr := partition_label Low)"
+    idle_thread_ptr := partition_label Low)"
 
 lemma Sys1AgentMap_simps:
   "Sys1AgentMap Low_cnode_ptr = partition_label Low"
@@ -912,7 +913,7 @@ lemma Sys1AgentMap_simps:
   "Sys1AgentMap High_pt_ptr = partition_label High"
   "Sys1AgentMap Low_tcb_ptr = partition_label Low"
   "Sys1AgentMap High_tcb_ptr = partition_label High"
-  "Sys1AgentMap idle_tcb_ptr = partition_label Low"
+  "Sys1AgentMap idle_thread_ptr = partition_label Low"
   "\<And>p. p \<in> ptr_range shared_page_ptr_virt (pageBitsForSize shared_page_size)
          \<Longrightarrow> Sys1AgentMap p = partition_label Low"
   unfolding Sys1AgentMap_def
@@ -1002,7 +1003,7 @@ lemma s0_caps_of_state :
 lemma tcb_states_of_state_s0:
   "tcb_states_of_state s0_internal = [High_tcb_ptr \<mapsto> thread_state.BlockedOnNotification ntfn_ptr,
                                       Low_tcb_ptr \<mapsto> thread_state.Running,
-                                      idle_tcb_ptr \<mapsto> thread_state.IdleThreadState ]"
+                                      idle_thread_ptr \<mapsto> thread_state.IdleThreadState ]"
   unfolding s0_internal_def tcb_states_of_state_def
   by (auto simp: get_tcb_def kh0_def kh0_obj_def)
 
@@ -1027,7 +1028,7 @@ lemma Sys1_pas_wellformed:
 lemma domains_of_state_s0[simp]:
   "domains_of_state s0_internal = {(High_tcb_ptr, High_domain),
                                    (Low_tcb_ptr, Low_domain),
-                                   (idle_tcb_ptr, default_domain)}"
+                                   (idle_thread_ptr, default_domain)}"
   apply (rule equalityI)
    apply (rule subsetI)
    apply clarsimp
@@ -1209,7 +1210,10 @@ lemma Sys1_pas_refined:
   apply (intro conjI)
        apply (simp add: Sys1_pas_wellformed)
       apply (clarsimp simp: irq_map_wellformed_aux_def s0_internal_def Sys1AgentMap_def Sys1PAS_def)
-      apply (clarsimp simp: s0_ptr_defs ptr_range_def ptTranslationBits_def pageBits_def cte_level_bits_def)
+      apply (clarsimp simp: s0_ptr_defs ptr_range_def ptTranslationBits_def pageBits_def
+                            cte_level_bits_def shared_page_size_def
+                      split: if_splits)
+       apply word_bitwise
       apply word_bitwise
      apply (clarsimp simp: tcb_domain_map_wellformed_aux_def minBound_word High_domain_def Low_domain_def
                            Sys1PAS_def Sys1AgentMap_def default_domain_def)
@@ -1410,7 +1414,7 @@ lemma valid_obj_s0[simp]:
   "valid_obj High_pt_ptr         High_pt        s0_internal"
   "valid_obj Low_tcb_ptr         Low_tcb        s0_internal"
   "valid_obj High_tcb_ptr        High_tcb       s0_internal"
-  "valid_obj idle_tcb_ptr        idle_tcb       s0_internal"
+  "valid_obj idle_thread_ptr     idle_tcb       s0_internal"
   "valid_obj arm_global_pt_ptr (ArchObj global_pt_obj) s0_internal"
   "valid_obj shared_page_ptr_virt shared_page s0_internal"
                 apply (simp_all add: valid_obj_def kh0_obj_def)
@@ -1444,27 +1448,26 @@ lemma pspace_aligned_s0:
 
 interpretation abs: sorted_addrs obj_bits .
 
+(* Addresses in ascending order, first kernel window, then kernel ELF window. *)
 definition kh0_addrs :: "obj_ref list" where
   "kh0_addrs = [
      ntfn_ptr,
      Low_tcb_ptr,
-     idle_tcb_ptr,
      High_tcb_ptr,
-     arm_global_pt_ptr,
      Low_pt_ptr,
      High_pt_ptr,
      Low_pd_ptr,
      High_pd_ptr,
      Low_pool_ptr,
-     High_pool_ptr
-   ] @
-   aligned_offsets init_irq_node_ptr (irq_len + cte_level_bits) cte_level_bits @
-   [
+     High_pool_ptr,
      Low_cnode_ptr,
      High_cnode_ptr,
      Silc_cnode_ptr,
-     shared_page_ptr_virt
-   ]"
+     shared_page_ptr_virt,
+     idle_thread_ptr,
+     arm_global_pt_ptr
+   ] @
+   aligned_offsets init_irq_node_ptr (irq_len + cte_level_bits) cte_level_bits"
 
 lemma pspace_aligned_obj_aligned:
   "\<lbrakk> pspace_aligned s; set addrs = dom (kheap s) \<rbrakk> \<Longrightarrow>
@@ -1476,18 +1479,18 @@ lemma init_irq_node_ptr_less_size_eq_le_mask:
   "(x < init_irq_node_ptr + irq_node_size) =
    (x \<le> init_irq_node_ptr + mask (irq_len + cte_level_bits))"
   apply (simp add: init_irq_node_ptr_def irq_node_size_def irq_len_val cte_level_bits_def mask_def
-                   pptr_base_def pptrBase_def canonical_bit_def)
+                   kernel_elf_base_num)
   apply unat_arith
   done
 
 lemma is_aligned_init_irq_node_ptr[simp]:
   "is_aligned init_irq_node_ptr (irq_len + cte_level_bits)"
-  by (simp add: init_irq_node_ptr_def cte_level_bits_def pptr_base_def pptrBase_def irq_len_val
+  by (simp add: init_irq_node_ptr_def cte_level_bits_def kernel_elf_base_num irq_len_val
                 is_aligned_def)
 
 lemma is_aligned_init_irq_node_ptr_cte[simp]:
   "is_aligned init_irq_node_ptr cte_level_bits"
-  by (simp add: init_irq_node_ptr_def cte_level_bits_def pptr_base_def pptrBase_def is_aligned_def)
+  by (simp add: init_irq_node_ptr_def cte_level_bits_def kernel_elf_base_num is_aligned_def)
 
 lemma aligned_offsets_irq_node_offs_range:
   "set (aligned_offsets init_irq_node_ptr (irq_len + cte_level_bits) cte_level_bits) =
@@ -1513,10 +1516,11 @@ lemma irq_node_size_bounded[simplified, simp]:
 
 lemma obj_spaced_kh0H_addrs:
   "abs.obj_spaced kh0 kh0_addrs"
-  apply (simp add: kh0_addrs_def abs.obj_spaced_cons_aligned_offsets abs.obj_spaced_append
-                   abs.last_aligned_offests_plus_mask  abs.aligned_offsets_obj_spaced)
+  apply (simp add: kh0_addrs_def abs.aligned_offsets_obj_spaced
+                   abs.obj_spaced_cons_aligned_offsets[where xs="[]", simplified])
   apply (simp add: abs.align_of_def kh0_def)
-  apply (simp add: kh0_obj_def bit_simps cte_level_bits_def mask_def s0_ptr_defs irq_len_val)
+  apply (simp add: kh0_obj_def bit_simps cte_level_bits_def mask_def s0_ptr_defs
+                   shared_page_size_def)
   done
 
 lemma dom_eq_kh0H_addrs:
@@ -1689,21 +1693,12 @@ lemma valid_global_refs_s0[simp]:
 
 
 lemma valid_uses_init_A_st[simp]: "valid_uses_2 init_vspace_uses"
-proof -
-  have "\<And>p. p < pptrTop \<Longrightarrow> canonical_address p"
-    by (simp add: canonical_address_range canonical_bit_def mask_def pptrTop_def
-                  word_le_nat_alt word_less_nat_alt)
-  moreover
-  have "pptr_base < pptrTop"
-    by (simp add: pptrTop_def pptr_base_def pptrBase_def)
-  moreover
-  have "pptrTop < kdev_base"
-    by (simp add: kdev_base_def kdevBase_def pptrTop_def)
-  ultimately
-  show ?thesis
-    unfolding valid_uses_2_def init_vspace_uses_def window_defs
-    by (auto simp: kernel_window_range_def)
-qed
+  unfolding valid_uses_2_def init_vspace_uses_def window_defs
+  using kernel_window_range_elf_window_range_disjoint pptr_base_in_kernel_window_range
+        kernel_window_ranges_not_kdev kernel_window_ranges_canonical
+  apply clarsimp
+  apply blast
+  done
 
 lemma valid_arch_state_s0[simp]:
   "valid_arch_state s0_internal"
@@ -2004,19 +1999,69 @@ lemma valid_global_pd_mappings_s0[simp]:
   "valid_global_vspace_mappings s0_internal"
   unfolding valid_global_vspace_mappings_def by simp
 
+lemma kernel_window_s0:
+  "kernel_window s0_internal = kernel_window_range"
+  by (auto simp: kernel_window_def init_vspace_uses_def s0_internal_def arch_state0_def)
+
+lemma kernel_elf_window_s0:
+  "kernel_elf_window s0_internal = kernel_elf_window_range"
+  using kernel_window_range_elf_window_range_disjoint
+  by (auto simp: kernel_elf_window_def init_vspace_uses_def s0_internal_def arch_state0_def)
+
+lemma global_refs_s0:
+  "global_refs s0_internal = {idle_thread_ptr, arm_global_pt_ptr} \<union> irq_node_offs_range"
+  by (auto simp: global_refs_def s0_internal_def arch_state0_def irq_node_offs_in_range
+           dest: irq_node_offs_range_correct)
+
+lemma irq_node_offs_range_kernel_elf_window:
+  assumes "p \<in> irq_node_offs_range"
+  shows "mask_range p cte_level_bits \<subseteq> kernel_elf_window_range"
+  using assms irq_node_in_kernel_elf_window_init_st
+  by (fastforce dest!: irq_node_offs_range_correct
+                simp: kernel_elf_window_init_st cte_level_bits_def
+                simp del: atLeastatMost_subset_iff)
+
+lemma kheap_s0_internal:
+  "kheap s0_internal = kh0"
+  by (simp add: s0_internal_def)
+
+lemma kh0_obj_addrs:
+  "kh0 p = Some ko \<Longrightarrow>
+   obj_addrs ko p \<subseteq>
+     (if p \<in> global_refs s0_internal then kernel_elf_window_range else kernel_window_range)"
+  by (drule kh0_SomeD, elim disjE conjE;
+      simp add: global_refs_s0 irq_node_offs_range_kernel_elf_window add_mask_fold
+           del: atLeastatMost_subset_iff)
+     (simp_all add: s0_ptr_defs kh0_obj_def bit_simps cte_level_bits_def shared_page_size_def
+                    mask_def pptrTop_def kdev_base_num kernel_window_range_def
+                    kernel_elf_window_range_def atLeastAtMost_subseteq_atLeastLessThan_iff)
+
+lemmas kh0_aligned = pspace_alignedD[OF _ pspace_aligned_s0, unfolded kheap_s0_internal]
+
+lemma kh0_dom_window:
+  "kh0 p = Some ko \<Longrightarrow>
+   p \<in> (if p \<in> global_refs s0_internal then kernel_elf_window_range else kernel_window_range)"
+  apply (frule kh0_obj_addrs)
+  apply (drule kh0_aligned)
+  apply (fastforce dest: is_aligned_no_overflow split: if_split_asm)
+  done
+
+lemma irq_node_offs_range_subset_kernel_elf_window:
+  "irq_node_offs_range \<subseteq> kernel_elf_window_range"
+  using irq_node_offs_range_kernel_elf_window is_aligned_no_overflow_mask
+  by (fastforce simp: irq_node_offs_range_def cte_level_bits_def)
+
+lemma global_refs_s0_kernel_elf_window:
+  "global_refs s0_internal \<subseteq> kernel_elf_window_range"
+  using irq_node_offs_range_subset_kernel_elf_window
+  by (simp add: global_refs_s0 kernel_elf_window_range_def s0_ptr_defs kdev_base_num)
+
 lemma pspace_in_kernel_window_s0[simp]:
   "pspace_in_kernel_window s0_internal"
-  apply (clarsimp simp: pspace_in_kernel_window_def kernel_window_def kernel_window_range_def
-                        init_vspace_uses_def s0_internal_def arch_state0_def)
-  apply (drule kh0_SomeD)
-  apply (auto simp: s0_ptr_defs kh0_obj_def pageBits_def ptTranslationBits_def pptrTop_def table_size_def
-                    pte_bits_def word_size_bits_def cte_level_bits_def shared_page_size_def
-             dest!: irq_node_offs_range_correct
-              elim: dual_order.trans dual_order.strict_trans2[rotated])
-   apply word_bitwise
-   apply clarsimp
-  apply word_bitwise
-  apply clarsimp
+  unfolding pspace_in_kernel_window_def kernel_window_s0 kernel_elf_window_s0
+  using kernel_window_range_elf_window_range_disjoint
+  apply (simp add: kheap_s0_internal global_refs_s0_kernel_elf_window)
+  apply (fastforce dest: kh0_obj_addrs kh0_dom_window split: if_split_asm)
   done
 
 lemma cap_refs_in_kernel_window_s0[simp]:
@@ -2057,8 +2102,7 @@ lemma valid_sched_s0[simp]:
                           kh0_obj_def s0_ptr_defs)
    apply (clarsimp simp: const_def valid_blocked_def st_tcb_at_kh_def obj_at_kh_def obj_at_def
                          kh0_def kh0_obj_def split: if_split_asm)
-  apply (clarsimp simp: valid_idle_etcb_def etcb_at'_def etcbs_of'_def kh0_def kh0_obj_def s0_ptr_defs
-                        idle_thread_ptr_def)
+  apply (clarsimp simp: valid_idle_etcb_def etcb_at'_def etcbs_of'_def kh0_def kh0_obj_def s0_ptr_defs)
   done
 
 lemma respects_device_trivial:
