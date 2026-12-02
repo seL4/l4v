@@ -92,6 +92,7 @@ fun fnspec_serial (fnspec s) = Nm ("fnspec", [Q (node s)])
   | fnspec_serial (relspec s) = Nm ("relspec", [Q (node s)])
   | fnspec_serial (fn_modifies ss) = Nm ("fn_modifies", map Q ss)
   | fnspec_serial didnt_translate = Nm ("DONT_TRANSLATE", [])
+  | fnspec_serial dont_return = Nm ("DONT_RETURN", [])
   | fnspec_serial (gcc_attribs atts)
     = Nm ("gcc_attribs", map gcc_att_serial atts)
 

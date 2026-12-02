@@ -90,6 +90,7 @@ fun mk_fninfo thy csenv includeP decllist : fninfo list = let
                                   [(mgoal, [])])])]
         end
       | didnt_translate => []
+      | dont_return => []
       | gcc_attribs _ => []
       | relspec _ => [] (* fixme *)
   fun parse_specs fname fspecs =
@@ -290,7 +291,14 @@ fun mkSpecFunction thy gloc cse styargs (f : fninfo) = let
     $ mod_pred $ ext_rel
   end
   val fbody =
-    if null otherspecs then
+    if ProgramAnalysis.is_exit_stub cse fname then
+      (* For DONT_RETURN add THROW to end the execution of the C program. We
+         check in program_analysis that no caller can catch this exception. We
+         also check that DONT_RETURN functions have no FNSPEC, so the combination
+         of DONT_RETURN and DONT_TRANSLATE is the only check needed for emitting
+         THROW. *)
+      list_mk_seq [extern_body (), mk_throw_t styargs]
+    else if null otherspecs then
       extern_body ()
     else
       let
