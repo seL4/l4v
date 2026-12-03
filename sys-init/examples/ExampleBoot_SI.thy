@@ -360,7 +360,7 @@ lemma example_get_frame_caps:
           split: option.splits if_splits)
 
 lemma example_si_irq_nodes:
-  "si_irq_nodes example_spec = \<box>"
+  "si_irq_nodes example_spec t = \<box>"
   by (simp add: si_irq_nodes_def)
 
 lemma example_frame_duplicates_empty:
@@ -373,7 +373,7 @@ lemma example_t_valid:
                   (=) (aligned_allocations example_spec
                          (Min (available_range (cap_of (example_untyped_map parent)))) children))
                example_derivations) \<and>*
-    (=) (cdl_irq_map example_spec)) example_t"
+    irq_node_map example_spec) example_t"
   apply (simp add: example_derivations_def example_untyped_map_paddr example_ut_cap_def
                    example_ut_range_Min example_t_def[symmetric])
   apply (rule sep_conjI[where x=example_t and y="\<lambda>_. None"];
