@@ -264,4 +264,44 @@ proof -
        (auto simp: ids slots dest!: pool_slots intro: sep_any_map_c_restrictI)
 qed
 
+(* The part of the heap that si_irq_nodes describes. *)
+definition si_irq_nodes_footprint ::
+  "cdl_state \<Rightarrow> (cdl_object_id \<Rightarrow> cdl_object_id option) \<Rightarrow> (cdl_object_id \<times> cdl_component_id) set"
+  where
+  "si_irq_nodes_footprint spec t \<equiv>
+     \<Union>irq \<in> used_irqs spec. {the (t (cdl_irq_node spec irq))} \<times> UNIV"
+
+lemma si_irq_nodes_restrictI:
+  assumes irqs:
+    "\<And>irq. irq \<in> used_irqs spec \<Longrightarrow> cdl_irq_node s irq = the (t (cdl_irq_node spec irq))"
+  assumes nodes:
+    "\<And>irq. irq \<in> used_irqs spec \<Longrightarrow>
+           cdl_objects s (the (t (cdl_irq_node spec irq))) = Some (IRQNode empty_irq_node)"
+  assumes inj:
+    "inj_on (\<lambda>irq. the (t (cdl_irq_node spec irq))) (used_irqs spec)"
+  shows
+    "si_irq_nodes spec t
+       (sep_state_restrict (si_irq_nodes_footprint spec t) (used_irqs spec)
+                           (sep_state_projection s))"
+proof -
+  have "si_irq_nodes spec t
+          (sep_state_restrict
+             (\<Union>irq \<in> used_irqs spec. {the (t (cdl_irq_node spec irq))} \<times> UNIV)
+             (\<Union>irq \<in> used_irqs spec. {irq})
+             (sep_state_projection s))"
+    unfolding si_irq_nodes_def
+    apply (rule sep_map_set_conj_restrictI)
+      apply simp
+     apply (rule sep_conj_restrictI[where A="{}" and J="{}", simplified])
+      apply (rule sep_map_irq_restrictI)
+      apply (erule irqs)
+     apply (rule sep_map_o_restrictI[OF _ refl])
+     apply (erule nodes)
+    using inj
+    apply (auto dest: inj_onD)
+    done
+  then show ?thesis
+    by (simp add: si_irq_nodes_footprint_def)
+qed
+
 end

@@ -29,3 +29,4 @@ session SysInitExamples in "examples" = SysInit +
     ExampleSpec_SI
     ExampleSpecIRQ_SI
     ExampleBoot_SI
+    ExampleBootIRQ_SI
