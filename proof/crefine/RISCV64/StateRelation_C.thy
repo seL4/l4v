@@ -493,10 +493,12 @@ lemma refill_buffer_relation_size_eq:
 
 definition creply_relation :: "Structures_H.reply \<Rightarrow> reply_C \<Rightarrow> bool" where
   "creply_relation areply creply \<equiv>
-       option_to_ctcb_ptr (replyTCB areply) = replyTCB_C creply
+     let reply_tcb = reply_tcb_lift (replyTCB_C creply) in
+       option_to_ctcb_ptr (replyTCB areply) = tcb_Ptr (replyTCBPtr_CL reply_tcb)
      \<and> option_to_ptr (replySC areply) = replySC_C creply
      \<and> option_to_ptr (replyPrev areply) = replyPrev_C creply
-     \<and> option_to_ptr (replyNext areply) = replyNext_C creply"
+     \<and> option_to_ptr (replyNext areply) = replyNext_C creply
+     \<and> from_bool (replyCanGrant areply) = replyCanGrant_CL reply_tcb"
 
 definition epstate_to_C :: "epstate \<Rightarrow> machine_word" where
   "epstate_to_C state \<equiv>
