@@ -1902,10 +1902,9 @@ lemma setObject_noop_rewrite:
   apply (fastforce simp: obj_at'_def)
   done
 
-lemma no_ofail_readyObject:
+lemma no_ofail_readObject:
   "no_ofail (obj_at' (P::'a::pspace_storable \<Rightarrow> bool) p) (readObject p :: 'a kernel_r)"
-  apply (clarsimp simp: readObject_def obj_at'_def RISCV64_H.fromPPtr_def (* FIXME: arch split *)
-                        obind_def omonad_defs split_def no_ofail_def)
+  apply (clarsimp simp: readObject_def obj_at'_def obind_def omonad_defs split_def no_ofail_def)
   apply (erule (1) ps_clear_lookupAround2, simp+)
    apply (blast intro: is_aligned_no_overflow)
   apply (clarsimp split: option.splits)
@@ -1925,7 +1924,7 @@ lemma no_fail_getObject:
   "no_fail (obj_at' (P::'a::pspace_storable \<Rightarrow> bool) p) (getObject p::'a kernel)"
   apply (clarsimp simp: getObject_def)
   apply (rule no_ofail_gets_the)
-  apply (rule no_ofail_readyObject)
+  apply (rule no_ofail_readObject)
   done
 
 lemma getObject_return_rewrite:
@@ -4590,5 +4589,11 @@ lemma aligned_distinct_ko_at'I:
   using assms by (fastforce dest!: pspace_distinct_cross simp: pspace_relation_pspace_bounded'[OF p])+
 
 end
+
+locale KHeap_R_2 = KHeap_R +
+  assumes setEndpoint_valid_arch'[wp]:
+    "\<And>p ko. setEndpoint p ko \<lbrace>valid_arch_state'\<rbrace>"
+  assumes setNotification_valid_arch'[wp]:
+    "\<And>p ko. setNotification p ko \<lbrace>valid_arch_state'\<rbrace>"
 
 end

@@ -2002,13 +2002,18 @@ lemma data_at_orth:
   apply (clarsimp simp: data_at_def obj_at_def a_type_def)
   apply (case_tac "kheap s p", simp)
   apply (rename_tac ko)
-  by (case_tac ko;
-      auto simp: is_ep_def is_ntfn_def is_cap_table_def is_tcb_def is_reply is_sc_obj)
+  by (case_tac ko; auto simp: is_obj_defs)
 
 lemma data_at_frame_cap:
   "\<lbrakk>data_at sz p s; valid_cap cap s; p \<in> obj_refs cap\<rbrakk> \<Longrightarrow> is_frame_cap cap"
   by (cases cap; clarsimp simp: is_frame_cap_def valid_cap_def valid_arch_cap_ref_def data_at_orth
                          split: option.splits arch_cap.splits)
+
+lemma vcpu_at_vcpu_cap:
+  "\<lbrakk>vcpu_at p s; valid_cap cap s; p \<in> obj_refs cap\<rbrakk> \<Longrightarrow> is_vcpu_cap cap"
+  by (cases cap;
+      clarsimp simp: is_vcpu_cap_def valid_cap_def valid_arch_cap_ref_def obj_at_def is_obj_defs
+              split: option.splits arch_cap.splits if_splits)
 
 lemma perform_pg_inv_get_addr[wp]:
   "\<lbrace>invs and valid_page_inv (PageGetAddr ptr)\<rbrace> perform_pg_inv_get_addr ptr \<lbrace>\<lambda>_. invs\<rbrace>"

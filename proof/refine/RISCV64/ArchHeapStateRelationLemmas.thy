@@ -440,12 +440,11 @@ lemma pspace_relation_heap_pspace_relation[Arch_assms]:
 
 lemma data_pages_relation_lift_rcorres:
   "\<lbrakk>\<And>s'. no_fail (\<lambda>s. Q s s') f; empty_fail f;
-    \<And>P s'. \<lbrace>\<lambda>s. P (aobjs_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (aobjs_of s)\<rbrace>;
-    \<And>P s. \<lbrace>\<lambda>s'. P (aobjs_of' s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (aobjs_of' s')\<rbrace>;
+    \<And>P s'. \<lbrace>\<lambda>s. P (pages_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (pages_of s)\<rbrace>;
     \<And>P s. \<lbrace>\<lambda>s'. P (userDataDevice_at s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (userDataDevice_at s')\<rbrace>;
     \<And>P s. \<lbrace>\<lambda>s'. P (userData_at s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (userData_at s')\<rbrace>\<rbrakk>
    \<Longrightarrow> rcorres (\<lambda>s s'. data_pages_relation s s' \<and> Q s s') f  f' (\<lambda>_ _. data_pages_relation)"
-   apply (rule rcorres_lift_abs[where p=aobjs_of])
+   apply (rule rcorres_lift_abs[where p=pages_of])
    apply (rule rcorres_lift_conc)
     apply (rule rcorres_prop_fwd)
       apply (fastforce intro: no_fail_pre)
@@ -457,20 +456,20 @@ lemma data_pages_relation_lift_rcorres:
 
 lemma ptes_relation_lift_rcorres:
   "\<lbrakk>\<And>s'. no_fail (\<lambda>s. Q s s') f; empty_fail f;
-    \<And>P s'. \<lbrace>\<lambda>s. P (aobjs_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (aobjs_of s)\<rbrace>;
-    \<And>P s. \<lbrace>\<lambda>s'. P (aobjs_of' s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (aobjs_of' s')\<rbrace>\<rbrakk>
+    \<And>P s'. \<lbrace>\<lambda>s. P (pts_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (pts_of s)\<rbrace>;
+    \<And>P s. \<lbrace>\<lambda>s'. P (ptes_of' s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (ptes_of' s')\<rbrace>\<rbrakk>
    \<Longrightarrow> rcorres (\<lambda>s s'. ptes_relation s s' \<and> Q s s') f  f' (\<lambda>_ _. ptes_relation)"
-  apply (rule rcorres_lift_abs[where p=aobjs_of])
+  apply (rule rcorres_lift_abs[where p=pts_of])
    apply (rule rcorres_lift_conc)
     apply (rule rcorres_prop_fwd)
      by (fastforce intro: no_fail_pre hoare_weaken_pre)+
 
 lemma asid_pools_relation_lift_rcorres:
   "\<lbrakk>\<And>s'. no_fail (\<lambda>s. Q s s') f; empty_fail f;
-    \<And>P s'. \<lbrace>\<lambda>s. P (aobjs_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (aobjs_of s)\<rbrace>;
-    \<And>P s. \<lbrace>\<lambda>s'. P (aobjs_of' s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (aobjs_of' s')\<rbrace>\<rbrakk>
+    \<And>P s'. \<lbrace>\<lambda>s. P (asid_pools_of s) \<and> Q s s'\<rbrace> f \<lbrace>\<lambda>_ s. P (asid_pools_of s)\<rbrace>;
+    \<And>P s. \<lbrace>\<lambda>s'. P (asid_pools_of' s') \<and> Q s s'\<rbrace> f' \<lbrace>\<lambda>_ s'. P (asid_pools_of' s')\<rbrace>\<rbrakk>
    \<Longrightarrow> rcorres (\<lambda>s s'. asid_pools_relation s s' \<and> Q s s') f  f' (\<lambda>_ _. asid_pools_relation)"
-  apply (rule rcorres_lift_abs[where p=aobjs_of])
+  apply (rule rcorres_lift_abs[where p=asid_pools_of])
    apply (rule rcorres_lift_conc)
     apply (rule rcorres_prop_fwd)
       by (fastforce intro: no_fail_pre hoare_weaken_pre)+

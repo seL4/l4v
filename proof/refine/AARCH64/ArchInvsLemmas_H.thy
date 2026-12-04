@@ -25,7 +25,9 @@ lemmas wordRadix_def' = wordRadix_def[simplified]
 lemma wordSizeCase_simp[simp]: "wordSizeCase a b = b"
   by (simp add: wordSizeCase_def wordBits_def word_size)
 
-lemmas objBits_defs = tcbBlockSizeBits_def epSizeBits_def ntfnSizeBits_def cteSizeBits_def
+lemmas objBits_defs =
+  tcbBlockSizeBits_def epSizeBits_def ntfnSizeBits_def cteSizeBits_def replySizeBits_def
+  minSchedContextBits_def
 lemmas untypedBits_defs = minUntypedSizeBits_def maxUntypedSizeBits_def
 lemmas objBits_simps = objBits_def objBitsKO_def word_size_def archObjSize_def
 lemmas objBits_simps' = objBits_simps objBits_defs
@@ -40,7 +42,7 @@ lemma valid_cap'_pspaceI[Arch_assms]:
   by (cases cap)
      (auto intro: obj_at'_pspaceI[rotated]
                   cte_wp_at'_pspaceI valid_untyped'_pspaceI
-                  typ_at'_pspaceI[rotated] frame_at'_pspaceI[rotated]
+                  typ_at'_pspaceI[rotated] sc_at'_n_pspaceI[rotated] frame_at'_pspaceI[rotated]
             simp: vspace_table_at'_defs valid_arch_cap'_def valid_arch_cap_ref'_def
            split: arch_capability.split zombie_type.split option.splits)
 
@@ -48,9 +50,9 @@ lemma valid_obj'_pspaceI[Arch_assms]:
   "valid_obj' obj s \<Longrightarrow> ksPSpace s = ksPSpace s' \<Longrightarrow> valid_obj' obj s'"
   unfolding valid_obj'_def
   by (cases obj)
-     (auto simp: valid_ep'_def valid_ntfn'_def valid_tcb'_def valid_cte'_def
-                 valid_tcb_state'_def valid_bound_tcb'_def
-                 valid_bound_ntfn'_def valid_arch_tcb'_def
+     (auto simp: valid_ntfn'_def valid_tcb'_def valid_cte'_def
+                 valid_bound_obj'_def valid_sched_context'_def valid_reply'_def
+                 valid_arch_tcb'_def
            split: Structures_H.endpoint.splits Structures_H.notification.splits
                   Structures_H.thread_state.splits ntfn.splits option.splits
            intro: obj_at'_pspaceI valid_cap'_pspaceI typ_at'_pspaceI)
@@ -156,9 +158,9 @@ clear_named_theorems Arch_assms (* accumulate assumptions for Invariants_H_cte_a
 (* 0 case already covered by tcb_cte_cases_simps' *)
 lemma raw_tcb_cte_cases_simps:
   "tcb_cte_cases 32 = Some (tcbVTable, tcbVTable_update)"
-  "tcb_cte_cases 64 = Some (tcbReply, tcbReply_update)"
-  "tcb_cte_cases 96 = Some (tcbCaller, tcbCaller_update)"
-  "tcb_cte_cases 128 = Some (tcbIPCBufferFrame, tcbIPCBufferFrame_update)"
+  "tcb_cte_cases 64 = Some (tcbIPCBufferFrame, tcbIPCBufferFrame_update)"
+  "tcb_cte_cases 96 = Some (tcbFaultHandler, tcbFaultHandler_update)"
+  "tcb_cte_cases 128 = Some (tcbTimeoutHandler, tcbTimeoutHandler_update)"
   by (simp add: tcb_cte_cases_def cteSizeBits_def)+
 
 lemma cte_wp_at_cases'[Arch_assms]:
@@ -170,32 +172,28 @@ lemma cte_wp_at_cases'[Arch_assms]:
   (is "?LHS = ?RHS")
   supply raw_tcb_cte_cases_simps[simp]
   apply (rule iffI)
-   apply (clarsimp simp: cte_wp_at'_def split_def
-                         getObject_def bind_def simpler_gets_def
+   apply (clarsimp simp: cte_wp_at'_def gets_the_def readObject_def
+                         getObject_def bind_def simpler_gets_def omonad_defs
                          assert_opt_def return_def fail_def
-                  split: option.splits
+                  split: option.splits dest!: prod_injects
                     del: disjCI)
-   apply (clarsimp simp: loadObject_cte typeError_def alignError_def
+   apply (clarsimp simp: loadObject_cte read_typeError_def split_def
                          fail_def return_def objBits_simps'
-                         is_aligned_mask[symmetric] alignCheck_def
+                         is_aligned_mask[symmetric]
                          tcbVTableSlot_def field_simps tcbCTableSlot_def
-                         tcbReplySlot_def tcbCallerSlot_def
                          tcbIPCBufferSlot_def
-                         lookupAround2_char1
+                         tcbFaultHandlerSlot_def tcbTimeoutHandlerSlot_def
+                         lookupAround2_char1 omonad_defs
                          cte_level_bits_def Ball_def
-                         unless_def when_def bind_def
+                         unless_def when_def bind_def alignError_def alignCheck_def
                   split: kernel_object.splits if_split_asm option.splits
                     del: disjCI)
-        apply (subst(asm) in_magnitude_check3, simp+,
-               simp split: if_split_asm, (rule disjI2)?, intro exI, rule conjI,
-               erule rsubst[where P="\<lambda>x. ksPSpace s x = v" for s v],
-               fastforce simp add: field_simps, simp)+
-   apply (subst(asm) in_magnitude_check3, simp+)
-   apply (simp split: if_split_asm
-                add: )
+       apply (rule disjI2)
+       apply (fastforce simp: field_simps elim: rsubst[where P="\<lambda>x. ksPSpace s x = v" for s v])+
   apply (simp add: cte_wp_at'_def getObject_def split_def
                    bind_def simpler_gets_def return_def
                    assert_opt_def fail_def objBits_defs
+                   readObject_def omonad_defs obind_def gets_the_def
             split: option.splits)
   apply (elim disjE conjE exE)
    apply (erule(1) ps_clear_lookupAround2)
@@ -207,7 +205,9 @@ lemma cte_wp_at_cases'[Arch_assms]:
    apply (simp add: loadObject_cte unless_def alignCheck_def
                     is_aligned_mask[symmetric] objBits_simps'
                     cte_level_bits_def magnitudeCheck_def
-                    return_def fail_def)
+                    return_def fail_def obind_def
+                    read_magnitudeCheck_def read_alignCheck_def
+                    omonad_defs)
    apply (clarsimp simp: bind_def return_def when_def fail_def
                   split: option.splits)
    apply simp
@@ -217,7 +217,8 @@ lemma cte_wp_at_cases'[Arch_assms]:
                      is_aligned_mask[symmetric] objBits_simps'
                      cte_level_bits_def magnitudeCheck_def
                      return_def fail_def tcbCTableSlot_def tcbVTableSlot_def
-                     tcbIPCBufferSlot_def tcbReplySlot_def tcbCallerSlot_def
+                     tcbIPCBufferSlot_def tcbFaultHandlerSlot_def tcbTimeoutHandlerSlot_def
+                     omonad_defs obind_def read_magnitudeCheck_def read_alignCheck_def
               split: option.split_asm)
      apply (clarsimp simp: bind_def tcb_cte_cases_def cteSizeBits_def split: if_split_asm)
     apply (clarsimp simp: bind_def tcb_cte_cases_def iffD2[OF linorder_not_less]
@@ -263,14 +264,14 @@ proof -
   have Q: "\<And>P f. (\<exists>x. (\<exists>y. x = f y) \<and> P x) = (\<exists>y. P (f y))"
     by fastforce
   show ?thesis
-    by (fastforce simp: cte_wp_at_cases' obj_at'_real_def typ_at'_def
+    by (fastforce simp: cte_wp_at_cases' obj_at'_real_def typ_at'_def word_bits_def
                         ko_wp_at'_def objBits_simps' P Q conj_comms cte_level_bits_def)
 qed
 
 (* interface lemma *)
 lemma tcb_at_cte_at':
   "tcb_at' t s \<Longrightarrow> cte_at' t s"
-  apply (clarsimp simp add: cte_wp_at_cases' obj_at'_def projectKO_def
+  apply (clarsimp simp add: cte_wp_at_cases' obj_at'_def projectKO_def oassert_opt_def
                        del: disjCI)
   apply (case_tac ko)
    apply (simp_all add: projectKO_opt_tcb fail_def)
@@ -389,9 +390,9 @@ lemma is_physical_cases:
  "(capClass cap = PhysicalClass) =
   (case cap of NullCap                          \<Rightarrow> False
              | DomainCap                        \<Rightarrow> False
+             | SchedControlCap                  \<Rightarrow> False
              | IRQControlCap                    \<Rightarrow> False
              | IRQHandlerCap irq                \<Rightarrow> False
-             | ReplyCap r m cr                  \<Rightarrow> False
              | ArchObjectCap ASIDControlCap     \<Rightarrow> False
              | ArchObjectCap (SGISignalCap _ _) \<Rightarrow> False
              | ArchObjectCap (SMCCap _)         \<Rightarrow> False
@@ -483,6 +484,10 @@ lemmas typ_at_lifts = gen_typ_at_lifts typ_at_lifts_strong_internal
 
 end
 
+lemmas typ_at_sc_at'_n_lifts = gen_typ_at_sc_at'_n_lifts
+
+lemmas typ_at_lifts_all = typ_at_lifts typ_at_sc_at'_n_lifts
+
 end (* Arch *)
 
 locale typ_at_props' = Arch +
@@ -491,6 +496,15 @@ locale typ_at_props' = Arch +
 begin
 
 lemmas typ_ats[wp] = typ_at_lifts[REPEAT [OF typ']]
+
+end (* typ_at_props' *)
+
+locale typ_at_all_props' = typ_at_props' +
+  assumes sc': "f \<lbrace>\<lambda>s. Q (sc_at'_n n p s)\<rbrace>"
+begin
+
+lemmas typ_at_sc_ats[wp] = typ_at_sc_at'_n_lifts[OF typ' sc']
+lemmas typ_ats_all = typ_ats typ_at_sc_ats
 
 context begin
 (* We want to enforce that typ_ats only contains lemmas that have no
@@ -532,14 +546,6 @@ lemma objBitsT_simps:
 (* interface lemma - exports only generic equations from objBitsT_simps *)
 lemmas gen_objBitsT_simps = objBitsT_simps(1-7)
 
-(* interface lemma *)
-lemma objBitsT_koTypeOf:
-  "(objBitsT (koTypeOf ko)) = objBitsKO ko"
-  apply (cases ko; simp add: objBits_simps objBitsT_simps)
-  apply (rename_tac arch_kernel_object)
-  apply (case_tac arch_kernel_object; simp add: archObjSize_def objBitsT_simps bit_simps')
-  done
-
 lemma valid_arch_badges_implies_unordered:
   "valid_arch_badges cap cap' node' \<Longrightarrow> unordered_valid_arch_badges cap cap' node'"
   by (simp add: valid_arch_badges_def unordered_valid_arch_badges_def)
@@ -562,6 +568,8 @@ class no_vcpu = pspace_storable +
 instance tcb              :: no_vcpu by intro_classes auto
 instance endpoint         :: no_vcpu by intro_classes auto
 instance notification     :: no_vcpu by intro_classes auto
+instance sched_context    :: no_vcpu by intro_classes auto
+instance reply            :: no_vcpu by intro_classes auto
 instance cte              :: no_vcpu by intro_classes auto
 instance user_data        :: no_vcpu by intro_classes auto
 instance user_data_device :: no_vcpu by intro_classes auto

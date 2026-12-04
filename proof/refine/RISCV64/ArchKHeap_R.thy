@@ -120,7 +120,6 @@ lemma setObject_other_arch_corres:
                \<Longrightarrow> map_to_ctes ((ksPSpace s) (ptr \<mapsto> injectKO ob')) = map_to_ctes (ksPSpace s)"
   assumes t: "is_other_obj_relation_type (a_type ob)"
   assumes b: "\<And>ko. P ko \<Longrightarrow> objBits ko = objBits ob'"
-  assumes e: "\<And>ko. P ko \<Longrightarrow> exst_same' (injectKO ko) (injectKO ob')"
   assumes P: "\<And>v::'a::pspace_storable. (1 :: machine_word) < 2 ^ objBits v"
   assumes a: "is_ArchObj ob"
   shows      "other_aobj_relation ob (injectKO (ob' :: 'a :: pspace_storable)) \<Longrightarrow>
@@ -501,7 +500,7 @@ lemma pspace_relation_sc_at[Arch_assms]:
                 split: Structures_A.kernel_object.split_asm if_split_asm option.splits
                        arch_kernel_obj.splits kernel_object.splits)
 
-lemma idle_sc_is_global [Arch_assms]:
+lemma idle_sc_is_global[Arch_assms]:
   "idle_sc_ptr \<in> global_refs' s"
   by (simp add: global_refs'_def)
 
@@ -643,6 +642,22 @@ lemma setNotification_invs':
                     sym_heap_sched_pointers_lift valid_dom_schedule'_lift
               simp: o_def)
   done
+
+context Arch begin arch_global_naming
+
+clear_named_theorems Arch_assms (* accumulate assumptions for KHeap_R_2 locale *)
+
+lemmas [Arch_assms] = set_ntfn'.valid_arch_state' set_ep'.valid_arch_state'
+
+lemmas KHeap_R_2_assms = Arch_assms (* extract accumulated assumptions *)
+
+end (* Arch *)
+
+interpretation KHeap_R?: KHeap_R_2
+proof goal_cases
+  case 1 show ?case by (intro_locales; (unfold_locales; fact RISCV64.KHeap_R_2_assms)?)
+qed
+
 
 text \<open>
   FIXME arch-split RT: The following block is very similar to the block that is used to prove
