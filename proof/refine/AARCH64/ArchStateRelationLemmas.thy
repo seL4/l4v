@@ -22,14 +22,18 @@ lemma obj_relation_cuts_def2:
    (case ko of CNode sz cs \<Rightarrow> if well_formed_cnode_n sz cs
                               then {(cte_map (x, y), cte_relation y) | y. y \<in> dom cs}
                               else {(x, \<bottom>\<bottom>)}
+             | Structures_A.SchedContext sc n \<Rightarrow>
+                 if valid_sched_context_size n then {(x, sc_relation_cut)} else {(x, \<bottom>\<bottom>)}
+             | Structures_A.Reply reply \<Rightarrow> {(x, reply_relation_cut)}
              | TCB tcb \<Rightarrow> {(x, tcb_relation_cut)}
+             | Structures_A.Endpoint endpoint \<Rightarrow> {(x, ep_relation_cut)}
+             | Structures_A.Notification notification \<Rightarrow> {(x, ntfn_relation_cut)}
              | ArchObj (PageTable pt) \<Rightarrow> (\<lambda>y. (x + (y << pteBits), pte_relation y)) `
                                          {0..mask (ptTranslationBits (pt_type pt))}
              | ArchObj (DataPage dev sz) \<Rightarrow>
                  {(x + (n << pageBits),  \<lambda>_ obj. obj =(if dev then KOUserDataDevice else KOUserData))
                   | n . n < 2 ^ (pageBitsForSize sz - pageBits) }
-             | ArchObj _ \<Rightarrow> {(x, other_aobj_relation)}
-             | _ \<Rightarrow> {(x, other_obj_relation)})"
+             | ArchObj _ \<Rightarrow> {(x, other_aobj_relation)})"
   by (simp split: Structures_A.kernel_object.split
                   AARCH64_A.arch_kernel_obj.split)
 
@@ -37,7 +41,12 @@ lemma obj_relation_cuts_def3:
   "obj_relation_cuts ko x =
    (case a_type ko of
       ACapTable n \<Rightarrow> {(cte_map (x, y), cte_relation y) | y. length y = n}
+    | ASchedContext n \<Rightarrow>
+        if valid_sched_context_size n then {(x, sc_relation_cut)} else {(x, \<bottom>\<bottom>)}
+    | AReply \<Rightarrow> {(x, reply_relation_cut)}
     | ATCB \<Rightarrow> {(x, tcb_relation_cut)}
+    | AEndpoint \<Rightarrow> {(x, ep_relation_cut)}
+    | ANTFN \<Rightarrow> {(x, ntfn_relation_cut)}
     | AArch (APageTable pt_t) \<Rightarrow> (\<lambda>y. (x + (y << pteBits), pte_relation y)) `
                                       {0..mask (ptTranslationBits pt_t)}
     | AArch (AUserData sz) \<Rightarrow> {(x + (n << pageBits), \<lambda>_ obj. obj = KOUserData)
@@ -45,8 +54,7 @@ lemma obj_relation_cuts_def3:
     | AArch (ADeviceData sz) \<Rightarrow> {(x + (n << pageBits), \<lambda>_ obj. obj = KOUserDataDevice )
                                  | n . n < 2 ^ (pageBitsForSize sz - pageBits) }
     | AArch _ \<Rightarrow> {(x, other_aobj_relation)}
-    | AGarbage _ \<Rightarrow> {(x, \<bottom>\<bottom>)}
-    | _ \<Rightarrow> {(x, other_obj_relation)})"
+    | AGarbage _ \<Rightarrow> {(x, \<bottom>\<bottom>)})"
   by (simp add: obj_relation_cuts_def2 a_type_def well_formed_cnode_n_def length_set_helper
            split: Structures_A.kernel_object.split AARCH64_A.arch_kernel_obj.split)
 
@@ -56,8 +64,19 @@ lemma obj_relation_cutsE:
      \<And>sz cs z cap cte. \<lbrakk> ko = CNode sz cs; well_formed_cnode_n sz cs; y = cte_map (x, z);
                          ko' = KOCTE cte; cs z = Some cap; cap_relation cap (cteCap cte) \<rbrakk>
               \<Longrightarrow> R;
+     \<And>sc n sc'. \<lbrakk> y = x; ko = Structures_A.SchedContext sc n; valid_sched_context_size n;
+                      ko' = KOSchedContext sc'; sc_relation sc n sc' \<rbrakk>
+              \<Longrightarrow> R;
+     \<And>reply reply'. \<lbrakk> y = x; ko = Structures_A.Reply reply;
+                      ko' = KOReply reply'; reply_relation reply reply' \<rbrakk>
+              \<Longrightarrow> R;
      \<And>tcb tcb'. \<lbrakk> y = x; ko = TCB tcb; ko' = KOTCB tcb'; tcb_relation tcb tcb' \<rbrakk>
-               \<Longrightarrow> R;
+              \<Longrightarrow> R;
+     \<And>ep ep'. \<lbrakk> y = x; ko = Structures_A.Endpoint ep; ko' = KOEndpoint ep'; ep_relation ep ep' \<rbrakk>
+              \<Longrightarrow> R;
+     \<And>ntfn ntfn'. \<lbrakk> y = x; ko = Structures_A.Notification ntfn; ko' = KONotification ntfn';
+                    ntfn_relation ntfn ntfn' \<rbrakk>
+              \<Longrightarrow> R;
      \<And>pt z pte'. \<lbrakk> ko = ArchObj (PageTable pt); y = x + (z << pteBits);
                    z \<le> mask (ptTranslationBits (pt_type pt)); ko' = KOArch (KOPTE pte');
                    pte_relation' (pt_apply pt z) pte' \<rbrakk>
@@ -65,21 +84,21 @@ lemma obj_relation_cutsE:
      \<And>sz dev n. \<lbrakk> ko = ArchObj (DataPage dev sz);
                   ko' = (if dev then KOUserDataDevice else KOUserData);
                   y = x + (n << pageBits); n < 2 ^ (pageBitsForSize sz - pageBits) \<rbrakk> \<Longrightarrow> R;
-     \<And>ako. \<lbrakk> ko \<noteq> ArchObj ako; y = x; other_obj_relation ko ko'; is_other_obj_relation_type (a_type ko) \<rbrakk> \<Longrightarrow> R;
      \<And>ako. \<lbrakk> ko = ArchObj ako; y = x; other_aobj_relation ko ko'; is_other_obj_relation_type (a_type ko) \<rbrakk> \<Longrightarrow> R
    \<rbrakk> \<Longrightarrow> R"
-  apply (simp add: obj_relation_cuts_def2 is_other_obj_relation_type_def)
-  apply (force simp: obj_relation_cuts_def2 is_other_obj_relation_type_def a_type_def
-                     cte_relation_def pte_relation_def tcb_relation_cut_def
-              split: Structures_A.kernel_object.splits kernel_object.splits if_splits
-                     AARCH64_A.arch_kernel_obj.splits)
-  done
+  by (force simp: obj_relation_cuts_def2 is_other_obj_relation_type_def a_type_def
+                  tcb_relation_cut_def ep_relation_cut_def ntfn_relation_cut_def
+                  cte_relation_def pte_relation_def
+            split: Structures_A.kernel_object.splits kernel_object.splits if_splits
+                   AARCH64_A.arch_kernel_obj.splits)
 
 lemma is_other_obj_relation_type_gen[simp, Arch_assms]:
   "\<And>n. \<not> is_other_obj_relation_type (ACapTable n)"
+  "\<And>n. \<not> is_other_obj_relation_type (ASchedContext n)"
+  "\<not> is_other_obj_relation_type AReply"
   "\<not> is_other_obj_relation_type ATCB"
-  "is_other_obj_relation_type AEndpoint"
-  "is_other_obj_relation_type ANTFN"
+  "\<not> is_other_obj_relation_type AEndpoint"
+  "\<not> is_other_obj_relation_type ANTFN"
   "\<And>n. \<not> is_other_obj_relation_type (AGarbage n)"
   by (auto simp: is_other_obj_relation_type_def)
 
@@ -170,10 +189,7 @@ lemma ghost_relation_wrapper_genD[Arch_assms]:
 
 (* FIXME arch-split: extension of gen_isCap_defs *)
 lemmas isCap_defs =
-  isZombie_def isArchObjectCap_def
-  isThreadCap_def isCNodeCap_def isNotificationCap_def
-  isEndpointCap_def isUntypedCap_def isNullCap_def
-  isIRQHandlerCap_def isIRQControlCap_def isReplyCap_def
+  gen_isCap_defs
   isFrameCap_def isPageTableCap_def
   isASIDControlCap_def isASIDPoolCap_def
   isDomainCap_def isArchFrameCap_def isVCPUCap_def
@@ -181,7 +197,7 @@ lemmas isCap_defs =
 
 lemma is_other_obj_relation_type:
   "is_other_obj_relation_type (a_type ko)
-   \<Longrightarrow> obj_relation_cuts ko x = {(x, if is_ArchObj ko then other_aobj_relation else other_obj_relation)}"
+   \<Longrightarrow> obj_relation_cuts ko x = {(x, other_aobj_relation)}"
   by (clarsimp simp add: obj_relation_cuts_def3 is_other_obj_relation_type_def
                split: a_type.splits aa_type.splits)
 
@@ -217,6 +233,33 @@ lemma virqType_eq[simp]:
   "virqType = virq_type"
   unfolding virqType_def virq_type_def virq_type_shift_def virqTypeShift_def
   by simp
+
+lemma pspace_relation_None[Arch_assms]:
+  "\<lbrakk>pspace_relation p p'; p' ptr = None \<rbrakk> \<Longrightarrow> p ptr = None"
+  apply (rule not_Some_eq[THEN iffD1, OF allI, OF notI])
+  apply (drule(1) pspace_relation_absD)
+   apply (case_tac y; clarsimp simp: cte_map_def of_bl_def well_formed_cnode_n_def split: if_splits)
+   subgoal for n
+    apply (drule spec[of _ ptr])
+    apply (drule spec)
+    apply clarsimp
+    apply (drule spec[of _ "replicate n False"])
+    apply (drule mp[OF _ refl])
+     apply (drule mp)
+    subgoal premises by (induct n; simp)
+    apply clarsimp
+    done
+  subgoal for x
+    apply (cases x; clarsimp)
+    apply (fastforce dest: bspec[where x=0] intro: first_in_uptoD)
+   apply (drule spec[of _ ptr])
+   apply (drule spec)
+   apply clarsimp
+   apply (drule mp[OF _ refl])
+   apply (drule spec[of _ 0])
+   subgoal for _ sz by (cases sz; simp add: ptTranslationBits_def)
+   done
+  done
 
 lemmas StateRelation_R_assms = Arch_assms (* extract accumulated assumptions *)
 

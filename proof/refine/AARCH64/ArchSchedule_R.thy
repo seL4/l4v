@@ -66,33 +66,6 @@ crunch set_vm_root
   for pspace_distinct[wp]: pspace_distinct
   (simp: crunch_simps)
 
-(* FIXME AARCH64: move *)
-lemma ko_vcpu_cross:
-  "\<lbrakk> ko_at (ArchObj (VCPU vcpu)) p s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation \<rbrakk>
-  \<Longrightarrow> \<exists>vcpu'. ko_at' vcpu' p s' \<and> vcpu_relation vcpu vcpu'"
-  apply (frule (1) pspace_distinct_cross, fastforce simp: state_relation_def)
-  apply (frule pspace_aligned_cross, fastforce simp: state_relation_def)
-  apply (clarsimp simp: obj_at_def)
-  apply (clarsimp simp: state_relation_def pspace_relation_def obj_at_def)
-  apply (drule bspec, fastforce)
-  apply (clarsimp simp: other_aobj_relation_def
-                  split: kernel_object.splits arch_kernel_object.splits)
-  apply (prop_tac "ksPSpace s' p \<noteq> None")
-   apply (prop_tac "p \<in> pspace_dom (kheap s)")
-    apply (fastforce intro!: set_mp[OF pspace_dom_dom])
-   apply fastforce
-  apply (fastforce simp: obj_at'_def objBits_simps dest: pspace_alignedD pspace_distinctD')
-  done
-
-(* FIXME AARCH64: move *)
-lemma vcpu_at_cross:
-  "\<lbrakk> vcpu_at p s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation \<rbrakk>
-   \<Longrightarrow> vcpu_at' p s'"
-  apply (drule vcpu_at_ko, clarsimp)
-  apply (drule (3) ko_vcpu_cross)
-  apply (clarsimp simp: typ_at'_def obj_at'_def ko_wp_at'_def)
-  done
-
 lemma gets_armKSCurFPUOwner_corres[corres]:
   "corres (=) \<top> \<top>
           (gets (arm_current_fpu_owner \<circ> arch_state)) (gets (armKSCurFPUOwner \<circ> ksArchState))"

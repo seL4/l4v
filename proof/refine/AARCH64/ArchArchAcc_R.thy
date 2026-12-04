@@ -11,6 +11,23 @@ theory ArchArchAcc_R
 imports ArchAcc_R
 begin
 
+unbundle l4v_word_context
+
+context begin
+
+lemma fun_all: "f = f' \<Longrightarrow> (\<forall>s. f s \<longrightarrow> f' s)"
+ by simp
+
+lemma distrib_imp:
+  "P \<longrightarrow> Q \<and> Q' \<Longrightarrow> ((P \<longrightarrow> Q) \<Longrightarrow> (P \<longrightarrow> Q') \<Longrightarrow> R) \<Longrightarrow> R"
+ by simp
+
+method def_to_elim = (clarsimp simp: pred_conj_def, drule meta_eq_to_obj_eq, drule fun_all,
+                      elim allE, elim distrib_imp)
+method simp_to_elim = (drule fun_all, elim allE impE)
+
+end
+
 context Arch begin arch_global_naming
 
 clear_named_theorems Arch_assms (* accumulate assumptions for ArchAcc_R locale *)
@@ -23,148 +40,132 @@ lemma ko_at_asid_pools_of':
   "ko_at' (ASIDPool pool) p s \<Longrightarrow> asid_pools_of' s p = Some pool"
   by (clarsimp simp: obj_at'_def ko_wp_at'_def in_omonad)
 
+declare valid_arch_state_def[@def_to_elim, conjuncts]
+
+lemmas valid_arch_state_elims[rule_format, elim!] = conjuncts
+
+lemmas valid_vspace_obj_elims [rule_format, elim!] =
+  valid_vspace_obj.simps[@simp_to_elim, @ \<open>(drule bspec)?\<close>]
+
+lemmas Arch_objBits_simps' = pteBits_def pageBits_def objBits_simps
+
+sublocale setObject_pte: simple_non_tcb_non_sc_non_reply_ko' "setObject :: _ \<Rightarrow> pte \<Rightarrow> _" getObject
+  by (unfold_locales,
+      simp add: projectKO_opts_defs Arch_objBits_simps' | wp)+
+
+sublocale setObject_asidpool: simple_non_tcb_non_sc_non_reply_ko' "setObject :: _ \<Rightarrow> asidpool \<Rightarrow> _" getObject
+  by (unfold_locales,
+      simp add: projectKO_opts_defs Arch_objBits_simps' | wp)+
+
+sublocale storePTE: simple_non_tcb_non_sc_non_reply_ko' "storePTE" getObject
+  by (unfold_locales,
+      simp add: storePTE_def projectKO_opts_defs Arch_objBits_simps' | wp)+
+
+lemmas storePTE_valid_objs'[wp] =
+  storePTE.valid_objs'[simplified valid_obj'_def pred_conj_def valid_arch_obj'_def, simplified]
+lemmas storePTE_valid_pspace'[wp] =
+  storePTE.valid_pspace'[simplified valid_obj'_def pred_conj_def valid_arch_obj'_def, simplified]
+
+method readObject_arch_obj_at'_method
+  =  clarsimp simp: readObject_def obind_def omonad_defs split_def loadObject_default_def obj_at'_def
+                    objBits_simps bit_simps' typ_at_to_obj_at_arches
+             split: option.splits if_split_asm
+
+lemma readObject_misc_arch_ko_at'[simp, dest!]:
+  shows
+  readObject_ko_at'_pte: "readObject p s = Some (pte :: pte) \<Longrightarrow> ko_at' pte p s" and
+  readObject_ko_at'_asidpool: "readObject p s = Some (asidp :: asidpool) \<Longrightarrow> ko_at' asidp p s" and
+  readObject_ko_at'_vcpu: "readObject p s = Some (vcpu :: vcpu) \<Longrightarrow> ko_at' vcpu p s"
+  by readObject_arch_obj_at'_method+
+
+lemma readObject_misc_arch_obj_at'[simp]:
+  shows
+  readObject_pte_at'[simplified]:
+    "(readObject p s :: pte option) \<noteq> None \<Longrightarrow> pte_at' p s" and
+  readObject_asid_pool_at'[simplified]:
+    "(readObject p s :: asidpool option) \<noteq> None \<Longrightarrow> asid_pool_at' p s" and
+  readObject_vcpu_at'[simplified]:
+    "(readObject p s :: vcpu option) \<noteq> None \<Longrightarrow> vcpu_at' p s"
+  by readObject_arch_obj_at'_method+
+
+method no_ofail_readObject_method =
+  clarsimp simp: obj_at'_def readObject_def obind_def omonad_defs split_def no_ofail_def,
+  rule ps_clear_lookupAround2, assumption+, simp,
+  blast intro: is_aligned_no_overflow,
+  clarsimp simp: bit_simps' project_inject gen_obj_at_simps lookupAround2_known1 split: option.splits
+
+lemma no_ofail_arch_obj_at'_readObject_pte[simp]:
+  "no_ofail (obj_at' (P::pte \<Rightarrow> bool) p) (readObject p::pte kernel_r)"
+  by no_ofail_readObject_method
+
+lemma no_ofail_arch_obj_at'_readObject_asidpool[simp]:
+  "no_ofail (obj_at' (P::asidpool \<Rightarrow> bool) p) (readObject p::asidpool kernel_r)"
+  by no_ofail_readObject_method
+
+lemma no_ofail_arch_obj_at'_readObject_vcpu[simp]:
+  "no_ofail (obj_at' (P::vcpu \<Rightarrow> bool) p) (readObject p::vcpu kernel_r)"
+  by no_ofail_readObject_method
+
+lemma no_ofail_arch_misc_readObject:
+  shows
+  no_ofail_pte_at'_readObject[simp]: "no_ofail (pte_at' p) (readObject p::pte kernel_r)" and
+  no_ofail_asidpool_at'_readObject[simp]: "no_ofail (asid_pool_at' p) (readObject p::asidpool kernel_r)"
+   by (clarsimp simp: typ_at_to_obj_at_arches no_ofail_def
+               dest!: no_ofailD[OF no_ofail_arch_obj_at'_readObject_pte]
+                      no_ofailD[OF no_ofail_arch_obj_at'_readObject_asidpool]
+                      no_ofailD[OF no_ofail_arch_obj_at'_readObject_vcpu])+
+
+(* aliases for compatibility with master *)
+
+lemmas getPTE_wp = setObject_pte.get_wp
+lemmas getASID_wp = setObject_asidpool.getObject_wp
+
+lemmas getObject_pte_inv[wp] = setObject_pte.getObject_inv
+lemmas getObject_asidpool_inv = setObject_asidpool.getObject_inv
+
+lemmas get_pte_sp'[sp] = setObject_pte.getObject_sp'
+lemmas get_asidpool_sp'[sp] = setObject_asidpool.getObject_sp'
+
+lemmas setObject_ASID_cteCaps_of[wp] = ctes_of_cteCaps_of_lift [OF setObject_asidpool.ctes_of]
+lemmas storePTE_cteCaps_of[wp] = ctes_of_cteCaps_of_lift [OF storePTE.ctes_of]
+
+lemma no_0_obj'_abstract:
+  "(s, s') \<in> state_relation \<Longrightarrow> no_0_obj' s' \<Longrightarrow> kheap s 0 = None"
+  by (auto intro: pspace_relation_None simp add: no_0_obj'_def)
+
 lemma corres_gets_asid[corres]:
   "corres (\<lambda>a c. a = c o ucast) \<top> \<top> (gets asid_table) (gets (armKSASIDTable \<circ> ksArchState))"
   by (simp add: state_relation_def arch_state_relation_def)
 
-lemma asid_low_bits [simp]:
-  "asidLowBits = asid_low_bits"
-  by (simp add: asid_low_bits_def asidLowBits_def)
-
-lemma pteBits_pte_bits[simp]:
-  "pteBits = pte_bits"
-  by (simp add: bit_simps pteBits_def)
-
-lemma pspace_aligned_cross[Arch_assms]:
-  "\<lbrakk> pspace_aligned s; pspace_relation (kheap s) (ksPSpace s') \<rbrakk> \<Longrightarrow> pspace_aligned' s'"
-  apply (clarsimp simp: pspace_aligned'_def pspace_aligned_def pspace_relation_def)
-  apply (rename_tac p' ko')
-  apply (prop_tac "p' \<in> pspace_dom (kheap s)", fastforce)
-  apply (thin_tac "pspace_dom k = p" for k p)
-  apply (clarsimp simp: pspace_dom_def)
-  apply (drule bspec, fastforce)+
-  apply clarsimp
-  apply (rename_tac ko' a a' P ko)
-  apply (erule (1) obj_relation_cutsE; clarsimp simp: objBits_simps)
-       \<comment>\<open>CNode\<close>
-       apply (clarsimp simp: cte_map_def)
-       apply (simp only: cteSizeBits_def cte_level_bits_def)
-       apply (rule is_aligned_add)
-        apply (erule is_aligned_weaken, simp)
-       apply (rule is_aligned_weaken)
-        apply (rule is_aligned_shiftl_self, simp)
-      \<comment>\<open>TCB\<close>
-      apply (clarsimp simp: tcbBlockSizeBits_def elim!: is_aligned_weaken)
-     \<comment>\<open>PageTable\<close>
-     apply (rule is_aligned_add)
-      apply (erule is_aligned_weaken)
-      apply (simp add: bit_simps)
-     apply (rule is_aligned_shift)
-    \<comment>\<open>DataPage\<close>
-    apply (rule is_aligned_add)
-     apply (erule is_aligned_weaken)
-     apply (rule pbfs_atleast_pageBits)
-    apply (rule is_aligned_shift)
-   \<comment>\<open>Other non-arch\<close>
-   apply (simp add: other_obj_relation_def)
-   apply (clarsimp simp: bit_simps' tcbBlockSizeBits_def epSizeBits_def ntfnSizeBits_def
-                   split: kernel_object.splits Structures_A.kernel_object.splits)
-  \<comment>\<open>Other arch\<close>
-  apply (clarsimp simp: bit_simps' archObjSize_def other_aobj_relation_def
-                  split: kernel_object.splits arch_kernel_obj.splits;
-         simp add: bit_simps' split: arch_kernel_object.splits)
-  done
-
-lemma obj_relation_cuts_range_limit:
-  "\<lbrakk> (p', P) \<in> obj_relation_cuts ko p; P ko ko' \<rbrakk>
-   \<Longrightarrow> \<exists>x n. p' = p + x \<and> is_aligned x n \<and> n \<le> obj_bits ko \<and> x \<le> mask (obj_bits ko)"
-  apply (erule (1) obj_relation_cutsE; clarsimp)
-       apply (drule (1) wf_cs_nD)
-       apply (clarsimp simp: cte_map_def)
-       apply (rule_tac x=cte_level_bits in exI)
-       apply (simp add: is_aligned_shift of_bl_shift_cte_level_bits)
-      apply (rule_tac x=tcbBlockSizeBits in exI)
-      apply (simp add: tcbBlockSizeBits_def)
-     apply (rule_tac x=pte_bits in exI)
-     apply (simp add: is_aligned_shift mask_def)
-     apply (rule shiftl_less_t2n)
-      apply (simp add: table_size_def)
-     apply (simp add: bit_simps)
-    apply (rule_tac x=pageBits in exI)
-    apply (simp add: is_aligned_shift pbfs_atleast_pageBits)
-    apply (simp add: mask_def shiftl_t2n mult_ac)
-    apply (erule word_less_power_trans2, rule pbfs_atleast_pageBits)
-    apply (simp add: pbfs_less_wb'[unfolded word_bits_def, simplified])
-   apply fastforce+
-  done
-
-lemma obj_relation_cuts_range_mask_range[Arch_assms]:
-  "\<lbrakk> (p', P) \<in> obj_relation_cuts ko p; P ko ko'; is_aligned p (obj_bits ko) \<rbrakk>
-   \<Longrightarrow> p' \<in> mask_range p (obj_bits ko)"
-  apply (drule (1) obj_relation_cuts_range_limit, clarsimp)
-  apply (rule conjI)
-   apply (rule word_plus_mono_right2; assumption?)
-   apply (simp add: is_aligned_no_overflow_mask)
-  apply (erule word_plus_mono_right)
-  apply (simp add: is_aligned_no_overflow_mask)
-  done
-
-lemma obj_relation_cuts_obj_bits:
-  "\<lbrakk> (p', P) \<in> obj_relation_cuts ko p; P ko ko' \<rbrakk> \<Longrightarrow> objBitsKO ko' \<le> obj_bits ko"
-  apply (erule (1) obj_relation_cutsE;
-          clarsimp simp: objBits_simps objBits_defs bit_simps cte_level_bits_def
-                         pbfs_atleast_pageBits[simplified bit_simps])
-  apply (cases ko; simp add: other_obj_relation_def other_aobj_relation_def objBits_defs
-                        split: kernel_object.splits)
-  apply (case_tac ako; case_tac ko';
-         clarsimp simp: archObjSize_def other_aobj_relation_def is_other_obj_relation_type_def
-                  split: kernel_object.split arch_kernel_object.splits)
-  done
-
 lemmas is_aligned_add_step_le' = is_aligned_add_step_le[simplified mask_2pm1 add_diff_eq]
 
-lemma pspace_distinct_cross[Arch_assms]:
-  "\<lbrakk> pspace_distinct s; pspace_aligned s; pspace_relation (kheap s) (ksPSpace s') \<rbrakk> \<Longrightarrow>
-   pspace_distinct' s'"
-  apply (frule (1) pspace_aligned_cross)
-  apply (clarsimp simp: pspace_distinct'_def)
-  apply (rename_tac p' ko')
-  apply (rule pspace_dom_relatedE; assumption?)
-  apply (rename_tac p ko P)
-  apply (frule (1) pspace_alignedD')
-  apply (frule (1) pspace_alignedD)
-  apply (rule ps_clearI, assumption)
-   apply (case_tac ko'; simp add: objBits_simps objBits_defs bit_simps')
-   apply (simp split: arch_kernel_object.splits add: bit_simps')
-  apply (rule ccontr, clarsimp)
-  apply (rename_tac x' ko_x')
-  apply (frule_tac x=x' in pspace_alignedD', assumption)
-  apply (rule_tac x=x' in pspace_dom_relatedE; assumption?)
-  apply (rename_tac x ko_x P')
-  apply (frule_tac p=x in pspace_alignedD, assumption)
-  apply (case_tac "p = x")
-   apply clarsimp
-   apply (erule (1) obj_relation_cutsE; clarsimp)
-       apply (clarsimp simp: cte_relation_def cte_map_def objBits_simps)
-       apply (rule_tac n=cte_level_bits in is_aligned_add_step_le'; assumption?)
-         apply (rule is_aligned_add; (rule is_aligned_shift)?)
-         apply (erule is_aligned_weaken, simp add: cte_level_bits_def)
-        apply (rule is_aligned_add; (rule is_aligned_shift)?)
-        apply (erule is_aligned_weaken, simp add: cte_level_bits_def)
-       apply (simp add: cte_level_bits_def cteSizeBits_def)
-      apply (clarsimp simp: pte_relation_def objBits_simps)
-      apply (rule_tac n=pte_bits in is_aligned_add_step_le'; assumption?)
-     apply (simp add: objBitsKO_Data)
-     apply (rule_tac n=pageBits in is_aligned_add_step_le'; assumption?)
-    apply (case_tac ko; simp split: if_split_asm)
-    apply (rename_tac ako, case_tac ako; simp add: is_other_obj_relation_type_def split: if_split_asm)
-   apply (case_tac ako; simp add: is_other_obj_relation_type_def split: if_split_asm)
-  apply (frule (1) obj_relation_cuts_obj_bits)
-  apply (drule (2) obj_relation_cuts_range_mask_range)+
-  apply (prop_tac "x' \<in> mask_range p' (objBitsKO ko')", simp add: mask_def add_diff_eq)
-  apply (frule_tac x=p and y=x in pspace_distinctD; assumption?)
-  apply (drule (4) mask_range_subsetD)
-  apply (erule (2) in_empty_interE)
+(* FIXME RT: replace gets_the_corres' with this *)
+lemma gets_the_corres'':
+ "\<lbrakk>no_ofail P a; no_ofail P' b\<rbrakk> \<Longrightarrow>
+   corres_underlying sr False True r P P' (gets_the a) (gets_the b)
+   = (\<forall>s s' v v'. P s \<and> P' s' \<and> (s, s') \<in> sr \<and> a s = Some v \<and> b s' = Some v' \<longrightarrow> r v v')"
+  by (fastforce simp: gets_the_def no_ofail_def corres_underlying_def split_def exec_gets
+                      assert_opt_def fail_def return_def ex_abs_underlying_def)
+
+lemma getObject_vcpu_corres:
+  "corres vcpu_relation (vcpu_at vcpuPtr and pspace_aligned and pspace_distinct) \<top>
+     (get_vcpu vcpuPtr) (getObject vcpuPtr)"
+  apply (rule_tac Q'=pspace_aligned' in corres_cross_add_guard)
+   apply (fastforce intro: pspace_aligned_cross)
+  apply (rule_tac Q'=pspace_distinct' in corres_cross_add_guard)
+   apply (fastforce intro!: pspace_distinct_cross)
+  apply (rule_tac Q'="vcpu_at' vcpuPtr" in corres_cross_add_guard)
+   apply (fastforce intro: vcpu_at_cross)
+  apply (simp add: get_vcpu_def getObject_def flip: gets_the_oapply_comp)
+  apply (rule gets_the_corres''[THEN iffD2])
+    apply (fastforce simp: no_ofail_def obj_at_def opt_map_red)
+   apply (wpsimp wp: set_vcpu'.no_ofail_readObject)
+   apply (fastforce simp: typ_at_to_obj_at_arches)
+  apply clarsimp
+  apply (frule state_relation_pspace_relation)
+  apply (clarsimp simp: pspace_relation_heap_pspace_relation)
+  apply (frule aobjs_relation_vcpus_relation[OF heap_pspace_relation_aobjs_relation])
+  apply (clarsimp simp: map_relation_def opt_map_def obj_at'_def vcpu_of'_def  split: option.splits)
   done
 
 lemma asid_pool_of_ko_at'_cross:
@@ -215,28 +216,17 @@ lemma getObject_ASIDPool_corres[corres]:
   apply (rule corres_cross_over_asid_pool_at, fastforce)
   apply (simp add: getObject_def gets_map_def split_def)
   apply (rule corres_no_failI)
-   apply (rule no_fail_pre, wp)
-   apply (clarsimp simp: typ_at'_def ko_wp_at'_def)
-   apply (case_tac ko; simp)
-   apply (rename_tac arch_kernel_object)
-   apply (case_tac arch_kernel_object, simp_all)[1]
-   apply (clarsimp simp: lookupAround2_known1)
-   apply (clarsimp simp: obj_at'_def objBits_simps)
-   apply (erule (1) ps_clear_lookupAround2)
-     apply simp
-    apply (erule is_aligned_no_overflow)
-   apply simp
-   apply (clarsimp simp add: objBits_simps
-                      split: option.split)
+   apply wp
+   apply (fastforce simp: typ_at_to_obj_at_arches
+                    dest: no_ofailD[OF no_ofail_asidpool_at'_readObject])
   apply (clarsimp simp: in_monad loadObject_default_def)
   apply (simp add: bind_assoc exec_gets)
   apply (drule asid_pool_at_ko)
   apply (clarsimp simp: obj_at_def assert_opt_def fail_def return_def in_omonad
                   split: option.split)
-  apply (simp add: in_magnitude_check objBits_simps pageBits_def)
   apply (clarsimp simp: state_relation_def pspace_relation_def)
   apply (drule bspec, blast)
-  apply (clarsimp simp: other_aobj_relation_def)
+  apply (clarsimp simp: other_aobj_relation_def asid_pool_relation_def obj_at'_def)
   done
 
 lemma setObject_asidpool_wp:
@@ -309,7 +299,7 @@ lemma pte_at_cross:
   apply (clarsimp simp: objBits_simps)
   apply (clarsimp simp: pspace_distinct'_def)
   apply (drule bspec, fastforce)
-  apply (simp add: objBits_simps)
+  apply (simp add: objBits_simps word_bits_def bit_simps)
   done
 
 lemma corres_cross_over_pte_at:
@@ -327,35 +317,21 @@ lemma getObject_PTE_corres:
   "corres pte_relation' (pte_at pt_t p and pspace_aligned and pspace_distinct) \<top>
           (get_pte pt_t p) (getObject p)"
   apply (rule corres_cross_over_pte_at, fastforce)
-  apply (simp add: getObject_def gets_map_def split_def bind_assoc)
-  apply (rule corres_no_failI)
-   apply (rule no_fail_pre, wp)
-   apply (clarsimp simp: ko_wp_at'_def typ_at'_def lookupAround2_known1)
-   apply (case_tac ko, simp_all)[1]
-   apply (rename_tac arch_kernel_object)
-   apply (case_tac arch_kernel_object; simp)
-   apply (clarsimp simp: objBits_def cong: option.case_cong)
-   apply (erule (1) ps_clear_lookupAround2)
-     apply simp
-    apply (erule is_aligned_no_overflow)
-    apply (simp add: objBits_simps word_bits_def)
-   apply simp
-  apply (clarsimp simp: in_monad loadObject_default_def)
-  apply (simp add: bind_assoc exec_gets fst_assert_opt)
-  apply (clarsimp simp: pte_at_eq)
-  apply (clarsimp simp: ptes_of_def)
-  apply (clarsimp simp: typ_at'_def ko_wp_at'_def in_magnitude_check objBits_simps pte_bits_def word_size_bits_def)
+  apply (simp add: get_vcpu_def getObject_def flip: gets_the_oapply_comp)
+  apply (rule gets_the_corres''[THEN iffD2])
+    apply (clarsimp simp: no_ofail_def  pte_at_def)
+   apply wpsimp
+  apply (clarsimp simp: obj_at'_def ptes_of_def)
   apply (clarsimp simp: state_relation_def pspace_relation_def elim!: opt_mapE)
   apply (drule bspec, blast)
-  apply (clarsimp simp: other_obj_relation_def pte_relation_def)
+  apply (clarsimp simp: pte_relation_def)
   apply (drule_tac x="table_index pt_t p" in bspec)
    apply (simp add: table_index_in_table)
   apply (clarsimp simp: table_base_index_eq[simplified bit_simps] bit_simps)
   done
 
-lemmas aligned_distinct_pte_atI'
-    = aligned_distinct_obj_atI'[where 'a=pte,
-                                simplified, OF _ _ _ refl]
+lemmas aligned_distinct_pte_atI' =
+  aligned_distinct_obj_atI'[where 'a=pte, simplified, OF _ _ _ _ refl]
 
 lemma one_less_2p_pte_bits[simp]:
   "(1::machine_word) < 2 ^ pte_bits"
@@ -391,7 +367,8 @@ lemma setObject_PT_corres:
   apply (clarsimp simp: setObject_def in_monad split_def updateObject_default_def)
   apply (simp add: in_magnitude_check objBits_simps a_type_simps)
   apply (clarsimp simp: obj_at_def exec_gets)
-  apply (clarsimp simp: exec_get put_def elim!: opt_mapE)
+  apply (clarsimp simp: exec_get put_def assert_def gets_the_def gets_def get_def bind_def return_def
+                 elim!: opt_mapE)
   apply (clarsimp simp: state_relation_def)
   apply (rule conjI)
    apply (clarsimp simp: pspace_relation_def split del: if_split)
@@ -418,14 +395,11 @@ lemma setObject_PT_corres:
    apply clarsimp
    apply (drule bspec, assumption)
    apply clarsimp
-   apply (erule (1) obj_relation_cutsE)
-        apply simp
-       apply clarsimp
-      apply clarsimp
-      apply (smt (verit, best) pspace_aligned_pts_ofD pts_of_Some pts_of_type_unique aobjs_of_Some
-                               table_base_plus)
-     apply ((simp split: if_split_asm)+)[2]
-    apply (simp add: other_obj_relation_def split: Structures_A.kernel_object.splits)
+   apply (erule (1) obj_relation_cutsE; simp)
+     apply clarsimp
+     apply (smt (verit, del_insts) aobjs_of_Some pspace_aligned_pts_ofD pts_of_Some
+                                   pts_of_type_unique table_base_plus bit_simps' table_bits_simps)
+    apply ((simp split: if_split_asm)+)[1]
    apply (simp add: other_aobj_relation_def split: arch_kernel_obj.splits)
   apply (simp add: typ_at_asid_pools_of'_None cong: arch_state_relation_vmids_cong)
   apply (extract_conjunct \<open>match conclusion in "ghost_relation _ _ _ _" \<Rightarrow> -\<close>)
@@ -439,6 +413,16 @@ lemma setObject_PT_corres:
   apply (simp add: map_to_ctes_upd_other)
   apply (simp add: fun_upd_def)
   apply (simp add: caps_of_state_after_update obj_at_def swp_cte_at_caps_of)
+  apply (extract_conjunct \<open>match conclusion in "ep_queues_relation_2 _ _ _ _" \<Rightarrow> -\<close>)
+   apply (fold fun_upd_def)
+   apply (clarsimp simp: ep_queues_relation_def eps_of_kh_def opt_map_def projectKO_opts_defs)
+  apply (extract_conjunct \<open>match conclusion in "ntfn_queues_relation_2 _ _ _ _" \<Rightarrow> -\<close>)
+   apply (clarsimp simp: opt_map_def projectKO_opts_defs)
+  apply (extract_conjunct \<open>match conclusion in "release_queue_relation_2 _ _ _ _ _" \<Rightarrow> -\<close>)
+   apply (prop_tac "typ_at' (koTypeOf (injectKO pte')) p b")
+    apply (simp add: typ_at'_def ko_wp_at'_def)
+   subgoal by (fastforce dest: tcbs_of'_non_tcb_update)
+  apply (clarsimp simp: sc_replies_relation_def projectKO_opts_defs scs_of_kh_def opt_map_def)
   done
 
 lemma storePTE_corres:
@@ -494,11 +478,6 @@ lemma page_table_at_cross:
   apply (rule pte_at_cross; assumption?)
   apply (erule (2) page_table_pte_atI_nicer)
   done
-
-lemma getPTE_wp:
-  "\<lbrace>\<lambda>s. \<forall>ko. ko_at' (ko::pte) p s \<longrightarrow> Q ko s\<rbrace> getObject p \<lbrace>Q\<rbrace>"
-  by (clarsimp simp: getObject_def split_def loadObject_default_def in_magnitude_check
-                     in_monad valid_def obj_at'_def objBits_simps)
 
 lemma check_pt_at_lift:
   "corres_inst_eq ptr ptr' \<Longrightarrow> \<forall>s s'. (s, s') \<in> state_relation \<longrightarrow> True \<longrightarrow>
@@ -892,10 +871,6 @@ crunch storePTE
 sublocale storePTE: typ_at_props' "storePTE slot pte"
   by typ_at_props'
 
-lemma getObject_pte_inv[wp]:
-  "\<lbrace>P\<rbrace> getObject p \<lbrace>\<lambda>rv :: pte. P\<rbrace>"
-  by (simp add: getObject_inv loadObject_default_inv)
-
 lemma corres_gets_global_pt [corres]:
   "corres (=) valid_global_arch_objs \<top>
               (gets global_pt) (gets (armKSGlobalUserVSpace \<circ> ksArchState))"
@@ -1152,34 +1127,6 @@ lemma setObject_pte_cur_tcb' [wp]:
   apply (rule hoare_lift_Pf [where f=ksCurThread])
    apply wp+
   done
-
-lemma getASID_wp:
-  "\<lbrace>\<lambda>s. \<forall>ko. ko_at' (ko::asidpool) p s \<longrightarrow> Q ko s\<rbrace> getObject p \<lbrace>Q\<rbrace>"
-  by (clarsimp simp: getObject_def split_def loadObject_default_def
-                     in_magnitude_check pageBits_def in_monad valid_def obj_at'_def objBits_simps)
-
-lemma storePTE_ctes [wp]:
-  "\<lbrace>\<lambda>s. P (ctes_of s)\<rbrace> storePTE p pte \<lbrace>\<lambda>_ s. P (ctes_of s)\<rbrace>"
-  apply (rule ctes_of_from_cte_wp_at [where Q=\<top>, simplified])
-  apply (rule storePTE_cte_wp_at')
-  done
-
-lemma setObject_ASID_cte_wp_at'[wp]:
-  "\<lbrace>\<lambda>s. P (cte_wp_at' P' p s)\<rbrace>
-     setObject ptr (asid::asidpool)
-   \<lbrace>\<lambda>rv s. P (cte_wp_at' P' p s)\<rbrace>"
-  apply (wp setObject_cte_wp_at2'[where Q="\<top>"])
-    apply (clarsimp simp: updateObject_default_def in_monad projectKO_opts_defs)
-   apply (rule equals0I)
-   apply (clarsimp simp: updateObject_default_def in_monad projectKO_opts_defs)
-  apply simp
-  done
-
-lemma setObject_ASID_ctes_of'[wp]:
-  "\<lbrace>\<lambda>s. P (ctes_of s)\<rbrace>
-     setObject ptr (asid::asidpool)
-   \<lbrace>\<lambda>rv s. P (ctes_of s)\<rbrace>"
-  by (rule ctes_of_from_cte_wp_at [where Q=\<top>, simplified]) wp
 
 lemmas ArchAcc_R_assms = Arch_assms (* extract accumulated assumptions *)
 
