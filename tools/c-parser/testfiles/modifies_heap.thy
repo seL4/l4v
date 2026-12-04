@@ -5,7 +5,7 @@
  *)
 
 theory modifies_heap
-imports "CParser.CTranslation"
+imports Expect_Errors
 begin
 
 (* Tests for t_hrs in MODIFIES clauses *)
@@ -61,22 +61,7 @@ end
 
 external_file "errors/heap_variable.c"
 
-ML \<open>
-fun expect_error file expected thy =
-  case Exn.capture (IsarInstall.interactive_install file) thy of
-    Exn.Res _ => error ("expected " ^ file ^ " to be rejected")
-  | Exn.Exn (ERROR msg) =>
-      if String.isSubstring expected msg
-      then (writeln (file ^ " Ok"); thy)
-      else error ("Unexpected error message for " ^ file ^ ":\n" ^ msg)
-  | Exn.Exn exn => Exn.reraise exn
-\<close>
-
-ML \<open>
-  val _ =
-    @{theory}
-    |> expect_error "errors/heap_variable.c"
-                    "Not allowed to use this as a variable name"
-\<close>
+setup \<open>expect_C_errors [
+  ("errors/heap_variable.c", "Not allowed to use this as a variable name")]\<close>
 
 end
