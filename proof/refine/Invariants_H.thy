@@ -31,6 +31,7 @@ arch_requalify_consts
   pspace_in_kernel_mappings'
   kernel_data_refs
   kernel_mappings
+  vs_valid_duplicates'
 
 (* FIXME arch-split: review section titles *)
 section "Invariants on Executable Spec"

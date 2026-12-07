@@ -13,7 +13,6 @@ begin
 
 arch_requalify_consts (A)
   empty_context
-  init_A_st
 
 arch_requalify_consts
   ptable_lift

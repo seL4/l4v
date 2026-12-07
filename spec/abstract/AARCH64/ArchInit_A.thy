@@ -5,9 +5,9 @@
  * SPDX-License-Identifier: GPL-2.0-only
  *)
 
-chapter "An Initial Kernel State"
+chapter "Architecture-specific Initial Kernel State"
 
-theory Init_A
+theory ArchInit_A
 imports
   Retype_A
   "Lib.SplitRule"
@@ -64,62 +64,10 @@ definition init_arch_state :: arch_state where
 definition global_pt_obj :: arch_kernel_obj where
   "global_pt_obj \<equiv> PageTable (VSRootPT (\<lambda>_. InvalidPTE))"
 
-definition init_kheap :: kheap where
-  "init_kheap \<equiv>
-    (\<lambda>x. if \<exists>irq :: irq. init_irq_node_ptr + (ucast irq << cte_level_bits) = x
-           then Some (CNode 0 (empty_cnode 0))
-           else None)
-    (idle_thread_ptr \<mapsto>
-       TCB \<lparr>
-         tcb_ctable = NullCap,
-         tcb_vtable = NullCap,
-         tcb_reply = NullCap,
-         tcb_caller = NullCap,
-         tcb_ipcframe = NullCap,
-         tcb_state = IdleThreadState,
-         tcb_fault_handler = replicate word_bits False,
-         tcb_ipc_buffer = 0,
-         tcb_fault = None,
-         tcb_bound_notification = None,
-         tcb_mcpriority = minBound,
-         tcb_priority = 0,
-         tcb_time_slice = timeSlice,
-         tcb_domain = default_domain,
-         tcb_flags = {},
-         tcb_arch = init_arch_tcb
-         \<rparr>,
-     arm_global_pt_ptr \<mapsto> ArchObj global_pt_obj
-    )"
-
-definition init_cdt :: cdt where
-  "init_cdt \<equiv> Map.empty"
-
-definition init_ioc :: "cslot_ptr \<Rightarrow> bool" where
-  "init_ioc \<equiv>
-     \<lambda>(a,b). (\<exists>obj. init_kheap a = Some obj \<and>
-                    (\<exists>cap. cap_of obj b = Some cap \<and> cap \<noteq> cap.NullCap))"
-
-definition init_A_st :: "'z::state_ext state"
-  where
-  "init_A_st \<equiv> \<lparr>
-    kheap = init_kheap,
-    cdt = init_cdt,
-    is_original_cap = init_ioc,
-    cur_thread = idle_thread_ptr,
-    idle_thread = idle_thread_ptr,
-    scheduler_action = resume_cur_thread,
-    domain_list = [(0,-1), (0,0)],
-    domain_index = 0,
-    domain_start_index = 0,
-    cur_domain = 0,
-    domain_time = 15,
-    ready_queues = const (const []),
-    machine_state = init_machine_state,
-    interrupt_irq_node = \<lambda>irq. init_irq_node_ptr + (ucast irq << cte_level_bits),
-    interrupt_states = \<lambda>_. IRQInactive,
-    arch_state = init_arch_state,
-    exst = ext_init
-  \<rparr>"
+(* The architecture-specific objects of the initial kernel heap *)
+definition init_arch_kheap :: kheap where
+  "init_arch_kheap \<equiv> [arm_global_pt_ptr \<mapsto> ArchObj global_pt_obj]"
 
 end
+
 end

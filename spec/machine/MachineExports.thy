@@ -46,6 +46,7 @@ arch_requalify_consts
   initL2Cache
   ptrFromPAddr
   pageBits
+  init_machine_state
 
 (* HERE IS THE PLACE FOR GENERIC WORD LEMMAS FOR ALL ARCHITECTURES *)
 

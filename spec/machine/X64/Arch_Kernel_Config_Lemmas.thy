@@ -17,6 +17,10 @@ context Arch begin global_naming X64
 (* Make sure that ioapicIRQLines_def inside Arch later takes precedence over Kernel_C.ioapicIRQLines_def *)
 lemmas ioapicIRQLines_def = ioapicIRQLines_def
 
+lemma maxNumIOAPIC_not_zero:
+  "(1::machine_word) \<le> of_nat Kernel_Config.maxNumIOAPIC"
+  by (simp add: Kernel_Config.maxNumIOAPIC_def)
+
 
 (* Root CNode size conditions *)
 

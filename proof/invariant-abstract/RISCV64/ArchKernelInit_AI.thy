@@ -19,7 +19,7 @@ text \<open>
 \<close>
 
 lemmas ptr_defs = idle_thread_ptr_def init_irq_node_ptr_def riscv_global_pt_ptr_def
-lemmas state_defs = init_A_st_def init_kheap_def init_arch_state_def init_global_pt_def
+lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def init_global_pt_def
                     init_vspace_uses_def ptr_defs
 
 lemma is_tcb_TCB[simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
@@ -586,7 +586,7 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_def init_global_pt_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs init_global_pt_def split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs valid_arch_idle_def)
   apply (rule conjI, clarsimp simp: only_idle_def pred_tcb_at_def obj_at_def state_defs)
@@ -632,11 +632,25 @@ lemma invs_A:
   apply (rule conjI)
    apply (clarsimp simp: equal_kernel_mappings_def)
   apply (rule conjI)
-   apply (clarsimp simp: pspace_in_kernel_window_def init_A_st_def init_kheap_def)
+   apply (clarsimp simp: pspace_in_kernel_window_def init_A_st_def init_kheap_defs)
   apply (simp add: cap_refs_in_kernel_window_def caps_of_state_init_A_st_Null
                   valid_refs_def[unfolded cte_wp_at_caps_of_state])
   done
 
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def init_global_pt_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def riscv_global_pt_ptr_def pptr_base_num)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
+  apply (simp add: init_irq_node_ptr_def pptr_base_num)
+  done
 
 end
 
