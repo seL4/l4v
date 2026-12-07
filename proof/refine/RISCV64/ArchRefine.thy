@@ -199,7 +199,8 @@ lemma valid_sched_init[Arch_assms, simp]:
 
 lemma valid_domain_list_init[Arch_assms, simp]:
   "valid_domain_list init_A_st"
-  by (simp add: init_A_st_def ext_init_def valid_domain_list_def)
+  using numDomainSchedules_gt_1
+  by (simp add: init_A_st_def valid_domain_list_def nth_Cons')
 
 lemma valid_domain_time_init[Arch_assms, simp]:
   "0 < domain_time init_A_st"

@@ -133,6 +133,7 @@ known_config_keys = {
     'CONFIG_MAX_NUM_BOOTINFO_UNTYPED_CAPS': (nat, None),
     'CONFIG_FASTPATH': (bool, None),
     'CONFIG_NUM_DOMAINS': (nat, 'numDomains'),
+    'CONFIG_NUM_DOMAIN_SCHEDULES': (nat, 'numDomainSchedules'),
     'CONFIG_NUM_PRIORITIES': (nat, 'numPriorities'),
     'CONFIG_MAX_NUM_NODES': (nat, None),
     'CONFIG_ENABLE_SMP_SUPPORT': (bool, None),
