@@ -19,6 +19,7 @@ datatype fnspec = fnspec of string wrap
                 | relspec of string wrap
                 | fn_modifies of string list
                 | didnt_translate
+                | dont_return
                 | gcc_attribs of gcc_attribute list
 
 datatype storage_class =
@@ -169,6 +170,7 @@ fun fnspec2string fs =
       fnspec s => "fnspec: "^node s
     | fn_modifies slist => "MODIFIES: "^String.concat (separate " " slist)
     | didnt_translate => "DONT_TRANSLATE"
+    | dont_return => "DONT_RETURN"
     | gcc_attribs attrs => "__attribute__((" ^ commas (map attr2string attrs) ^
                            "))"
     | relspec s => "relspec: "^node s
