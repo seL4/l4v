@@ -848,7 +848,11 @@ where
     cur_thread = Low_tcb_ptr,
     idle_thread = idle_tcb_ptr,
     scheduler_action = resume_cur_thread,
-    domain_list = [(0, 10), (1, 10), (0, 0)],
+    \<comment> \<open>Overall schedule length is numDomainSchedules, and last entry is the end marker.
+       The list is written this way so that it also works when numDomainSchedules is 2.\<close>
+    domain_list = take (numDomainSchedules - 1)
+                       ((0, 10) # (1, 10) # replicate numDomainSchedules (0, 0)) @
+                  [(0, 0)],
     domain_index = 0,
     domain_start_index = 0,
     cur_domain = 0,
@@ -1186,7 +1190,8 @@ lemma Sys1_guarded_pas_domain:
 
 lemma s0_valid_domain_list:
   "valid_domain_list s0_internal"
-  by (clarsimp simp: valid_domain_list_2_def s0_internal_def exst0_def)
+  using numDomainSchedules_gt_1
+  by (clarsimp simp: valid_domain_list_2_def s0_internal_def nth_append dest!: in_set_takeD)
 
 
 definition
@@ -1838,7 +1843,8 @@ lemma Sys1_valid_initial_state_noenabled:
           apply (simp add: only_timer_irq_inv_s0 silc_inv_s0 Sys1_pas_cur_domain
                            domain_sep_inv_s0 Sys1_pas_refined Sys1_guarded_pas_domain
                            idle_equiv_refl)
-          apply (clarsimp simp: obj_valid_pdpt_kh0 valid_domain_list_2_def s0_internal_def exst0_def valid_cur_hyp_def)
+          apply (simp add: s0_valid_domain_list)
+          apply (clarsimp simp: obj_valid_pdpt_kh0 s0_internal_def exst0_def valid_cur_hyp_def)
          apply (simp add: det_inv_s0)
         apply (simp add: s0_internal_def exst0_def)
        apply (simp add: ct_in_state_def st_tcb_at_tcb_states_of_state_eq

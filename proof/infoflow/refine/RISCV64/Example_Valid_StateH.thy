@@ -1176,6 +1176,9 @@ definition arch_state0H :: Arch.kernel_state where
                       (\<lambda>level. if level = maxPTLevel then [riscv_global_pt_ptr] else [])
                       init_vspace_uses"
 
+definition domSchedule0H :: "domain_schedule_item list" where
+  "domSchedule0H \<equiv> domain_list_map (domain_list s0_internal)"
+
 definition s0H_internal :: "kernel_state" where
   "s0H_internal \<equiv> \<lparr>
      ksPSpace = kh0H,
@@ -1190,7 +1193,7 @@ definition s0H_internal :: "kernel_state" where
      gsMaxObjectSize = card (UNIV :: obj_ref set),
      ksDomScheduleIdx = 0,
      ksDomScheduleStart = 0,
-     ksDomSchedule = [(0, 10), (1, 10), (0, 0)],
+     ksDomSchedule = domSchedule0H,
      ksCurDomain = 0,
      ksDomainTime = 5,
      ksReadyQueues = const emptyQueue,
@@ -3198,6 +3201,13 @@ lemma valid_arch_state_s0H:
   apply (clarsimp simp: arch_state0H_def)
   done
 
+lemma s0H_valid_dom_schedule':
+  "1 \<le> maxDomain \<Longrightarrow> valid_dom_schedule' s0H_internal"
+  using numDomainSchedules_gt_1
+  by (auto simp: s0H_internal_def domSchedule0H_def s0_internal_def valid_dom_schedule'_def
+                 maxDomainDuration_def mask_def nth_append
+           dest!: in_set_takeD)
+
 lemma s0H_invs:
   assumes "1 \<le> maxDomain"
   notes pteBits_def[simp] objBits_defs[simp]
@@ -3205,7 +3215,7 @@ lemma s0H_invs:
   using assms
   supply option.case_cong[cong] if_cong[cong]
   supply raw_tcb_cte_cases_simps[simp] (* FIXME arch-split: legacy, try use tcb_cte_cases_neqs *)
-  apply (clarsimp simp: invs'_def valid_state'_def s0H_valid_pspace')
+  apply (clarsimp simp: invs'_def valid_state'_def s0H_valid_pspace' s0H_valid_dom_schedule')
   apply (rule conjI)
    apply (clarsimp simp: sch_act_wf_def ct_in_state'_def st_tcb_at'_def obj_at'_def
                          s0H_internal_def s0_ptrs_aligned objBitsKO_def Low_tcbH_def)
@@ -3406,9 +3416,7 @@ lemma s0H_invs:
                          s0H_internal_def Low_tcbH_def Low_domain_def objBitsKO_def s0_ptrs_aligned)
    apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
    apply (simp add: objBitsKO_def)
-  apply (clarsimp simp: s0H_internal_def cteCaps_of_def untyped_ranges_zero_inv_def
-                        dschDomain_def dschLength_def valid_dom_schedule'_def
-                        maxDomainDuration_def mask_def)
+  apply (clarsimp simp: s0H_internal_def cteCaps_of_def untyped_ranges_zero_inv_def)
   apply (clarsimp simp: cur_tcb'_def obj_at'_def s0H_internal_def objBitsKO_def s0_ptrs_aligned)
   apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
   apply (simp add: objBitsKO_def)
@@ -3614,9 +3622,13 @@ lemma subtree_node_Some:
   "m \<turnstile> a \<rightarrow> b \<Longrightarrow> m a \<noteq> None"
   by (erule subtree.cases) (auto simp: parentOf_def)
 
+lemma s0_domain_list_map:
+  "domain_list_map (domain_list s0_internal) = ksDomSchedule s0H_internal"
+  by (simp add: s0H_internal_def domSchedule0H_def)
+
 lemma s0_srel:
   "1 \<le> maxDomain \<Longrightarrow> (s0_internal, s0H_internal) \<in> state_relation"
-  apply (simp add: state_relation_def)
+  apply (simp add: state_relation_def s0_domain_list_map)
   apply (intro conjI)
                   apply (simp add: s0_pspace_rel)
                  apply (simp add: s0_internal_def exst0_def s0H_internal_def sched_act_relation_def)
