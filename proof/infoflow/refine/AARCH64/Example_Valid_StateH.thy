@@ -3123,14 +3123,6 @@ lemma s0H_valid_pspace':
 end
 
 
-(* Instantiate the current, abstract domain scheduler into the
-   concrete scheduler required for this example *)
-axiomatization  where
-  newKSDomSched: "newKSDomSchedule = [(0,0xA), (1, 0xA)]"
-
-axiomatization where
-  newKSDomainTime: "newKSDomainTime = 5"
-
 context begin interpretation Arch .
 
 lemma ksArchState0H[simp]:
