@@ -231,17 +231,7 @@ lemma kernel_mapping_slot: "0x1FF \<in> kernel_mapping_slots"
   by (auto simp: kernel_mapping_slots_def pptr_base_def pptrBase_def bit_simps)
 
 lemma valid_global_vspace_mappings_init_A_st: "valid_global_vspace_mappings init_A_st"
-  apply (simp add: valid_global_vspace_mappings_def state_defs obj_at_def)
-  apply (simp add: valid_pml4_kernel_mappings_def valid_pml4e_kernel_mappings_def obj_at_def
-                   valid_pdpt_kernel_mappings_def valid_pdpte_kernel_mappings_def
-                   valid_pd_kernel_mappings_def valid_pde_kernel_mappings_def)
-  apply (simp add: ptrFromPAddr_def pptrBase_def)
-  apply (simp add: pml4e_mapping_bits_def pdpte_mapping_bits_def pde_mapping_bits_def)
-  apply (simp add: canonical_address_of_mask mask_def)
-  apply (simp add: pptr_base_def pptrBase_def ptrFromPAddr_def bit_simps)
-  apply (intro conjI allI ballI impI exI[of _ X64VSpaceKernelWindow];
-         clarsimp; word_bitwise; simp)
-done
+  by (simp add: valid_global_vspace_mappings_def)
 
 (* interface lemma *)
 lemma ct_idle_init_A_st:
@@ -359,8 +349,8 @@ lemma invs_A:
   apply (rule conjI)
    apply (clarsimp simp: valid_global_objs_def state_defs valid_vso_at_def obj_at_def
                          a_type_simps empty_table_def vmsz_aligned_def kernel_mapping_slot
-                         is_aligned_shift bit_simps pdpte_ref_def valid_global_pdpt_def
-                         second_level_tables_def)
+                         is_aligned_shift bit_simps pdpte_ref_def pml4e_ref_def
+                         global_table_refs_def second_level_tables_def)
   apply (rule conjI)
    apply (simp add: valid_kernel_mappings_def state_defs
                     valid_kernel_mappings_if_pm_def pml4e_ref_def

@@ -356,7 +356,8 @@ lemma vspace_objs':
 
 lemma global_objs':
   "valid_global_objs s \<Longrightarrow> valid_global_objs s'"
-  apply (clarsimp simp: valid_global_objs_def valid_ao_at_def second_level_tables_def)
+  apply (clarsimp simp: valid_global_objs_def valid_ao_at_def second_level_tables_def
+                        global_table_refs_def)
   apply (auto simp: s'_def)
   done
 

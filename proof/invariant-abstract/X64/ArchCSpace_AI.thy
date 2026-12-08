@@ -750,7 +750,7 @@ lemma set_ioport_mask_invs:
   apply (clarsimp simp: invs_def valid_state_def valid_global_refs_def global_refs_def valid_arch_state_def
                         valid_irq_node_def valid_irq_states_def valid_machine_state_def valid_arch_caps_def
                          valid_global_objs_def valid_asid_map_def valid_kernel_mappings_def
-                        second_level_tables_def)
+                        second_level_tables_def global_table_refs_def)
   apply (rule conjI)
    apply (clarsimp simp: valid_ioports_def all_ioports_issued_def)
    apply (drule_tac x=cap in bspec, assumption)
