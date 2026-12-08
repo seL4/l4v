@@ -62,7 +62,7 @@ lemma big_step_ADT_C_if_big_step_ADT_A_if_refines:
   apply simp
   done
 
-end
+end (* kernel_m *)
 
 lemma LI_sub_big_steps':
   "\<lbrakk>(s',as) \<in> sub_big_steps C (internal_R C R) s;
@@ -379,7 +379,7 @@ lemma big_step_ADT_C_if_enabled_system:
   apply (rule ADT_C_if_big_step_R_terminate[OF i])
   done
 
-end
+end (* valid_initial_state_C *)
 
 sublocale valid_initial_state_C \<subseteq>
      abstract_to_C: noninterference_refinement
@@ -413,6 +413,6 @@ theorem C_reachable_Init0:
   "abstract_to_C.conc.reachable s \<Longrightarrow> s \<in> Init0"
   by (rule abstract_to_C.reachable_Init0_refinement) (simp_all add: ni.reachable_Init0_iff)
 
-end
+end (* valid_initial_state_C *)
 
 end
