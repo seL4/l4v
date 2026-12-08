@@ -3860,11 +3860,11 @@ lemma decodeVCPUInjectIRQ_ccorres:
      apply (rule_tac ccorres_pre_gets_armKSGICVCPUNumListRegs_ksArchState,
             rename_tac nregs)
 
-     apply (rule_tac P="nregs < max_armKSGICVCPUNumListRegs" in ccorres_gen_asm)
-     apply (rule_tac P="nregs < max_armKSGICVCPUNumListRegs" in ccorres_cross_over_guard_no_st)
+     apply (rule_tac P="nregs \<le> max_armKSGICVCPUNumListRegs" in ccorres_gen_asm)
+     apply (rule_tac P="nregs \<le> max_armKSGICVCPUNumListRegs" in ccorres_cross_over_guard_no_st)
 
      (* unfortunately directly looking at \<acute>gic_vcpu_num_list_regs means we need to abstract the
-        IF condition, and because of 32/64-bit casting we need to know < max_armKSGICVCPUNumListRegs *)
+        IF condition, and because of 32/64-bit casting we need to know \<le> max_armKSGICVCPUNumListRegs *)
      apply (rule_tac Q="\<lambda>s. valid_arch_state' s \<and> nregs = armKSGICVCPUNumListRegs (ksArchState s)"
                  and Q'=UNIV
                  and C'="{s. of_nat nregs \<le> (args ! 0 >> 32) && 0xFF}"
@@ -3896,7 +3896,7 @@ lemma decodeVCPUInjectIRQ_ccorres:
                               syscall_error_type_defs)
        apply (simp add: rf_sr_def cstate_relation_def Let_def carch_state_relation_def)
       apply (simp add: rf_sr_def cstate_relation_def Let_def carch_state_relation_def
-                       valid_arch_state'_def not_le
+                       valid_arch_state'_def not_le max_armKSGICVCPUNumListRegs_val
                        unat_of_nat64' unat_of_nat32')
       apply vcg
 
@@ -3937,7 +3937,7 @@ lemma decodeVCPUInjectIRQ_ccorres:
                         sysargs_rel_to_n word_le_nat_alt linorder_not_less valid_cap'_def not_le)
 
   apply (prop_tac "armKSGICVCPUNumListRegs (ksArchState s) < 2 ^ LENGTH(machine_word_len)")
-   apply (erule order_less_trans; simp)
+   apply (erule order_le_less_trans; simp)
 
   apply (safe; clarsimp?)
      apply (simp add: unat_eq_zero)

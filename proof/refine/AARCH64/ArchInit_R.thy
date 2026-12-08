@@ -192,13 +192,13 @@ lemma init_arch_tcb_H_hyp_refs[Arch_assms]:
   "tcb_hyp_refs' init_arch_tcb_H = {}"
   by (simp add: tcb_hyp_refs'_def atcbVCPUPtr_init_arch_tcb_H)
 
-lemma init_gicvcpu_numlistregs_less:
-  "arm_gicvcpu_numlistregs init_arch_state < max_armKSGICVCPUNumListRegs"
+lemma init_gicvcpu_numlistregs_le:
+  "arm_gicvcpu_numlistregs init_arch_state \<le> max_armKSGICVCPUNumListRegs"
   by (simp add: init_arch_state_def max_armKSGICVCPUNumListRegs_def)
 
 lemma init_valid_arch_state'[Arch_assms]:
   "valid_arch_state' init_H_st"
-  by (simp add: valid_arch_state'_def valid_asid_table'_def init_gicvcpu_numlistregs_less
+  by (simp add: valid_arch_state'_def valid_asid_table'_def init_gicvcpu_numlistregs_le
                 kernel_elf_window_range_addrFromKPPtr_canonical arm_global_pt_ptr_kernel_elf_window)
 
 (* Cross over from abstract init state: all objects of the initial state are in the ELF window. *)

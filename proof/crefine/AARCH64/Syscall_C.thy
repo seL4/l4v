@@ -1778,11 +1778,11 @@ proof -
     by simp
 
   have maxListRegs_unat_id:
-    "\<And>n. n < max_armKSGICVCPUNumListRegs \<Longrightarrow> unat (of_nat n :: machine_word) = n"
+    "\<And>n. n \<le> max_armKSGICVCPUNumListRegs \<Longrightarrow> unat (of_nat n :: machine_word) = n"
     by (simp add: max_armKSGICVCPUNumListRegs_val unat_of_nat)
 
   have maxListRegs_sint_ge_0:
-    "\<And>n. n < max_armKSGICVCPUNumListRegs \<Longrightarrow> 0 \<le> sint (word_of_nat n :: int_word)"
+    "\<And>n. n \<le> max_armKSGICVCPUNumListRegs \<Longrightarrow> 0 \<le> sint (word_of_nat n :: int_word)"
     by (simp add: max_armKSGICVCPUNumListRegs_val int_eq_sint)
 
   have maxListRegs_sint_less:
@@ -1826,7 +1826,7 @@ proof -
        apply (ctac (no_vcg) add: get_gic_vcpu_ctrl_misr_ccorres)
         apply (rule ccorres_pre_gets_armKSGICVCPUNumListRegs_ksArchState[simplified comp_def],
                rename_tac num_list_regs)
-        apply (rule_tac P="num_list_regs < max_armKSGICVCPUNumListRegs" in ccorres_gen_asm)
+        apply (rule_tac P="num_list_regs \<le> max_armKSGICVCPUNumListRegs" in ccorres_gen_asm)
         apply clarsimp
         apply (rule ccorres_Cond_rhs_Seq ; (clarsimp simp: vgicHCREN_def))
          apply (rule ccorres_rhs_assoc)+
@@ -1851,7 +1851,7 @@ proof -
           apply (simp add: if_to_top_of_bind)
           apply (rule_tac C'="{s. eisr0 = 0 \<and> eisr1 = 0
                                    \<or> num_list_regs \<le> eisr_calc eisr0 eisr1}"
-                     and Q="\<lambda>s. num_list_regs < max_armKSGICVCPUNumListRegs"
+                     and Q="\<lambda>s. num_list_regs \<le> max_armKSGICVCPUNumListRegs"
                      and Q'="{s. gic_vcpu_num_list_regs_' (globals s) = of_nat num_list_regs}"
                      in ccorres_rewrite_cond_sr_Seq)
            apply clarsimp
@@ -2019,7 +2019,7 @@ proof -
       apply (clarsimp simp: eisr_calc_def not_le word_sless_alt word_sle_eq)
       (* fold max_armKSGICVCPUNumListRegs_int_val to prevent arithmetic with the "+ 32" term *)
       apply (fold max_armKSGICVCPUNumListRegs_int_val)
-      apply (drule (1) less_trans)
+      apply (drule (1) less_le_trans)
       apply (auto simp: maxListRegs_sint_ge_0 maxListRegs_sint_less of_nat_ctz_plus_32s
                   simp del: of_nat_add
                   split: if_split)
