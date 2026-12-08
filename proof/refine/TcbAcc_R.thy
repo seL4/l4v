@@ -217,6 +217,28 @@ lemma ko_tcb_cross:
   apply (clarsimp simp: tcb_relation_cut_def obj_at'_def)
   done
 
+lemma st_tcb_at_cross:
+  "\<lbrakk> st_tcb_at P t s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation;
+     \<And>st st'. \<lbrakk> P st; thread_state_relation st st' \<rbrakk> \<Longrightarrow> P' st' \<rbrakk>
+   \<Longrightarrow> st_tcb_at' P' t s'"
+  apply (clarsimp simp: pred_tcb_at_def)
+  apply (drule obj_at_ko_at, clarsimp)
+  apply (drule (3) ko_tcb_cross)
+  apply (clarsimp simp: pred_tcb_at'_def obj_at'_def tcb_relation_def)
+  done
+
+lemma ct_running_cross:
+  "\<lbrakk> ct_running s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation \<rbrakk>
+   \<Longrightarrow> ct_running' s'"
+  unfolding ct_in_state_def ct_in_state'_def
+  by (fastforce simp: curthread_relation elim!: st_tcb_at_cross)
+
+lemma ct_idle_cross:
+  "\<lbrakk> ct_idle s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation \<rbrakk>
+   \<Longrightarrow> ct_idle' s'"
+  unfolding ct_in_state_def ct_in_state'_def
+  by (fastforce simp: curthread_relation elim!: st_tcb_at_cross)
+
 lemma (in TcbAcc_R) st_tcb_at_runnable_cross:
   "\<lbrakk> st_tcb_at runnable t s; pspace_aligned s; pspace_distinct s; (s, s') \<in> state_relation \<rbrakk>
    \<Longrightarrow> st_tcb_at' runnable' t s'"

@@ -178,9 +178,6 @@ lemma bindNotification_corres:
    apply auto
   done
 
-abbreviation
-  "ct_idle' \<equiv> ct_in_state' idle'"
-
 lemma gts_st_tcb':
   "\<lbrace>tcb_at' t\<rbrace> getThreadState t \<lbrace>\<lambda>rv. st_tcb_at' (\<lambda>st. st = rv) t\<rbrace>"
   apply (rule hoare_weaken_pre)

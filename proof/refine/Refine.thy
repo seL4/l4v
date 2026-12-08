@@ -43,18 +43,6 @@ locale Refine =
      \<lbrace>ct_in_state activatable and (\<lambda>s. P (scheduler_action s))\<rbrace>
      arch_activate_idle_thread t
      \<lbrace>\<lambda>rs s. P (scheduler_action (s::det_state))\<rbrace>"
-  assumes valid_list_init[simp]:
-    "valid_list (init_A_st :: det_state)"
-  assumes sched_act_init[simp]:
-    "scheduler_action (init_A_st :: det_state) = resume_cur_thread"
-  (* sched_act_init being in the simpset automatically expands this to a no-longer-abbreviated
-     valid_sched_2 term we don't want to type out, but it's still used to simplify the proofs *)
-  assumes valid_sched_init[simplified, simp]:
-    "valid_sched (init_A_st :: det_state)"
-  assumes valid_domain_list_init[simp]:
-    "valid_domain_list (init_A_st :: det_state)"
-  assumes valid_domain_time_init[simp]:
-    "0 < domain_time (init_A_st :: det_state)"
   assumes fastpathKernelAssertions_cross:
     "\<And>s s'. \<lbrakk>(s,s') \<in> state_relation; invs s; valid_arch_state' s'\<rbrakk> \<Longrightarrow> fastpathKernelAssertions s'"
   assumes callKernel_valid_duplicates':
@@ -227,15 +215,11 @@ lemma do_user_op_invs2:
   apply force
   done
 
-lemmas ext_init_def = ext_init_det_ext_ext_def ext_init_unit_def
-
 lemma (in Refine) akernel_invariant:
   "ADT_A uop \<Turnstile> full_invs"
   unfolding full_invs_def
   apply (rule invariantI)
-   apply (clarsimp simp: ADT_A_def subset_iff)
-   apply (frule bspec[OF akernel_init_invs])
-   apply (simp add: Let_def Init_A_def ext_init_def)
+   apply (fastforce simp: ADT_A_def Init_A_def)
   apply (clarsimp simp: ADT_A_def global_automaton_def)
   apply (rename_tac tc' s' mode' e' tc s mode e)
   apply (elim disjE)
@@ -667,10 +651,10 @@ lemma ckernel_invariant:
     apply (clarsimp simp: Init_A_def)
    apply (insert ckernel_init_invs)[1]
    apply clarsimp
-   apply (frule ckernel_init_sch_norm[OF _ sched_act_init])
-   apply (frule ckernel_init_ct_idle)
-   apply (frule ckernel_init_domain_time[OF _ valid_domain_time_init])
-   apply (fastforce simp: Init_H_def)
+   apply (frule ckernel_init_sch_norm)
+   apply (frule ckernel_init_mode)
+   apply (frule ckernel_init_domain_time)
+   apply fastforce
   apply (clarsimp simp: ADT_A_def ADT_H_def global_automaton_def)
   apply (erule_tac P="a \<and> (\<exists>x. b x)" for a b in disjE)
   apply (clarsimp simp: kernel_call_H_def)

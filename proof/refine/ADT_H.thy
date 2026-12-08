@@ -10,7 +10,7 @@ chapter \<open>Abstract datatype for the executable specification\<close>
 theory ADT_H
   imports
     ArchSyscall_R
-    ArchInit_R
+    AInvs.ADT_AI
 begin
 
 arch_requalify_facts pageBitsForSize_bounded (* FIXME arch-split: ArchInvariants_AI *)
@@ -22,16 +22,18 @@ text \<open>
   It is based on the abstract specification because we chose
   to base the refinement's observable state on the abstract state.\<close>
 
-(* Kernel initialisation is not modelled at this level. As in the abstract specification, the
-   model starts in a fixed example state, init_H_st from Init_R. KernelInit_R derives the
-   properties of Init_H that the refinement proof needs. *)
-
 text \<open>
   The construction of the abstract data type
   for the executable specification largely follows
   the one for the abstract specification.\<close>
+
+(* Kernel initialisation is not modelled at this level. As in the abstract
+   specification, the initial states are the set of states that satisfy the
+   properties we need for refinement. Theory KernelInit_R shows that Init_H is
+   not empty. *)
 definition Init_H :: "kernel_state global_state set" where
-  "Init_H \<equiv> {((empty_context, init_H_st), IdleMode, None)}"
+  "Init_H \<equiv> {((tc, s), m, e) |tc s m e. invs' s \<and> vs_valid_duplicates' (ksPSpace s)} \<inter>
+            lift_state_relation state_relation `` Init_A"
 
 definition
   "user_mem' s \<equiv> \<lambda>p.

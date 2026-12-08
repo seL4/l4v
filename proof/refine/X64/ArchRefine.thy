@@ -181,35 +181,6 @@ lemma arch_activate_thread_sched_act[Arch_assms]:
    \<lbrace>\<lambda>rs s. P (scheduler_action (s::det_state))\<rbrace>"
   by (wpsimp simp: arch_activate_idle_thread_def)
 
-lemma valid_list_init[Arch_assms, simp]:
-  "valid_list init_A_st"
-  by (simp add: valid_list_2_def init_A_st_def ext_init_def init_cdt_def)
-
-lemma valid_sched_init[Arch_assms, simp]:
-  "valid_sched init_A_st"
-  apply (simp add: valid_sched_def init_A_st_def ext_init_def)
-  apply (clarsimp simp: init_kheap_defs st_tcb_at_kh_def obj_at_kh_def
-                    obj_at_def idle_thread_ptr_def
-                    valid_queues_2_def ct_not_in_q_def not_queued_def
-                    valid_sched_action_def is_activatable_def init_irq_node_ptr_def
-                    init_global_pml4_def init_global_pdpt_def init_global_pd_def
-                    ct_in_cur_domain_2_def valid_blocked_2_def valid_idle_etcb_def
-                    etcb_at'_def etcbs_of'_def)
-  done
-
-lemma valid_domain_list_init[Arch_assms, simp]:
-  "valid_domain_list init_A_st"
-  using numDomainSchedules_gt_1
-  by (simp add: init_A_st_def valid_domain_list_def nth_Cons')
-
-lemma valid_domain_time_init[Arch_assms, simp]:
-  "0 < domain_time init_A_st"
-  by (simp add: init_A_st_def)
-
-lemma sched_act_init[Arch_assms, simp]:
-  "scheduler_action init_A_st = resume_cur_thread"
-  by (simp add: init_A_st_def)
-
 (* nothing extra needed on this architecture *)
 defs fastpathKernelAssertions_def:
   "fastpathKernelAssertions \<equiv> \<lambda>s. True"
