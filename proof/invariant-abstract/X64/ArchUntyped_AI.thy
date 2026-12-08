@@ -444,8 +444,6 @@ lemma store_pml4e_weaken:
 
 lemma store_pml4e_nonempty_table:
   "\<lbrace>\<lambda>s. \<not> (obj_at (nonempty_table (set (second_level_tables (arch_state s)))) r s)
-           \<and> (\<forall>rf. pml4e_ref pml4e = Some rf \<longrightarrow>
-                   rf \<in> set (second_level_tables (arch_state s)))
            \<and> ucast (pml4e_ptr && mask pml4_bits >> 3) \<in> kernel_mapping_slots\<rbrace>
      store_pml4e pml4e_ptr pml4e
    \<lbrace>\<lambda>rv s. \<not> (obj_at (nonempty_table (set (second_level_tables (arch_state s)))) r s)\<rbrace>"
@@ -457,7 +455,7 @@ lemma store_pml4e_nonempty_table:
 lemma store_pml4e_global_global_objs:
   "\<lbrace>\<lambda>s. valid_global_objs s \<and> valid_arch_state s
            \<and> (\<forall>rf. pml4e_ref pml4e = Some rf \<longrightarrow>
-                   rf \<in> set (second_level_tables (arch_state s)))
+                   rf \<in> global_table_refs (arch_state s) (x64_global_pdpts (arch_state s)))
            \<and> ucast (pml4e_ptr && mask pml4_bits >> 3) \<in> kernel_mapping_slots
    \<rbrace>
    store_pml4e pml4e_ptr pml4e

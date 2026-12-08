@@ -270,7 +270,8 @@ lemma update_irq_state_invs[wp]:
                         global_refs_def valid_arch_state_def valid_vspace_objs_def
                         valid_arch_caps_def valid_vs_lookup_def vs_lookup_def vs_lookup_pages_def
                         vs_lookup_pages1_def valid_table_caps_def empty_table_def second_level_tables_def
-                        valid_global_objs_def valid_kernel_mappings_def valid_asid_map_def
+                        valid_global_objs_def global_table_refs_def valid_kernel_mappings_def
+                        valid_asid_map_def
                         valid_x64_irq_state_def valid_ioports_def all_ioports_issued_def
                         issued_ioports_def word_not_le[symmetric] valid_cur_fpu_def is_tcb_cur_fpu_def)
   done
