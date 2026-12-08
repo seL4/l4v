@@ -214,7 +214,7 @@ lemma schedule_choose_new_thread_helper:
              \<rbrakk>
              \<Longrightarrow> (\<exists>y. cdl_objects (transform s) t = Some y) \<and> t \<in> active_tcbs_in_domain (cur_domain s) (transform s)"
   apply (clarsimp simp: valid_sched_def valid_sched_action_def is_activatable_def invs_def
-                        valid_state_def pred_tcb_at_def obj_at_def DetSchedInvs_AI.valid_queues_def
+                        valid_state_def pred_tcb_at_def obj_at_def DetSchedDefs_AI.valid_queues_def
                         max_non_empty_queue_def only_idle_def)
   apply (erule_tac x="cur_domain s" in allE)
   apply (erule_tac x="prio" in allE)
@@ -230,8 +230,8 @@ lemma schedule_choose_new_thread_helper:
   done
 
 lemma idle_thread_not_in_queue:
-  "\<lbrakk> valid_idle s; DetSchedInvs_AI.valid_queues s; ready_queues s d p \<noteq> [] \<rbrakk> \<Longrightarrow> idle_thread s \<noteq> hd (ready_queues s d p)"
-  apply (clarsimp simp: valid_idle_def DetSchedInvs_AI.valid_queues_def pred_tcb_at_def obj_at_def)
+  "\<lbrakk> valid_idle s; DetSchedDefs_AI.valid_queues s; ready_queues s d p \<noteq> [] \<rbrakk> \<Longrightarrow> idle_thread s \<noteq> hd (ready_queues s d p)"
+  apply (clarsimp simp: valid_idle_def DetSchedDefs_AI.valid_queues_def pred_tcb_at_def obj_at_def)
   apply (erule_tac x="d" in allE)
   apply (erule_tac x="p" in allE)
   apply clarsimp
@@ -313,7 +313,7 @@ lemma schedule_choose_new_thread_dcorres:
                  apply (rule switch_to_thread_same_corres)
                 apply clarsimp
                 apply (frule_tac prio="(Max {prio. ready_queues s' (cur_domain s') prio \<noteq> []})" in schedule_choose_new_thread_helper,simp,simp,simp,simp,simp)
-                apply (clarsimp simp: valid_sched_def DetSchedInvs_AI.valid_queues_def max_non_empty_queue_def)
+                apply (clarsimp simp: valid_sched_def DetSchedDefs_AI.valid_queues_def max_non_empty_queue_def)
                 apply (auto simp: select_def gets_def get_def bind_def return_def active_tcbs_in_domain_def
                         invs_def valid_state_def valid_objs_def change_current_domain_def
                     Schedule_D.switch_to_thread_def modify_def put_def

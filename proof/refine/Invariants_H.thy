@@ -975,6 +975,9 @@ abbreviation
 abbreviation
   "ct_running' \<equiv> ct_in_state' (\<lambda>st. st = Structures_H.Running)"
 
+abbreviation
+  "ct_idle' \<equiv> ct_in_state' idle'"
+
 abbreviation(input)
  "all_invs_but_sym_refs_ct_not_inQ'
     \<equiv> \<lambda>s. valid_pspace' s \<and> sch_act_wf (ksSchedulerAction s) s
