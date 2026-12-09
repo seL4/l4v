@@ -341,7 +341,7 @@ lemma set_object_valid_kernel_mappings[wp]:
      set_object ptr ko
    \<lbrace>\<lambda>rv. valid_kernel_mappings\<rbrace>"
   apply (wpsimp wp: set_object_wp)
-  apply (clarsimp simp: valid_kernel_mappings_def second_level_tables_def
+  apply (clarsimp simp: valid_kernel_mappings_def
                  elim!: ranE split: if_split_asm)
   apply fastforce
   done
@@ -394,7 +394,7 @@ lemma valid_global_objs_lift':
             \<and> obj_at (empty_table S) pd s\<rbrace>
                  f \<lbrace>\<lambda>rv. obj_at (empty_table S) pd\<rbrace>"
   shows "\<lbrace>\<lambda>s. valid_global_objs s \<and> (v \<longrightarrow> P s)\<rbrace> f \<lbrace>\<lambda>rv. valid_global_objs\<rbrace>"
-  unfolding valid_global_objs_def second_level_tables_def global_table_refs_def
+  unfolding valid_global_objs_def global_table_refs_def
   apply (rule hoare_pre)
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_kernel_vspace (arch_state s)", OF kvspace])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pts (arch_state s)", OF pts])
@@ -402,7 +402,7 @@ lemma valid_global_objs_lift':
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pdpts (arch_state s)", OF pdpts])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pml4 (arch_state s)", OF pml4])
    apply (wp obj ko emp hoare_vcg_const_Ball_lift hoare_vcg_ex_lift)
-  apply (clarsimp simp: second_level_tables_def)
+  apply clarsimp
   done
 
 lemmas valid_global_objs_lift

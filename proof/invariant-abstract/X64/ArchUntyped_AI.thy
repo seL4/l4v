@@ -361,7 +361,7 @@ lemma create_cap_valid_arch_caps[wp, Arch_assms]:
     apply (case_tac cref, fastforce)
    apply (simp add: obj_ref_none_no_asid)
   apply (rule conjI)
-   apply (auto simp: is_cap_simps valid_cap_def second_level_tables_def
+   apply (auto simp: is_cap_simps valid_cap_def
                      obj_at_def nonempty_table_def a_type_simps)[1]
   apply (clarsimp simp del: imp_disjL)
   apply (case_tac "\<exists>x. x \<in> obj_refs cap")
@@ -455,7 +455,7 @@ lemma store_pml4e_nonempty_table:
 lemma store_pml4e_global_global_objs:
   "\<lbrace>\<lambda>s. valid_global_objs s \<and> valid_arch_state s
            \<and> (\<forall>rf. pml4e_ref pml4e = Some rf \<longrightarrow>
-                   rf \<in> global_table_refs (arch_state s) (x64_global_pdpts (arch_state s)))
+                   rf \<in> global_table_refs (arch_state s) (second_level_tables (arch_state s)))
            \<and> ucast (pml4e_ptr && mask pml4_bits >> 3) \<in> kernel_mapping_slots
    \<rbrace>
    store_pml4e pml4e_ptr pml4e
@@ -553,7 +553,7 @@ lemma init_arch_objects_nonempty_table[Arch_assms, wp]:
   apply (rule hoare_gen_asm)
   apply (simp add: init_arch_objects_def split del: if_split)
   apply (rule hoare_pre)
-   apply (wp unless_wp | wpc | simp add: reserve_region_def second_level_tables_def)+
+   apply (wp unless_wp | wpc | simp add: reserve_region_def)+
   apply (clarsimp simp: obj_bits_api_def default_arch_object_def pml4_bits_def pageBits_def)
   done
 

@@ -219,7 +219,7 @@ lemma valid_cur_fpu[detype_invs_proofs]:
   by (auto simp: valid_cur_fpu_def is_tcb_cur_fpu_def live_def arch_tcb_live_def arch_state_det elim!: live_okE)
 
 lemma global_pdpts:
-  "\<And>p. \<lbrakk> p \<in> set (x64_global_pdpts (arch_state s)); p \<in> untyped_range cap \<rbrakk>  \<Longrightarrow> False"
+  "\<And>p. \<lbrakk> p \<in> set (second_level_tables (arch_state s)); p \<in> untyped_range cap \<rbrakk>  \<Longrightarrow> False"
   using valid_global_refsD [OF globals cap] by (simp add: cap_range_def global_refs_def)
 
 lemma global_pds:

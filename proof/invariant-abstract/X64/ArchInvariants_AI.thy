@@ -603,7 +603,8 @@ definition
 where
   "vs_lookup \<equiv> \<lambda>s. vs_lookup_trans s `` vs_asid_refs (x64_asid_table (arch_state s))"
 
-definition "second_level_tables \<equiv> arch_state.x64_global_pdpts"
+abbreviation second_level_tables :: "arch_state \<Rightarrow> obj_ref list" where
+  "second_level_tables \<equiv> x64_global_pdpts"
 
 end
 
@@ -829,8 +830,8 @@ where
       (\<exists>pm. ko_at (ArchObj (PageMapL4 pm)) (x64_global_pml4 (arch_state s)) s \<and>
             (\<forall>x r. pml4e_ref (pm x) = Some r
                    \<longrightarrow> r \<in> global_table_refs (arch_state s)
-                                              (x64_global_pdpts (arch_state s)))) \<and>
-      (\<forall>p\<in>set (x64_global_pdpts (arch_state s)).
+                                              (second_level_tables (arch_state s)))) \<and>
+      (\<forall>p\<in>set (second_level_tables (arch_state s)).
           \<exists>pdpt. ko_at (ArchObj (PDPointerTable pdpt)) p s \<and>
                   (\<forall>x. kernel_only_pdpte (pdpt x) \<and>
                        (\<forall>r. pdpte_ref (pdpt x) = Some r
@@ -868,7 +869,7 @@ definition
   valid_global_pdpts :: "'z :: state_ext state \<Rightarrow> bool"
 where
   "valid_global_pdpts \<equiv> \<lambda>s.
-   \<forall>p \<in> set (x64_global_pdpts (arch_state s)). typ_at (AArch APDPointerTable) p s"
+   \<forall>p \<in> set (second_level_tables (arch_state s)). typ_at (AArch APDPointerTable) p s"
 
 definition
   valid_cr3 :: "cr3 \<Rightarrow> bool"
@@ -1081,7 +1082,7 @@ definition
 where
   "global_refs \<equiv> \<lambda>s.
   {idle_thread s, x64_global_pml4 (arch_state s)} \<union>
-   range (interrupt_irq_node s) \<union> set (x64_global_pdpts (arch_state s)) \<union>
+   range (interrupt_irq_node s) \<union> set (second_level_tables (arch_state s)) \<union>
    set (x64_global_pds (arch_state s)) \<union> set (x64_global_pts (arch_state s))"
 
 definition
@@ -1531,7 +1532,7 @@ lemma valid_global_pds_update [iff]:
   by (simp add: valid_global_pds_def)
 
 lemma valid_global_pdpts_update [iff]:
-  "x64_global_pdpts (arch_state (f s)) = x64_global_pdpts (arch_state s) \<Longrightarrow>
+  "second_level_tables (arch_state (f s)) = second_level_tables (arch_state s) \<Longrightarrow>
    valid_global_pdpts (f s) = valid_global_pdpts s"
   by (simp add: valid_global_pdpts_def)
 
@@ -1639,7 +1640,7 @@ end
 context Arch_p_arch_update_eq begin
 
 sublocale Arch_p_asid_table_update_eq
-  by unfold_locales (simp add: arch second_level_tables_def)+
+  by unfold_locales (simp add: arch)+
 
 lemma vs_lookup1_update [iff]:
   "vs_lookup1 (f s) = vs_lookup1 s"
@@ -2953,7 +2954,7 @@ lemma valid_arch_state_updates[simp]:
 (* FIXME: pspace_update_eq is interpreted for arch_state_update later, in Invariants_AI *)
 lemma valid_global_objs_updates[simp]:
   "\<And>f. valid_global_objs (s\<lparr>arch_state := x64_current_fpu_owner_update f (arch_state s)\<rparr>) = valid_global_objs s"
-  by (auto simp: valid_global_objs_def second_level_tables_def global_table_refs_def
+  by (auto simp: valid_global_objs_def global_table_refs_def
                  Arch_pspace_update_eq.valid_vso_at_update Arch_pspace_update_eq_def pspace_update_eq_def
                  obj_at_def a_type_simps)
 

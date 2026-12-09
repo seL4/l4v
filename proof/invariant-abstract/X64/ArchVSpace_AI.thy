@@ -132,7 +132,7 @@ lemma vspace_at_asid_unique2:
 
 lemma valid_vs_lookupE:
   "\<lbrakk> valid_vs_lookup s; \<And>ref p. (ref \<unrhd> p) s' \<Longrightarrow> (ref \<unrhd> p) s;
-           set (x64_global_pdpts (arch_state s)) \<subseteq> set (x64_global_pdpts (arch_state s'));
+           set (second_level_tables (arch_state s)) \<subseteq> set (second_level_tables (arch_state s'));
            caps_of_state s = caps_of_state s' \<rbrakk>
      \<Longrightarrow> valid_vs_lookup s'"
   by (simp add: valid_vs_lookup_def, blast)
@@ -346,12 +346,12 @@ lemma asid_low_bits_word_bits:
 
 lemma valid_global_objs_arch_update:
   "x64_global_pml4 (f (arch_state s)) = x64_global_pml4 (arch_state s)
-    \<and> x64_global_pdpts (f (arch_state s)) = x64_global_pdpts (arch_state s)
+    \<and> second_level_tables (f (arch_state s)) = second_level_tables (arch_state s)
     \<and> x64_global_pds (f (arch_state s)) = x64_global_pds (arch_state s)
     \<and> x64_global_pts (f (arch_state s)) = x64_global_pts (arch_state s)
     \<and> x64_kernel_vspace (f (arch_state s)) = x64_kernel_vspace (arch_state s)
      \<Longrightarrow> valid_global_objs (arch_state_update f s) = valid_global_objs s"
-  by (simp add: valid_global_objs_def second_level_tables_def global_table_refs_def)
+  by (simp add: valid_global_objs_def global_table_refs_def)
 
 
 lemma find_vspace_for_asid_assert_wp:
@@ -829,8 +829,8 @@ lemma set_current_cr3_invs[wp]:
   "\<lbrace>invs and K (valid_cr3 c)\<rbrace> set_current_cr3 c \<lbrace>\<lambda>rv. invs\<rbrace>"
   apply (wpsimp simp: set_current_cr3_def; erule arch_state_update_invs)
   by (auto simp: valid_global_refs_def global_refs_def valid_arch_state_def valid_table_caps_def
-                 valid_global_objs_def valid_kernel_mappings_def second_level_tables_def
-                 valid_cur_fpu_defs global_table_refs_def)
+                 valid_global_objs_def valid_kernel_mappings_def valid_cur_fpu_defs
+                 global_table_refs_def)
 
 lemma valid_cr3_make_cr3:
   "asid_wf asid \<Longrightarrow> valid_cr3 (make_cr3 addr asid)"
@@ -1529,7 +1529,7 @@ crunch flush_table
 
 lemma global_refs_arch_update_eq:
   "\<lbrakk> x64_global_pml4 (f (arch_state s)) = x64_global_pml4 (arch_state s);
-     x64_global_pdpts (f (arch_state s)) = x64_global_pdpts (arch_state s);
+     second_level_tables (f (arch_state s)) = second_level_tables (arch_state s);
      x64_global_pds (f (arch_state s)) = x64_global_pds (arch_state s);
      x64_global_pts (f (arch_state s)) = x64_global_pts (arch_state s)\<rbrakk>
        \<Longrightarrow> global_refs (arch_state_update f s) = global_refs s"
@@ -2919,7 +2919,7 @@ lemma empty_refs_strg:
 
 lemma obj_at_empty_refs_strg:
   "obj_at (empty_table (set (second_level_tables (arch_state s)))) ptr s \<longrightarrow> obj_at (\<lambda>a. vs_refs_pages a = {}) ptr s"
-  apply (clarsimp simp: obj_at_def second_level_tables_def)
+  apply (clarsimp simp: obj_at_def)
   done
 
 lemma perform_page_directory_invocation_invs[wp]:
@@ -2959,7 +2959,7 @@ lemma perform_page_directory_invocation_invs[wp]:
          apply (erule(1) vs_lookup_vs_lookup_pagesI)
           apply fastforce+
         apply (simp add: global_refs_def)
-        apply (fastforce simp: second_level_tables_def)+
+        apply fastforce+
    apply (clarsimp dest!: invs_valid_objs valid_objs_caps)
   apply (rename_tac cap cslot)
   apply (clarsimp simp: perform_page_directory_invocation_def)
@@ -3041,7 +3041,7 @@ lemma perform_page_table_invocation_invs[wp]:
          apply (erule(1) vs_lookup_vs_lookup_pagesI)
           apply fastforce+
         apply (simp add:global_refs_def)
-        apply (fastforce simp: second_level_tables_def)+
+        apply fastforce+
    apply (clarsimp dest!: invs_valid_objs valid_objs_caps)
   apply (rename_tac cap cslot)
   apply (clarsimp simp: perform_page_table_invocation_def)
@@ -3107,7 +3107,7 @@ lemma valid_global_refs_pdptD:
   apply (drule_tac x=a in spec)
   apply (drule_tac x=b in spec)
   apply (drule_tac x="ArchObjectCap (PDPointerTableCap p asid)" in spec)
-  apply (clarsimp simp: cap_range_def global_refs_def second_level_tables_def)
+  apply (clarsimp simp: cap_range_def global_refs_def)
   done
 
 lemma perform_pdpt_invocation_invs[wp]:
@@ -3152,7 +3152,7 @@ lemma perform_pdpt_invocation_invs[wp]:
           apply (erule(1) vs_lookup_vs_lookup_pagesI)
            apply fastforce+
          apply (simp add:global_refs_def)
-         apply (fastforce simp: second_level_tables_def)+
+         apply fastforce+
     apply (clarsimp dest!:invs_valid_objs valid_objs_caps)
    apply (clarsimp simp: kernel_vsrefs_kernel_mapping_slots)
   apply (rename_tac cap cslot)
@@ -3218,15 +3218,15 @@ lemma reachable_page_table_not_global:
    \<Longrightarrow> p \<notin> set (second_level_tables (arch_state s))"
   apply clarsimp
   apply (erule (2) vs_lookupE_alt[OF _ _valid_asid_table_ran])
-      apply (fastforce simp: second_level_tables_def valid_global_pdpts_def obj_at_def)+
-    apply (clarsimp simp: second_level_tables_def valid_global_pdpts_def)
+      apply (fastforce simp: valid_global_pdpts_def obj_at_def)+
+    apply (clarsimp simp: valid_global_pdpts_def)
     apply (drule (1) bspec)
     apply (clarsimp simp: obj_at_def)
     apply (clarsimp simp: valid_kernel_mappings_def valid_kernel_mappings_if_pm_def ran_def)
     apply (drule_tac x="ArchObj (PageMapL4 pm)" in spec)
     apply (drule mp, erule_tac x=p\<^sub>2 in exI)
-    apply (clarsimp simp: second_level_tables_def)
-   apply (fastforce simp: second_level_tables_def valid_global_pdpts_def obj_at_def)+
+    apply clarsimp
+   apply (fastforce simp: valid_global_pdpts_def obj_at_def)+
   done
 
 lemma invs_valid_global_pdpts[elim]:
@@ -3252,15 +3252,15 @@ lemma reachable_pd_not_global:
    \<Longrightarrow> p \<notin> set (second_level_tables (arch_state s))"
   apply clarsimp
   apply (erule (2) vs_lookupE_alt[OF _ _valid_asid_table_ran])
-      apply (fastforce simp: second_level_tables_def valid_global_pdpts_def obj_at_def)+
-    apply (clarsimp simp: second_level_tables_def valid_global_pdpts_def)
+      apply (fastforce simp: valid_global_pdpts_def obj_at_def)+
+    apply (clarsimp simp: valid_global_pdpts_def)
     apply (drule (1) bspec)
     apply (clarsimp simp: obj_at_def)
     apply (clarsimp simp: valid_kernel_mappings_def valid_kernel_mappings_if_pm_def ran_def)
     apply (drule_tac x="ArchObj (PageMapL4 pm)" in spec)
     apply (drule mp, erule_tac x=p\<^sub>2 in exI)
     apply clarsimp
-   apply (fastforce simp: second_level_tables_def valid_global_pdpts_def obj_at_def)+
+   apply (fastforce simp: valid_global_pdpts_def obj_at_def)+
   done
 
 lemma vs_lookup_invs_ref_is_unique: "\<lbrakk> (ref \<rhd> p) s; (ref' \<rhd> p) s; invs s \<rbrakk> \<Longrightarrow> ref = ref'"
@@ -3665,7 +3665,7 @@ lemma perform_asid_pool_invs [wp]:
    apply force
   apply (simp add: valid_cap_def cap_aligned_def obj_at_def)
   apply (drule caps_of_state_cteD)
-  apply (clarsimp simp: obj_at_def cte_wp_at_cases a_type_def second_level_tables_def)
+  apply (clarsimp simp: obj_at_def cte_wp_at_cases a_type_def)
   apply (clarsimp split: Structures_A.kernel_object.splits arch_kernel_obj.splits if_split_asm)
   apply (fastforce dest!: invs_valid_global_objs simp: valid_global_objs_def obj_at_def)
   done
