@@ -1152,7 +1152,6 @@ lemma obj_at_empty_tableI:
   \<Longrightarrow> obj_at (empty_table (set (second_level_tables (arch_state s)))) p s"
   apply safe
   apply (simp add: obj_at_def empty_table_def pml4e_wp_at_def)
-  (* Boring cases *)
   apply (case_tac "\<exists>ko. kheap s p = Some ko")
    apply (erule exE)
    apply (rule_tac x=ko in exI)
@@ -1160,24 +1159,13 @@ lemma obj_at_empty_tableI:
     apply assumption
    apply (case_tac ko)
        apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
-         simp add: pptr_base_def kernel_mapping_slots_def pptrBase_def bit_simps)+)[4]
+               simp add: pptr_base_def kernel_mapping_slots_def pptrBase_def bit_simps)+)[4]
    apply (rename_tac arch_kernel_obj)
-   apply (case_tac arch_kernel_obj) defer 5
-      apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
-         simp add: pptr_base_def pptrBase_def bit_simps kernel_mapping_slots_def)+)[6]
-   (* Interesting case *)
-  apply (rename_tac "fun")
+   apply (case_tac arch_kernel_obj)
+        defer 5
+        apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
+                simp add: pptr_base_def pptrBase_def bit_simps kernel_mapping_slots_def)+)[6]
   apply clarsimp
-  apply (erule_tac x=x in allE)
-  apply (case_tac "x \<notin> kernel_mapping_slots")
-   apply (simp add:)
-  apply simp
-  apply (simp add: invs_def valid_state_def valid_kernel_mappings_def
-                    valid_kernel_mappings_if_pm_def)
-  apply (erule conjE)+
-  apply (erule_tac x="ArchObj (PageMapL4 fun)" in ballE)
-   apply simp
-  apply (simp add: ran_def)
   done
 
 lemma word_aligned_pt_slots:
@@ -1469,7 +1457,7 @@ lemma valid_table_caps_table [simp]:
 
 lemma valid_global_objs_table [simp]:
   "valid_global_objs (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_global_objs s"
-  by (simp add: valid_global_objs_def second_level_tables_def)
+  by (simp add: valid_global_objs_def second_level_tables_def global_table_refs_def)
 
 lemma valid_kernel_mappings [iff]:
   "valid_kernel_mappings (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_kernel_mappings s"

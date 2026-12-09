@@ -349,8 +349,9 @@ lemma valid_global_objs_arch_update:
     \<and> x64_global_pdpts (f (arch_state s)) = x64_global_pdpts (arch_state s)
     \<and> x64_global_pds (f (arch_state s)) = x64_global_pds (arch_state s)
     \<and> x64_global_pts (f (arch_state s)) = x64_global_pts (arch_state s)
+    \<and> x64_kernel_vspace (f (arch_state s)) = x64_kernel_vspace (arch_state s)
      \<Longrightarrow> valid_global_objs (arch_state_update f s) = valid_global_objs s"
-  by (simp add: valid_global_objs_def second_level_tables_def)
+  by (simp add: valid_global_objs_def second_level_tables_def global_table_refs_def)
 
 
 lemma find_vspace_for_asid_assert_wp:
@@ -556,37 +557,6 @@ definition
   valid_unmap :: "vmpage_size \<Rightarrow> asid * vspace_ref \<Rightarrow> bool"
 where
   "valid_unmap sz \<equiv> \<lambda>(asid, vptr). 0 < asid \<and> is_aligned vptr (pageBitsForSize sz)"
-
-lemma lookup_pdpt_slot_is_aligned:
-  "\<lbrace>(\<exists>\<rhd> pm) and K (vmsz_aligned vptr sz) and K (is_aligned pm pml4_bits)
-    and valid_arch_state and valid_vspace_objs and equal_kernel_mappings
-    and pspace_aligned and valid_global_objs\<rbrace>
-     lookup_pdpt_slot pm vptr
-   \<lbrace>\<lambda>rv s. is_aligned rv word_size_bits\<rbrace>,-"
-  apply (simp add: lookup_pdpt_slot_def)
-  apply (wp get_pml4e_wp | wpc)+
-  apply (clarsimp simp: lookup_pml4_slot_eq)
-  apply (frule(2) valid_vspace_objsD[rotated])
-  apply simp
-  apply (rule is_aligned_add)
-   apply (case_tac "ucast (lookup_pml4_slot pm vptr && mask pml4_bits >> word_size_bits) \<in> kernel_mapping_slots")
-    apply (frule kernel_mapping_slots_empty_pml4eI)
-     apply (simp add: obj_at_def)+
-    apply (erule_tac x="ptrFromPAddr x" in allE)
-    apply (simp add: pml4e_ref_def second_level_tables_def)
-    apply (erule is_aligned_weaken[OF is_aligned_global_pdpt])
-      apply ((simp add: invs_psp_aligned invs_vspace_objs invs_arch_state
-                        pdpt_bits_def bit_simps
-                 split: vmpage_size.split)+)[3]
-   apply (drule_tac x="ucast (lookup_pml4_slot pm vptr && mask pml4_bits >> word_size_bits)" in bspec, simp)
-   apply (clarsimp simp: obj_at_def a_type_def)
-   apply (simp split: Structures_A.kernel_object.split_asm if_split_asm
-                     arch_kernel_obj.split_asm)
-   apply (erule is_aligned_weaken[OF pspace_alignedD], simp)
-   apply (simp add: obj_bits_def bit_simps  split: vmpage_size.splits)
-  apply (rule is_aligned_shiftl)
-  apply (simp add: bit_simps)
-  done
 
 (* FIXME: remove *)
 lemmas page_directory_at_aligned_pd_bits = is_aligned_pd
@@ -859,7 +829,8 @@ lemma set_current_cr3_invs[wp]:
   "\<lbrace>invs and K (valid_cr3 c)\<rbrace> set_current_cr3 c \<lbrace>\<lambda>rv. invs\<rbrace>"
   apply (wpsimp simp: set_current_cr3_def; erule arch_state_update_invs)
   by (auto simp: valid_global_refs_def global_refs_def valid_arch_state_def valid_table_caps_def
-                 valid_global_objs_def valid_kernel_mappings_def second_level_tables_def valid_cur_fpu_defs)
+                 valid_global_objs_def valid_kernel_mappings_def second_level_tables_def
+                 valid_cur_fpu_defs global_table_refs_def)
 
 lemma valid_cr3_make_cr3:
   "asid_wf asid \<Longrightarrow> valid_cr3 (make_cr3 addr asid)"
@@ -1448,8 +1419,6 @@ lemma arch_update_cap_invs_unmap_page_table:
                           cte_wp_at_caps_of_state)
     apply fastforce
    apply (clarsimp simp: obj_at_def empty_table_def)
-   apply (clarsimp split: Structures_A.kernel_object.split_asm
-                          arch_kernel_obj.split_asm)
   apply clarsimp
   apply fastforce
   done
@@ -1492,8 +1461,6 @@ lemma arch_update_cap_invs_unmap_page_directory:
                           cte_wp_at_caps_of_state)
     apply fastforce
    apply (clarsimp simp: obj_at_def empty_table_def)
-   apply (clarsimp split: Structures_A.kernel_object.split_asm
-                          arch_kernel_obj.split_asm)
   apply clarsimp
   apply fastforce
   done
@@ -1536,8 +1503,6 @@ lemma arch_update_cap_invs_unmap_pd_pointer_table:
                           cte_wp_at_caps_of_state)
     apply fastforce
    apply (clarsimp simp: obj_at_def empty_table_def)
-   apply (clarsimp split: Structures_A.kernel_object.split_asm
-                          arch_kernel_obj.split_asm)
   apply clarsimp
   apply fastforce
   done
@@ -3233,11 +3198,10 @@ lemma perform_pdpt_invocation_invs[wp]:
   done
 
 lemma valid_kernel_mappingsD:
-  "\<lbrakk> kheap s pml4ptr = Some (ArchObj (PageMapL4 pml4));
-     valid_kernel_mappings s \<rbrakk>
-      \<Longrightarrow> \<forall>x r. pml4e_ref (pml4 x) = Some r \<longrightarrow>
-                  (r \<in> set (second_level_tables (arch_state s)))
-                       = (ucast (pptr_base >> pml4_shift_bits) \<le> x)"
+  "\<lbrakk> kheap s pml4ptr = Some (ArchObj (PageMapL4 pml4)); valid_kernel_mappings s \<rbrakk>
+   \<Longrightarrow> \<forall>x r. pml4e_ref (pml4 x) = Some r
+             \<longrightarrow> r \<in> set (second_level_tables (arch_state s))
+             \<longrightarrow> ucast (pptr_base >> pml4_shift_bits) \<le> x"
   apply (simp add: valid_kernel_mappings_def)
   apply (drule bspec, erule ranI)
   unfolding valid_kernel_mappings_if_pm_def valid_kernel_mappings_if_pm_arch_def
