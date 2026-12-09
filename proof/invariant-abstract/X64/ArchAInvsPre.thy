@@ -59,7 +59,7 @@ lemma valid_global_objs_pdD:
   by (fastforce simp: obj_at_def)
 
 lemma valid_global_objs_pdptD:
-  "\<lbrakk> valid_global_objs s; p \<in> set (x64_global_pdpts (arch_state s));
+  "\<lbrakk> valid_global_objs s; p \<in> set (second_level_tables (arch_state s));
      kheap s p = Some (ArchObj (PDPointerTable pdpt)); pdpt x = pdpte \<rbrakk>
    \<Longrightarrow> kernel_only_pdpte pdpte \<and>
        (\<forall>r. pdpte_ref pdpte = Some r \<longrightarrow>
@@ -95,7 +95,7 @@ lemma get_pd_info_global:
 
 lemma get_pdpt_info_global:
   "\<lbrakk> get_pdpt_info (\<lambda>obj. get_arch_obj (kheap s obj)) pdpt_ref p = Some (b, a, attr, r);
-     pdpt_ref \<in> global_table_refs (arch_state s) (x64_global_pdpts (arch_state s));
+     pdpt_ref \<in> global_table_refs (arch_state s) (second_level_tables (arch_state s));
      valid_global_objs s; pspace_in_kernel_window s; pspace_aligned s \<rbrakk>
    \<Longrightarrow> (\<exists>sz. pageBitsForSize sz = a) \<and> r = {}"
   apply (clarsimp simp: get_pdpt_info_def get_pdpt_entry_def get_arch_obj_Some_eq

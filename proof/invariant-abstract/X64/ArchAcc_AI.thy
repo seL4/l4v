@@ -373,9 +373,9 @@ definition valid_global_objs_upd :: "obj_ref \<Rightarrow> arch_kernel_obj \<Rig
          PageMapL4 pm \<Rightarrow>
            ptr = x64_global_pml4 as \<longrightarrow>
              empty_table (set (second_level_tables as)) (ArchObj obj) \<and>
-             (\<forall>x r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> global_table_refs as (x64_global_pdpts as))
+             (\<forall>x r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> global_table_refs as (second_level_tables as))
        | PDPointerTable pdpt \<Rightarrow>
-           ptr \<in> set (x64_global_pdpts as) \<longrightarrow>
+           ptr \<in> set (second_level_tables as) \<longrightarrow>
              (\<forall>x. kernel_only_pdpte (pdpt x) \<and>
                   (\<forall>r. pdpte_ref (pdpt x) = Some r \<longrightarrow>
                          r \<in> global_table_refs as (x64_global_pds as)))
@@ -404,7 +404,7 @@ lemma aa_type_PTD:
 lemmas aa_type_eqD = aa_type_pdD[OF sym] aa_type_pml4D aa_type_PDPTD aa_type_PTD
 
 lemma valid_global_pdpts_typD:
-  "\<lbrakk>ptr \<in> set (x64_global_pdpts (arch_state s));valid_global_pdpts s\<rbrakk>
+  "\<lbrakk>ptr \<in> set (second_level_tables (arch_state s)); valid_global_pdpts s\<rbrakk>
   \<Longrightarrow> typ_at (AArch APDPointerTable) ptr s"
   by (fastforce simp: valid_global_pdpts_def)
 
@@ -438,11 +438,9 @@ lemma set_pt_global_objs [wp]:
   apply (wpsimp wp: get_object_wp)
   apply (clarsimp simp: obj_at_def dest!: a_type_is_aobj)
   apply (rename_tac aobj)
-  apply (clarsimp simp: valid_global_objs_def valid_vso_at_def obj_at_def second_level_tables_def
-                        valid_vspace_obj_pre)
+  apply (clarsimp simp: valid_global_objs_def valid_vso_at_def obj_at_def valid_vspace_obj_pre)
   apply (intro conjI impI; (drule (1) bspec)?;
-         clarsimp simp: valid_global_objs_upd_def aa_type_simps second_level_tables_def
-                        empty_table_def
+         clarsimp simp: valid_global_objs_upd_def aa_type_simps empty_table_def
                  dest!: aa_type_eqD)
   done
 
@@ -658,7 +656,7 @@ lemma kernel_mapping_slots_empty_pml4eI:
   "\<lbrakk>equal_kernel_mappings s; valid_global_objs s; valid_arch_state s;
     kheap s p = Some (ArchObj (PageMapL4 pm)); x \<in> kernel_mapping_slots\<rbrakk> \<Longrightarrow>
    (\<forall>r. pml4e_ref (pm x) = Some r \<longrightarrow>
-        r \<in> global_table_refs (arch_state s) (x64_global_pdpts (arch_state s)))"
+        r \<in> global_table_refs (arch_state s) (second_level_tables (arch_state s)))"
   apply (clarsimp simp: equal_kernel_mappings_def valid_global_objs_def obj_at_def)
   apply (erule_tac x=p in allE, erule_tac x="x64_global_pml4 (arch_state s)" in allE)
   apply (fastforce dest: bspec)
@@ -682,7 +680,7 @@ lemma is_aligned_global_pd:
             is_aligned_pd)
 
 lemma is_aligned_global_pdpt:
-  "\<lbrakk>x \<in> set (x64_global_pdpts (arch_state s)); pspace_aligned s; valid_arch_state s\<rbrakk>
+  "\<lbrakk>x \<in> set (second_level_tables (arch_state s)); pspace_aligned s; valid_arch_state s\<rbrakk>
    \<Longrightarrow> is_aligned x pdpt_bits"
   by (metis valid_arch_state_def valid_global_pdpts_def
             is_aligned_pdpt)
@@ -2070,7 +2068,6 @@ lemma valid_kernel_mappings_if_pm_pml4e:
     \<Longrightarrow> valid_kernel_mappings_if_pm (set (second_level_tables (arch_state s)))
                  (ArchObj (PageMapL4 (pm(slot := pml4e))))"
   by (fastforce simp: pml4e_ref_def valid_kernel_mappings_if_pm_def valid_kernel_mappings_def
-                      second_level_tables_def
                dest!: bspec split: option.split_asm pml4e.split_asm)
 
 lemma valid_kernel_mappings_if_pm_pte:
@@ -2122,7 +2119,7 @@ lemma valid_global_objs_upd_invalid_pml4e:
 definition
 "valid_table_caps_entry cs as obj r \<equiv> \<forall>p cap. cs p = Some cap \<longrightarrow>
               (is_pd_cap cap \<or> is_pt_cap cap \<or> is_pdpt_cap cap \<or> is_pml4_cap cap) \<longrightarrow>
-              cap_asid cap = None \<longrightarrow> r \<in> obj_refs cap \<longrightarrow> empty_table (set (x64_global_pdpts as)) obj"
+              cap_asid cap = None \<longrightarrow> r \<in> obj_refs cap \<longrightarrow> empty_table (set (second_level_tables as)) obj"
 
 lemma valid_cap_typ_at:
   "\<lbrakk>is_pd_cap cap; p \<in> obj_refs cap;  s \<turnstile> cap\<rbrakk> \<Longrightarrow> typ_at (AArch APageDirectory) p s"
