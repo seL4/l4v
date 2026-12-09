@@ -56,11 +56,6 @@
         <test name="Bisim">make Bisim</test>
     </sequence>
 
-    <!-- Simplified recursive delete -->
-    <sequence depends="AInvs">
-        <test name="DeleteSimplified">make DeleteSimplified</test>
-    </sequence>
-
     <!-- Binary Verification -->
     <sequence depends="CSpec">
         <test name="SimplExportAndRefine" cpu-timeout="43200">make SimplExportAndRefine</test>

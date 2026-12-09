@@ -2659,33 +2659,22 @@ lemma rec_del_irq_state_inv':
   shows
     "s \<turnstile> \<lbrace>irq_state_inv st and domain_sep_inv False (sta :: det_state) and valid_irq_states and K (irq_is_recurring irq st)\<rbrace>
          rec_del call
-         \<lbrace>\<lambda>a s. (case call of FinaliseSlotCall x y \<Rightarrow> y \<or> fst a \<longrightarrow> snd a = NullCap
-                            | _ \<Rightarrow> True) \<and>
-                domain_sep_inv False sta s \<and> valid_irq_states s \<and> irq_state_inv st s\<rbrace>, \<lbrace>\<lambda>_. irq_state_next st\<rbrace>"
+         \<lbrace>\<lambda>_ s. domain_sep_inv False sta s \<and> valid_irq_states s \<and> irq_state_inv st s\<rbrace>,
+         \<lbrace>\<lambda>_. irq_state_next st\<rbrace>"
 proof (induct s arbitrary: rule: rec_del.induct, simp_all only: rec_del_fails hoare_fail_any)
   case (1 slot exposed s) show ?case
-    apply (simp add: split_def rec_del.simps)
-    apply (wp drop_spec_validE[OF returnOk_wp]
-              drop_spec_validE[OF liftE_wp] empty_slot_domain_sep_inv)
-     apply (wp irq_state_inv_triv' empty_slot_irq_masks)
-    apply (rule spec_strengthen_postE[OF "1.hyps", simplified])
-    apply fastforce
-    done
-next
-  case (2 slot exposed s) show ?case
     apply (rule hoare_spec_gen_asm)
     apply (simp add: rec_del.simps split del: if_split)
     apply (rule hoare_pre_spec_validE)
      apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
+               empty_slot_domain_sep_inv irq_state_inv_triv' empty_slot_irq_masks
             | simp add: split_def split del: if_split)+
-         apply (wp irq_state_inv_triv)[1]
-        apply (wp | simp split del: if_split)+
            apply (rule spec_strengthen_postE)
-            apply (rule "2.hyps"[simplified], fastforce+)
+            apply (rule "1.hyps"[simplified], fastforce+)
           apply (rule drop_spec_validE,
                  (wp preemption_point_irq_state_inv[where irq=irq] | simp)+)[1]
          apply (rule spec_strengthen_postE)
-          apply (rule "2.hyps"[simplified], fastforce+)
+          apply (rule "1.hyps"[simplified], fastforce+)
            apply (wp finalise_cap_domain_sep_inv_cap get_cap_wp
                      finalise_cap_returns_NullCap[where irqs=False, simplified]
                      drop_spec_validE[OF liftE_wp] set_cap_domain_sep_inv
@@ -2696,7 +2685,7 @@ next
     apply (fastforce dest: cte_wp_at_domain_sep_inv_cap)
     done
 next
-  case (3 ptr bits n slot s) show ?case
+  case (2 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wp drop_spec_validE[OF returnOk_wp] drop_spec_validE[OF liftE_wp] irq_state_inv_triv)
     apply (rule hoare_pre_spec_validE)
@@ -2704,11 +2693,11 @@ next
     apply (fastforce)
     done
 next
-  case (4 ptr bits n slot s) show ?case
+  case (3 ptr bits n slot s) show ?case
     apply (simp add: rec_del.simps)
     apply (wpsimp wp: irq_state_inv_triv set_cap_domain_sep_inv drop_spec_validE[OF liftE_wp]
                       drop_spec_validE[OF assertE_wp] drop_spec_validE[OF returnOk_wp] get_cap_wp)
-    apply (rule spec_strengthen_postE[OF "4.hyps", simplified])
+    apply (rule spec_strengthen_postE[OF "3.hyps", simplified])
      apply (simp add: returnOk_def return_def)
     apply (clarsimp simp: domain_sep_inv_cap_def)
     done
@@ -2761,12 +2750,6 @@ qed
 lemmas cap_revoke_irq_state_inv' = use_spec(2)[OF cap_revoke_irq_state_inv'']
 lemmas cap_revoke_irq_state_inv[wp] = validE_validE_R'[OF cap_revoke_irq_state_inv']
 lemmas cap_revoke_irq_state_next[wp] = validE_validE_E'[OF cap_revoke_irq_state_inv']
-
-lemma finalise_slot_irq_state_inv:
-  "\<lbrace>irq_state_inv st and domain_sep_inv False (sta :: det_state) and valid_irq_states and K (irq_is_recurring irq st)\<rbrace>
-   finalise_slot p e
-   \<lbrace>\<lambda>_ s. irq_state_inv st s\<rbrace>, \<lbrace>\<lambda>_. irq_state_next st\<rbrace>"
-  by (wpsimp wp: rec_del_irq_state_inv[folded validE_R_def] simp: finalise_slot_def) blast
 
 lemma invoke_cnode_irq_state_inv:
   "\<lbrace>irq_state_inv st and domain_sep_inv False (sta :: det_state) and valid_irq_states

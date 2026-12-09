@@ -32,9 +32,6 @@ HEAPS += SimplExportAndRefine
 # Separation Kernel Bisimilarity
 HEAPS += Bisim
 
-# Simplified recursive delete
-HEAPS += DeleteSimplified
-
 # Separation Logic Tactics
 HEAPS += SepTactics
 
@@ -54,7 +51,6 @@ InfoFlowCBase InfoFlowC: CRefine
 
 InfoFlow: Access
 Access: AInvs
-DeleteSimplified: AInvs
 
 # Preprocess the kernel's source code and bitfield theory files.
 c-kernel: .FORCE
