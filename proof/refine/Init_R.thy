@@ -104,7 +104,7 @@ definition init_H_st :: kernel_state where
      gsMaxObjectSize = card (UNIV :: machine_word set),
      ksDomScheduleIdx = 0,
      ksDomScheduleStart = 0,
-     ksDomSchedule = [(0, maxDomainDuration), (0, 0)],
+     ksDomSchedule = (0, maxDomainDuration) # replicate (numDomainSchedules - 1) (0, 0),
      ksCurDomain = 0,
      ksDomainTime = 15,
      ksReadyQueues = const emptyQueue,
@@ -130,7 +130,7 @@ lemma init_H_st_simps[simp]:
   "gsMaxObjectSize init_H_st = card (UNIV :: machine_word set)"
   "ksDomScheduleIdx init_H_st = 0"
   "ksDomScheduleStart init_H_st = 0"
-  "ksDomSchedule init_H_st = [(0, maxDomainDuration), (0, 0)]"
+  "ksDomSchedule init_H_st = (0, maxDomainDuration) # replicate (numDomainSchedules - 1) (0, 0)"
   "ksCurDomain init_H_st = 0"
   "ksDomainTime init_H_st = 15"
   "ksReadyQueues init_H_st = const emptyQueue"
@@ -447,7 +447,7 @@ lemma next_slot_empty:
   by (fastforce intro!: next_not_child_NoneI simp: next_sib_def finite_depth_def)
 
 lemma init_domain_list_map:
-  "domain_list_map [(0, -1), (0, 0)] = [(0, maxDomainDuration), (0, 0)]"
+  "domain_list_map ((0, -1) # replicate n (0, 0)) = (0, maxDomainDuration) # replicate n (0, 0)"
   by (simp add: maxDomainDuration_def mask_def)
 
 
@@ -588,7 +588,8 @@ lemma init_ct_idle_or_in_cur_domain':
 
 lemma init_valid_dom_schedule':
   "valid_dom_schedule' init_H_st"
-  by (simp add: valid_dom_schedule'_def maxDomainDuration_def mask_def)
+  using numDomainSchedules_gt_1
+  by (simp add: valid_dom_schedule'_def maxDomainDuration_def mask_def nth_Cons')
 
 lemma init_untyped_ranges_zero':
   "untyped_ranges_zero' init_H_st"

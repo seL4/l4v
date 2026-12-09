@@ -75,7 +75,7 @@ definition init_A_st :: "'z::state_ext state" where
      cur_thread = idle_thread_ptr,
      idle_thread = idle_thread_ptr,
      scheduler_action = resume_cur_thread,
-     domain_list = [(0, -1), (0, 0)],
+     domain_list = (0, -1) # replicate (numDomainSchedules - 1) (0, 0),
      domain_index = 0,
      domain_start_index = 0,
      cur_domain = 0,
@@ -93,7 +93,7 @@ lemma init_A_st_simps:
   "cur_thread init_A_st = idle_thread_ptr"
   "idle_thread init_A_st = idle_thread_ptr"
   "scheduler_action init_A_st = resume_cur_thread"
-  "domain_list init_A_st = [(0, -1), (0, 0)]"
+  "domain_list init_A_st = (0, -1) # replicate (numDomainSchedules - 1) (0, 0)"
   "domain_index init_A_st = 0"
   "domain_start_index init_A_st = 0"
   "cur_domain init_A_st = 0"
