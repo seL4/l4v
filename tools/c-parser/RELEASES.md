@@ -213,3 +213,5 @@
   statements are rejected, to make sure the exit exception can travel to the top.
   See `testfiles/noreturn_exit.c` and `.thy` for examples. Functions without
   noreturn or annotations are unchanged.
+- Signed `a % b` now has the same `SignedArithmetic` guard as `a / b`.
+  This guards against `INT_MIN % -1`, which is undefined behaviour.
