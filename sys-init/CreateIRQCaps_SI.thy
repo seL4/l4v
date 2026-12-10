@@ -22,85 +22,15 @@ lemma si_cnode_caps:
   "si_cnode_cap = si_cspace_cap"
   by (simp add: si_cnode_cap_def si_cspace_cap_def)
 
-(*********************************************************************************
- * A new definition of si_irq_nodes that states that the mapping is injective. *
- *********************************************************************************)
-
 lemma sep_map_o_distinct:
   "(obj_id \<mapsto>o obj \<and>* obj_id' \<mapsto>o obj') s \<Longrightarrow> obj_id \<noteq> obj_id'"
   by (fastforce simp: sep_map_o_def sep_map_general_def sep_conj_def object_to_sep_state_def
                       sep_disj_sep_state_def sep_state_disj_def
                       map_disj_def dom_def disjoint_iff_not_equal)
 
-lemma sep_any_map_o_false_eq:
-  "(obj_id \<mapsto>o - \<and>* obj_id \<mapsto>o -) = sep_false"
-  by (fastforce simp: sep_any_def sep_map_o_def sep_map_general_def sep_conj_def
-                      object_to_sep_state_def sep_disj_sep_state_def sep_state_disj_def
-                      map_disj_def dom_def disjoint_iff_not_equal)
-
-lemma sep_any_map_o_false:
-  "(obj_id \<mapsto>o - \<and>* obj_id \<mapsto>o -) s \<Longrightarrow> False"
-  by (simp add: sep_any_map_o_false_eq)
-
 lemma sep_map_o_false:
   "(obj_id \<mapsto>o obj \<and>* obj_id \<mapsto>o obj') s \<Longrightarrow> False"
   by (metis sep_map_o_distinct)
-
-lemma sep_map_o_any_distinct_list:
-  "((f x) \<mapsto>o - \<and>* \<And>* map (\<lambda>x. (f x) \<mapsto>o -) xs) s
-  \<Longrightarrow> x \<notin> set xs"
-  apply clarsimp
-  apply (subst (asm) sep_list_conj_map_remove1, assumption)
-  apply (sep_drule sep_any_map_o_false)
-  apply clarsimp
-  done
-
-lemma sep_any_map_o_inj_on:
-  "(\<And>* map (\<lambda>x. (f x) \<mapsto>o -) xs) s
-  \<Longrightarrow> inj_on f (set xs)"
-  apply (induct xs arbitrary: s)
-   apply clarsimp
-  apply clarsimp
-  apply (rule conjI)
-   apply (clarsimp simp: sep_conj_def)
-  apply clarsimp
-  apply (frule sep_map_o_any_distinct_list)
-  apply simp
-  done
-
-lemma sep_any_map_o_inj_on_set:
-  "\<lbrakk>(\<And>* x \<in> A. (f x) \<mapsto>o -) s; finite A\<rbrakk>
-  \<Longrightarrow> inj_on f A"
-  apply (drule sep_map_set_conj_sep_list_conj [where P="\<lambda>x. (f x) \<mapsto>o -"])
-  apply clarsimp
-  apply (erule sep_any_map_o_inj_on)
-  done
-
-lemma sep_map_o_inj_on_set:
-  "\<lbrakk>(\<And>* x \<in> A. (f x) \<mapsto>o obj) s; finite A\<rbrakk>
-  \<Longrightarrow> inj_on f A"
-  apply (rule sep_any_map_o_inj_on_set [rotated, where s=s], assumption)
-  apply (erule sep_map_set_conj_impl)
-   apply (fastforce simp: sep_any_def)
-  apply simp
-  done
-
-lemma si_irq_nodes_def2:
-  "si_irq_nodes spec =
-     (\<lambda>s. \<exists>k_irq_table. inj_on k_irq_table (used_irqs spec) \<and>
-                        (\<And>* irq\<in>used_irqs spec. irq \<mapsto>irq k_irq_table irq \<and>*
-                                                 k_irq_table irq \<mapsto>o IRQNode empty_irq_node) s)"
-  apply (rule ext)
-  apply (clarsimp simp: si_irq_nodes_def)
-  apply (rule iffI)
-   apply clarsimp
-   apply (rule_tac x=k_irq_table in exI, simp)
-   apply (subst (asm) sep.prod.distrib)
-   apply (drule sep_conj_existR, clarsimp)
-    apply (erule sep_map_o_inj_on_set) (* Why doesn't sep_rule work? *)
-   apply simp
-  apply blast
-  done
 
 
 (*******************************************
@@ -180,21 +110,13 @@ lemma map_fst_zip_take[simp]: (* FIXME: move to Lib *)
 
 
 lemma irq_initialised_general_def3:
-  "\<forall>irq\<in>used_irqs spec. t (cdl_irq_node spec irq) = Some (cdl_irq_node spec irq) \<Longrightarrow> irq \<in> used_irqs spec \<Longrightarrow>
-    irq_initialised_general spec t obj_trans arrow irq  =
+  "cdl_irq_node spec irq \<in> dom t \<Longrightarrow>
+   irq_initialised_general spec t obj_trans arrow irq =
      (object_initialised_general spec t obj_trans arrow (cdl_irq_node spec irq) \<and>*
-      irq \<mapsto>irq  (cdl_irq_node spec irq)) "
-  apply (rule ext, clarsimp simp: irq_initialised_general_def object_initialised_general_def
+      irq \<mapsto>irq the (t (cdl_irq_node spec irq)))"
+  by (rule ext)
+     (fastforce simp: irq_initialised_general_def object_initialised_general_def
                       sep_conj_exists sep_conj_ac)
-  apply (drule (1) bspec)
-  apply (rule iffI; clarsimp)
-  done
-
-definition si_irq_nodes :: "cdl_state \<Rightarrow> sep_state \<Rightarrow> bool" where
-  "si_irq_nodes spec \<equiv> \<lambda>s.
-     (\<And>* irq\<in>used_irqs spec. irq \<mapsto>irq (cdl_irq_node spec irq) \<and>*
-                             (cdl_irq_node spec irq) \<mapsto>o IRQNode empty_irq_node) s"
-
 
 lemma sep_fold_cong1: (* FIXME: move to SepAlgebra *)
   "(\<forall>x\<in>(set xs). P x = P' x) \<Longrightarrow> sep_fold P Q R xs = sep_fold P' Q R xs"
@@ -209,10 +131,10 @@ lemma sep_fold_cong2: (* FIXME: move to SepAlgebra *)
   done
 
 lemma create_irq_caps_sep:
-  "\<forall>irq\<in>used_irqs spec. t (cdl_irq_node spec irq) = Some (cdl_irq_node spec irq) \<Longrightarrow>
+  "cdl_irq_node spec ` used_irqs spec \<subseteq> dom t \<Longrightarrow>
     \<lbrace>\<guillemotleft>((\<And>* cptr \<in> set (list_take_region (card (used_irqs spec)) free_cptrs).
              ((si_cnode_id, unat cptr) \<mapsto>c NullCap)) \<and>*
-        si_objects \<and>* si_irq_nodes spec \<and>* R)  and
+        si_objects \<and>* si_irq_nodes spec t \<and>* R)  and
      K (well_formed spec \<and> valid_slot_region free_cptrs \<and>
         card (used_irqs spec) \<le> length_region free_cptrs)\<guillemotright> \<rbrace>
     create_irq_caps spec free_cptrs
@@ -222,7 +144,7 @@ lemma create_irq_caps_sep:
              drop_region (card (used_irqs spec)) free_cptrs) = rv)) \<and>*
         si_irq_caps_at (fst rv) spec (used_irqs spec) \<and>*
         si_objects \<and>* R)\<guillemotright> \<rbrace>"
-  apply clarsimp
+  apply (clarsimp simp: image_subset_iff)
   apply (rule hoare_gen_asm_conj)
   apply (rule hoare_name_pre_state)
   apply (clarsimp simp: create_irq_caps_def well_formed_spec_used_irqs_compute)
@@ -231,7 +153,7 @@ lemma create_irq_caps_sep:
    apply (rule sep_hoare_fold_mapM_x[
                  OF create_irq_cap_sep[
                       where irq_caps="map_of (zip_region (used_irq_list spec) free_cptrs)"
-                        and kernel_irq_id="cdl_irq_node spec (fst irq)"
+                        and kernel_irq_id="the (t (cdl_irq_node spec (fst irq)))"
                         and t'=t for irq,
                       simplified sep_wp_simp]])
   apply clarsimp
@@ -241,7 +163,6 @@ lemma create_irq_caps_sep:
    apply (subst sep_fold_cong2)
     apply (intro ballI)
     apply (subst irq_initialised_general_def3)
-      apply assumption
      apply (fastforce elim!: in_set_zipE)
     apply (rule refl)
    apply sep_flatten
@@ -272,10 +193,10 @@ lemma create_irq_caps_sep:
   done
 
 lemma create_irq_caps_sep':
-  "\<forall>irq\<in>used_irqs spec. t (cdl_irq_node spec irq) = Some (cdl_irq_node spec irq) \<Longrightarrow>
+  "cdl_irq_node spec ` used_irqs spec \<subseteq> dom t \<Longrightarrow>
   \<lbrace>\<guillemotleft>((\<And>* cptr \<in> set_region (take_region (card (used_irqs spec)) free_cptrs).
            ((si_cnode_id, unat cptr) \<mapsto>c NullCap)) \<and>*
-      si_objects \<and>* si_irq_nodes spec \<and>* R)  and
+      si_objects \<and>* si_irq_nodes spec t \<and>* R)  and
    K (well_formed spec \<and> valid_slot_region free_cptrs \<and>
       card (used_irqs spec) \<le> length_region free_cptrs)\<guillemotright> \<rbrace>
   create_irq_caps spec free_cptrs

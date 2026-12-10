@@ -172,10 +172,11 @@ lemma si_objects_extra_caps'_si_objects_extra_caps:
   apply (clarsimp simp: sep_conj_ac)
   done
 
-definition si_irq_nodes :: "cdl_state \<Rightarrow> sep_state \<Rightarrow> bool" where
-  "si_irq_nodes spec \<equiv>
-     (\<lambda>s. \<exists>k_irq_table. (\<And>* irq\<in>used_irqs spec. irq \<mapsto>irq k_irq_table irq \<and>*
-                                                 k_irq_table irq \<mapsto>o IRQNode empty_irq_node) s)"
+(* Asserts that the kernel IRQ nodes that are used by the spec are initially empty *)
+definition si_irq_nodes :: "cdl_state \<Rightarrow> (cdl_object_id \<Rightarrow> cdl_object_id option) \<Rightarrow> sep_pred" where
+  "si_irq_nodes spec t \<equiv>
+     \<And>* irq\<in>used_irqs spec. irq \<mapsto>irq the (t (cdl_irq_node spec irq)) \<and>*
+                             the (t (cdl_irq_node spec irq)) \<mapsto>o IRQNode empty_irq_node"
 
 
 (***************************************
