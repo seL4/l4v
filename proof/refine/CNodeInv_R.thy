@@ -2,6 +2,7 @@
  * Copyright 2014, General Dynamics C4 Systems
  * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
  * Copyright 2023, Proofcraft Pty Ltd
+ * Copyright 2026, Kry10 <https://kry10.com>
  *
  * SPDX-License-Identifier: GPL-2.0-only
  *)
@@ -725,7 +726,7 @@ text \<open>Various proofs about the two recursive deletion operations.
         thus better proved here than in CSpace_R:
         termination of rec_del,
         desired properties about rec_del/cap_delete and recursiveDelete/cteDelete,
-        termination of finaliseSlot.\<close>
+        termination of cteDelete.\<close>
 
 lemma not_recursive_ctes_wu [simp]:
   "not_recursive_ctes (ksWorkUnitsCompleted_update f s) = not_recursive_ctes s"
@@ -801,10 +802,10 @@ lemma unbindNotification_not_recursive_ctes:
   "unbindNotification t \<lbrace>\<lambda>s. P (not_recursive_ctes s)\<rbrace>"
   by (wpsimp simp: not_recursive_ctes_def cteCaps_of_def)
 
-definition finaliseSlot_recset ::
+definition cteDelete_recset ::
   "((machine_word \<times> bool \<times> kernel_state) \<times> (machine_word \<times> bool \<times> kernel_state)) set"
   where
-  "finaliseSlot_recset \<equiv>
+  "cteDelete_recset \<equiv>
      wf_sum (\<lambda>(slot, exposed, state). exposed)
        (inv_image (less_than <*lex*> less_than)
           (\<lambda>(x, exp, s). case ctes_of s x of
@@ -813,8 +814,8 @@ definition finaliseSlot_recset ::
                          | _ \<Rightarrow> (3, 0)))
        (measure (\<lambda>(x, exp, s). card (not_recursive_ctes s)))"
 
-lemma finaliseSlot_recset_wf: "wf finaliseSlot_recset"
-  unfolding finaliseSlot_recset_def
+lemma cteDelete_recset_wf: "wf cteDelete_recset"
+  unfolding cteDelete_recset_def
   by (intro wf_sum_wf wf_rdcall_finalise_ord_lift wf_measure
             wf_inv_image wf_lex_prod wf_less_than)
 
@@ -834,7 +835,7 @@ lemma case_Zombie_assert_fold:
 
 context CNodeInv_R begin
 
-(* these forms are used only for finaliseSlot' termination proof *)
+(* These forms are used only for cteDelete' termination proof *)
 lemmas unbindNotification_ctes_of_thread =
   unbindNotification_ctes_of[where param_a=t and P="\<lambda>ctes. \<exists>node. ctes x = Some (CTE (ThreadCap t) node)"
                              for t x]
@@ -842,16 +843,16 @@ lemmas prepareThreadDelete_ctes_of_thread =
   prepareThreadDelete_ctes_of[where t=t and P="\<lambda>ctes. \<exists>node. ctes x = Some (CTE (ThreadCap t) node)"
                               for t x]
 
-termination finaliseSlot'
-  apply (rule finaliseSlot'.termination,
-         rule finaliseSlot_recset_wf)
-   apply (simp add: finaliseSlot_recset_def wf_sum_def)
+termination cteDelete'
+  apply (rule cteDelete'.termination,
+         rule cteDelete_recset_wf)
+   apply (simp add: cteDelete_recset_def wf_sum_def)
   apply (clarsimp simp: in_monad dest!: in_preempt')
   apply (drule in_inv_by_hoareD [OF isFinalCapability_inv])
   apply (frule use_valid [OF _ getCTE_cte_wp_at, OF _ TrueI])
   apply (drule in_inv_by_hoareD [OF getCTE_inv])
   apply (clarsimp simp: in_monad split: if_split_asm)
-   apply (clarsimp simp: Let_def in_monad finaliseSlot_recset_def
+   apply (clarsimp simp: Let_def in_monad cteDelete_recset_def
                          wf_sum_def liftM_def
                          case_Zombie_assert_fold)
    apply (frule use_valid [OF _ getCTE_cte_wp_at, OF _ TrueI])
@@ -880,7 +881,7 @@ termination finaliseSlot'
     apply (clarsimp simp: finaliseCap_def Let_def gen_isCap_simps in_monad)
    apply (clarsimp simp: finaliseCap_def Let_def gen_isCap_simps in_monad)
   apply (clarsimp simp: in_monad Let_def locateSlot_conv
-                        finaliseSlot_recset_def wf_sum_def
+                        cteDelete_recset_def wf_sum_def
                         cte_wp_at_ctes_of cong: if_cong)
   apply (clarsimp split: if_split_asm
                    simp: in_monad
@@ -905,69 +906,61 @@ termination finaliseSlot'
   apply (elim disjE conjE exE, simp_all)[1]
   done
 
-lemmas finaliseSlot'_simps_ext =
-    finaliseSlot'.simps [THEN ext [where f="finaliseSlot' slot exp" for slot exp]]
+lemmas cteDelete'_simps_ext =
+    cteDelete'.simps [THEN ext [where f="cteDelete' slot exp" for slot exp]]
 
 context includes no valid_cap_syn begin
 
-lemmas finalise_spec_induct =
-  finaliseSlot'.induct[
-    where P="\<lambda>sl exp s. s \<turnstile> \<lbrace>P sl exp\<rbrace> finaliseSlot' sl exp \<lbrace>Q sl exp\<rbrace>,\<lbrace>E sl exp\<rbrace>" for P Q E]
+lemmas cteDelete_spec_induct =
+  cteDelete'.induct[
+    where P="\<lambda>sl exp s. s \<turnstile> \<lbrace>P sl exp\<rbrace> cteDelete' sl exp \<lbrace>Q sl exp\<rbrace>,\<lbrace>E sl exp\<rbrace>" for P Q E]
 
 end
 
-lemma finaliseSlot'_preservation:
+lemma cteDelete'_preservation:
   includes no valid_cap_syn
   assumes wp:
     "\<And>cap final. \<lbrace>P\<rbrace> finaliseCap cap final False \<lbrace>\<lambda>rv. P\<rbrace>"
     "\<And>sl opt. \<lbrace>P\<rbrace> emptySlot sl opt \<lbrace>\<lambda>rv. P\<rbrace>"
     "\<And>sl1 sl2. \<lbrace>P\<rbrace> capSwapForDelete sl1 sl2 \<lbrace>\<lambda>rv. P\<rbrace>"
     "\<And>sl cap. \<lbrace>P\<rbrace> updateCap sl cap \<lbrace>\<lambda>rv. P\<rbrace>"
-    "\<And>f s. P (ksWorkUnitsCompleted_update f s) = P s"
-  assumes irq: "irq_state_independent_H P"
+    "\<lbrace>P\<rbrace> preemptionPoint \<lbrace>\<lambda>rv. P\<rbrace>, \<lbrace>E\<rbrace>"
   shows
-    "st \<turnstile> \<lbrace>P\<rbrace> finaliseSlot' slot exposed \<lbrace>\<lambda>rv. P\<rbrace>, \<lbrace>\<lambda>rv. P\<rbrace>"
-proof (induct rule: finalise_spec_induct)
+    "st \<turnstile> \<lbrace>P\<rbrace> cteDelete' slot exposed \<lbrace>\<lambda>rv. P\<rbrace>, \<lbrace>E\<rbrace>"
+proof (induct rule: cteDelete_spec_induct)
   case (1 sl exp s)
+  (* Unfold the same definitions in the induction hypotheses and the goal, so that the premises
+     of the hyps match the premises of the goal exactly. Also let hypotheses apply to weaker
+     postconditions. *)
+  note unfolds = Let_def split_def fst_conv snd_conv case_Zombie_assert_fold haskell_fail_def
+  note hyps = "1.hyps"[unfolded unfolds, THEN spec_strengthen_postE]
   show ?case
-    apply (rule hoare_pre_spec_validE)
-     apply (subst finaliseSlot'_simps_ext)
-     apply (simp only: split_def)
-     apply wp
-         apply (simp, wp wp)
-        apply (wp "1.hyps")
-          apply (unfold Let_def split_def fst_conv snd_conv
-                        case_Zombie_assert_fold haskell_fail_def)
-          apply (wp wp preemptionPoint_inv| simp add: o_def irq)+
-           apply (wp hoare_drop_imps)
-          apply (wp wp | simp)+
-               apply (wp hoare_drop_imps | simp(no_asm))+
-            apply (wp wp)[1]
-           apply (simp(no_asm))
-           apply (rule "1.hyps", (assumption | rule refl)+)
-          apply (wp wp hoare_drop_imps isFinalCapability_inv
-                    | simp add: locateSlot_conv)+
+    apply (subst cteDelete'_simps_ext)
+    apply (unfold unfolds)
+    (* wpsimp will not work here:
+       - Applying an induction hypothesis leaves its premises as subgoals with schematics.
+         We need assumption to instantiate those.
+       - We need to apply assumption before simp, to avoid rewriting the conclusion to a form
+         that will not match a premise. *)
+    apply (wp wp hyps isFinalCapability_inv hoare_drop_imps
+           | assumption
+           | simp (no_asm) add: locateSlot_conv)+
     done
 qed
 
-lemmas finaliseSlot_preservation
-    = validE_valid [OF use_spec(2) [OF finaliseSlot'_preservation],
-                    folded finaliseSlot_def]
-
 lemma cteDelete_preservation:
-  assumes wp:
-    "\<And>cap final. \<lbrace>P\<rbrace> finaliseCap cap final False \<lbrace>\<lambda>rv. P\<rbrace>"
-    "\<And>sl opt. \<lbrace>P\<rbrace> emptySlot sl opt \<lbrace>\<lambda>rv. P\<rbrace>"
-    "\<And>sl1 sl2. \<lbrace>P\<rbrace> capSwapForDelete sl1 sl2 \<lbrace>\<lambda>rv. P\<rbrace>"
-    "\<And>sl cap. \<lbrace>P\<rbrace> updateCap sl cap \<lbrace>\<lambda>rv. P\<rbrace>"
+  assumes
+    "\<And>cap final. finaliseCap cap final False \<lbrace>P\<rbrace>"
+    "\<And>sl opt. emptySlot sl opt \<lbrace>P\<rbrace>"
+    "\<And>sl1 sl2. capSwapForDelete sl1 sl2 \<lbrace>P\<rbrace>"
+    "\<And>sl cap. updateCap sl cap \<lbrace>P\<rbrace>"
     "\<And>f s. P (ksWorkUnitsCompleted_update f s) = P s"
-  assumes irq: "irq_state_independent_H P"
+    "irq_state_independent_H P"
   shows
-    "\<lbrace>P\<rbrace> cteDelete p e \<lbrace>\<lambda>rv. P\<rbrace>"
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (wp wp)
-  apply (simp only: simp_thms cases_simp)
-  apply (wpsimp wp: finaliseSlot_preservation wp simp: irq)+
+    "cteDelete slot exposed \<lbrace>P\<rbrace>"
+  unfolding cteDelete_def
+  apply (rule validE_valid[OF use_spec(2)])
+  apply (wp assms cteDelete'_preservation valid_validE[OF preemptionPoint_inv])
   done
 
 end (* CNodeInv_R *)
@@ -5833,61 +5826,35 @@ lemma emptySlot_deletes [wp]:
   apply (clarsimp split: option.splits simp: modify_map_def)
   done
 
-lemma capCylicZombieD[dest!]:
-  "capCyclicZombie cap slot \<Longrightarrow> \<exists>zb n. cap = Zombie slot zb n"
-  by (clarsimp simp: capCyclicZombie_def split: capability.split_asm)
-
 crunch capSwapForDelete
   for it[wp]: "\<lambda>s. P (ksIdleThread s)"
 
 context CNodeInv_R begin
 
-lemma finaliseSlot_abort_cases':
+lemma cteDelete_deletes':
   includes no valid_cap_syn
   shows
     "s \<turnstile> \<lbrace>\<top>\<rbrace>
-         finaliseSlot' sl ex
-         \<lbrace>\<lambda>rv s. fst rv \<or> (\<not> ex \<and> cte_wp_at' (\<lambda>cte. isZombie (cteCap cte)
-                           \<and> capZombiePtr (cteCap cte) = sl) sl s)\<rbrace>,\<lbrace>\<top>\<top>\<rbrace>"
-proof (induct rule: finalise_spec_induct)
+         cteDelete' sl ex
+         \<lbrace>\<lambda>rv. cte_wp_at' (\<lambda>c. cteCap c = NullCap) sl\<rbrace>,\<lbrace>\<top>\<top>\<rbrace>"
+proof (induct rule: cteDelete_spec_induct)
   case (1 slot exp)
+  (* Only the hypothesis for the tail call is needed. Its precondition is \<top>, so
+     the steps before it (including the nested recursive call) need no unfolding. *)
+  note hyp = "1.hyps"(2)[unfolded split_def]
   show ?case
-    apply (subst finaliseSlot'_simps_ext)
-    apply (simp only: split_def)
-    apply (rule hoare_pre_spec_validE)
-     apply (wp | simp)+
-         apply ((wp "1.hyps" updateCap_cte_wp_at_cases)+,
-                 (assumption | rule refl | simp only: split_def fst_conv snd_conv)+)
-          apply (wp | simp)+
-       apply (rule hoare_strengthen_post)
-        apply (rule hoare_vcg_conj_lift[where Q="\<lambda>rv. cte_at' slot"])
-         apply wp
-        apply (rule finaliseCap_cases)
-       apply (clarsimp simp: cte_wp_at_ctes_of)
-      apply (wp getCTE_wp isFinalCapability_inv | simp)+
+    apply (subst cteDelete'_simps_ext)
+    apply (unfold split_def)
+    apply (wp hyp getCTE_wp | assumption | simp)+
     apply (clarsimp simp: cte_wp_at_ctes_of)
     done
 qed
 
-lemmas finaliseSlot_abort_cases
-    = use_spec(2) [OF finaliseSlot_abort_cases',
-                      folded validE_R_def finaliseSlot_def]
+lemmas cteDelete_deletes
+    = use_spec(2)[OF cteDelete_deletes', folded validE_R_def cteDelete_def]
 
-lemma cteDelete_delete_cases:
-  "\<lbrace>\<top>\<rbrace>
-   cteDelete slot e
-   \<lbrace>\<lambda>rv. cte_wp_at' (\<lambda>c. cteCap c = NullCap
-                         \<or> \<not> e \<and> isZombie (cteCap c)
-                           \<and> capZombiePtr (cteCap c) = slot) slot\<rbrace>, -"
-  unfolding cteDelete_def whenE_def split_def
-  by (wpsimp wp: hoare_strengthen_post[OF emptySlot_deletes]
-                 hoare_strengthen_postE_R[OF finaliseSlot_abort_cases]
-             simp: cte_wp_at_ctes_of)
-
-lemmas cteDelete_deletes = cteDelete_delete_cases[where e=True, simplified]
-
-lemmas finalise_spec_induct2 =
-  finaliseSlot'.induct[where P="\<lambda>sl exp s. P sl (finaliseSlot' sl exp) (\<lambda>P. exp \<or> P) s" for P]
+lemmas cteDelete_spec_induct2 =
+  cteDelete'.induct[where P="\<lambda>sl exp s. P sl (cteDelete' sl exp) (\<lambda>P. exp \<or> P) s" for P]
 
 end (* CNodeInv_R *)
 
@@ -6042,10 +6009,8 @@ lemma reduceZombie_invs'':
              \<Longrightarrow> s'' \<turnstile> \<lbrace>\<lambda>s. no_cte_prop Q s \<and> invs' s \<and> sch_act_simple s
                                    \<and> cte_wp_at' (\<lambda>cte. isZombie (cteCap cte)) slot s
                                    \<and> ex_cte_cap_to' rv s\<rbrace>
-                         finaliseSlot rv False
-                \<lbrace>\<lambda>rva s. no_cte_prop Q s \<and> invs' s \<and> sch_act_simple s
-                            \<and> (fst rva \<longrightarrow> cte_wp_at' (\<lambda>cte. removeable' rv s (cteCap cte)) rv s)
-                            \<and> (snd rva \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rva) rv (cteCaps_of s))\<rbrace>,
+                         cteDelete rv False
+                \<lbrace>\<lambda>rva s. no_cte_prop Q s \<and> invs' s \<and> sch_act_simple s\<rbrace>,
                 \<lbrace>\<lambda>rv s. no_cte_prop Q s \<and> invs' s \<and> sch_act_simple s\<rbrace>"
   assumes stuff:
     "finalise_prop_stuff Q"
@@ -6067,7 +6032,7 @@ lemma reduceZombie_invs'':
                                   \<or> (\<exists>zb n cp. cteCap cte = Zombie p zb n
                                        \<and> P cp \<and> (isZombie cp \<longrightarrow> capZombiePtr cp \<noteq> p))) p s)\<rbrace>,
    \<lbrace>\<lambda>rv s. no_cte_prop Q s \<and> invs' s \<and> sch_act_simple s\<rbrace>"
-  apply (unfold reduceZombie_def cteDelete_def Let_def
+  apply (unfold reduceZombie_def Let_def
                 split_def fst_conv snd_conv haskell_fail_def
                 case_Zombie_assert_fold)
   apply (rule hoare_pre_spec_validE)
@@ -6084,9 +6049,7 @@ lemma reduceZombie_invs'':
                   in hoare_post_imp)
        apply (clarsimp simp: cte_wp_at_ctes_of mult.commute mult.left_commute dest!: isCapDs)
        apply (simp add: field_simps)
-      apply (wp getCTE_cte_wp_at)+
-      apply simp
-      apply wp
+      apply ((wp getCTE_cte_wp_at)+)[1]
      apply (rule spec_strengthen_postE)
       apply (rule_tac Q="\<lambda>fc s. rv = capZombiePtr cap +
                                       of_nat (capZombieNumber cap) * 2^cteSizeBits - 2^cteSizeBits"
@@ -6108,7 +6071,7 @@ lemma reduceZombie_invs'':
   apply (fastforce dest!: ex_Zombie_to2 simp: cteSizeBits_cte_level_bits right_diff_distrib')
   done
 
-lemma finaliseSlot_invs':
+lemma cteDelete'_invs:
   includes no valid_cap_syn
   assumes finaliseCap:
     "\<And>cap final sl. \<lbrace>no_cte_prop Pr and invs' and sch_act_simple
@@ -6122,24 +6085,22 @@ lemma finaliseSlot_invs':
                   cte_wp_at' (\<lambda>cte. (P and isZombie) (cteCap cte)
                                   \<or> (\<exists>zb n cp. cteCap cte = Zombie p zb n
                                        \<and> P cp \<and> (isZombie cp \<longrightarrow> capZombiePtr cp \<noteq> p))) p s)\<rbrace>
-       finaliseSlot' slot exposed
+       cteDelete' slot exposed
    \<lbrace>\<lambda>rv s.
       no_cte_prop Pr s \<and> invs' s \<and> sch_act_simple s
               \<and> (exposed \<or> p = slot \<or>
                   cte_wp_at' (\<lambda>cte. (P and isZombie) (cteCap cte)
                                   \<or> (\<exists>zb n cp. cteCap cte = Zombie p zb n
-                                       \<and> P cp \<and> (isZombie cp \<longrightarrow> capZombiePtr cp \<noteq> p))) p s)
-              \<and> (fst rv \<longrightarrow> cte_wp_at' (\<lambda>cte. removeable' slot s (cteCap cte)) slot s)
-              \<and> (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rv) slot (cteCaps_of s))\<rbrace>,
+                                       \<and> P cp \<and> (isZombie cp \<longrightarrow> capZombiePtr cp \<noteq> p))) p s)\<rbrace>,
    \<lbrace>\<lambda>rv s. no_cte_prop Pr s \<and> invs' s \<and> sch_act_simple s\<rbrace>"
-proof (induct arbitrary: P p rule: finalise_spec_induct2)
+proof (induct arbitrary: P p rule: cteDelete_spec_induct2)
   note len_bit0[simp del] exp_eq_zero_iff[simp del] (* prevent leaking LENGTH for machine words *)
 
   case (1 sl exp s Q q)
   let ?P = "\<lambda>cte. (Q and isZombie) (cteCap cte)
                      \<or> (\<exists>zb n cp. cteCap cte = Zombie q zb n
                           \<and> Q cp \<and> (isZombie cp \<longrightarrow> capZombiePtr cp \<noteq> q))"
-  note hyps = "1.hyps"[folded reduceZombie_def[unfolded cteDelete_def finaliseSlot_def]]
+  note hyps = "1.hyps"[folded reduceZombie_def[unfolded cteDelete_def]]
   have Q: "\<And>x y n. {x :: machine_word} = (\<lambda>x. y + (x << cteSizeBits)) ` {0 ..< n} \<Longrightarrow> n = 1"
     apply (simp only: shiftl_t2n mult_ac)
     apply (drule sym)
@@ -6171,14 +6132,14 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
     by (simp add: no_cte_prop_def finalise_prop_stuff_def)
 
   note stuff'[unfolded finalise_prop_stuff_def, simp]
+       stuff[simp] stuff[THEN finalise_prop_stuff_archD, simp]
   show ?case
-    apply (subst finaliseSlot'.simps)
-    apply (fold reduceZombie_def[unfolded cteDelete_def finaliseSlot_def])
+    apply (subst cteDelete'.simps)
+    apply (fold reduceZombie_def[unfolded cteDelete_def])
     apply (unfold split_def)
     apply (rule hoare_pre_spec_validE)
      apply (wp | simp)+
-         apply (wp make_zombie_invs' updateCap_cte_wp_at_cases
-                   hoare_vcg_disj_lift)[1]
+         apply (wp emptySlot_cte_wp_cap_other hoare_vcg_disj_lift)[1]
         apply (wp hyps)
           apply ((wp preemptionPoint_invE preemptionPoint_invR
               | clarsimp simp: sch_act_simple_def
@@ -6188,7 +6149,7 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
           apply fastforce
          apply (rule hoare_pre_spec_validE,
                 rule spec_strengthen_postE)
-          apply (unfold finaliseSlot_def)[1]
+          apply (unfold cteDelete_def)[1]
            apply (rule hyps[where P="\<top>" and p=sl], (assumption | rule refl)+)
           apply clarsimp
          apply (clarsimp simp: cte_wp_at_ctes_of)
@@ -6212,7 +6173,7 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
        apply clarsimp
        apply (erule disjE[where P="F \<and> G" for F G])
         apply (clarsimp simp: capRemovable_def cte_wp_at_ctes_of)
-        apply (rule conjI, clarsimp)
+        apply (rule conjI[rotated], fastforce)
         apply (case_tac b; case_tac "cteCap rv"; simp add: post_cap_delete_pre'_IRQHandlerCap; clarsimp)
           apply (clarsimp simp: final_IRQHandler_no_copy)
           apply (drule (1) ctes_of_valid'[OF _ invs_valid_objs'])
@@ -6224,7 +6185,7 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
         apply (clarsimp simp: capRemovable_def)
         apply (rule conjI)
          apply (clarsimp simp: cte_wp_at_ctes_of)
-         apply (rule conjI, clarsimp)
+         apply (rule conjI[rotated], fastforce)
          apply (case_tac "cteCap rv",
                 simp_all add: gen_isCap_simps removeable'_def
                               fun_eq_iff[where f="cte_refs' cap" for cap]
@@ -6232,7 +6193,7 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
                               tcb_cte_cases_def
                               word_neq_0_conv[symmetric])[1]
         apply (clarsimp simp: cte_wp_at_ctes_of)
-        apply (rule conjI, clarsimp)
+        apply (rule conjI[rotated], fastforce)
         apply (case_tac "cteCap rv",
                simp_all add: gen_isCap_simps removeable'_def
                              fun_eq_iff[where f="cte_refs' cap" for cap]
@@ -6252,15 +6213,11 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
        apply (clarsimp simp: cte_wp_at_ctes_of capRemovable_def)
        apply (subgoal_tac "final_matters' (cteCap rv) \<and> \<not> isUntypedCap (cteCap rv)")
         apply clarsimp
-        apply (rule conjI)
-         apply clarsimp
-        apply clarsimp
        apply (case_tac "cteCap rv",
               simp_all add: gen_isCap_simps final_matters'_def)[1]
       apply (wp isFinalCapability_inv hoare_weak_lift_imp | simp | wp (once) isFinal[where x=sl])+
      apply (wp getCTE_wp')
     apply (clarsimp simp: cte_wp_at_ctes_of)
-    apply (rule conjI, clarsimp simp: removeable'_def)
     apply (clarsimp simp: conj_comms)
     apply (rule conjI, erule ctes_of_valid', clarsimp)
     apply (rule conjI, clarsimp)
@@ -6268,53 +6225,43 @@ proof (induct arbitrary: P p rule: finalise_spec_induct2)
     done
 qed
 
-lemma finaliseSlot_invs'':
+lemma cteDelete_invs'':
   "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> exposed \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
-   finaliseSlot slot exposed
-   \<lbrace>\<lambda>rv s. invs' s \<and> sch_act_simple s \<and> (fst rv \<longrightarrow> cte_wp_at' (\<lambda>cte. removeable' slot s (cteCap cte)) slot s)
-                 \<and> (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rv) slot (cteCaps_of s))\<rbrace>,
+   cteDelete slot exposed
+   \<lbrace>\<lambda>rv s. invs' s \<and> sch_act_simple s\<rbrace>,
    \<lbrace>\<lambda>rv s. invs' s \<and> sch_act_simple s\<rbrace>"
-  unfolding finaliseSlot_def
+  unfolding cteDelete_def
   apply (rule hoare_pre, rule hoare_strengthen_postE, rule use_spec)
-     apply (rule finaliseSlot_invs'[where P="\<top>" and Pr="\<top>" and p=slot])
+     apply (rule cteDelete'_invs[where P="\<top>" and Pr="\<top>" and p=slot])
       apply (simp_all add: no_cte_prop_top)
     apply wp
    apply (simp add: finalise_prop_stuff_def)
   apply clarsimp
   done
 
-lemma finaliseSlot_invs:
-  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace> finaliseSlot slot e \<lbrace>\<lambda>rv. invs'\<rbrace>"
-  by (fastforce intro!: validE_valid intro: hoare_strengthen_postE finaliseSlot_invs'')
+lemma cteDelete_invs:
+  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace> cteDelete slot e \<lbrace>\<lambda>rv. invs'\<rbrace>"
+  by (fastforce intro!: validE_valid intro: hoare_strengthen_postE cteDelete_invs'')
 
-lemma finaliseSlot_sch_act_simple:
-  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace> finaliseSlot slot e \<lbrace>\<lambda>rv. sch_act_simple\<rbrace>"
-  by (fastforce intro!: validE_valid intro: hoare_strengthen_postE finaliseSlot_invs'')
+lemma cteDelete_sch_act_simple:
+  "\<lbrace>invs' and sch_act_simple and (\<lambda>s. \<not> exposed \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
+   cteDelete slot exposed
+   \<lbrace>\<lambda>rv. sch_act_simple\<rbrace>"
+  by (rule validE_valid, rule hoare_strengthen_postE, rule hoare_weaken_preE,
+      rule cteDelete_invs'', simp_all)
 
-lemma finaliseSlot_removeable:
-  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
-   finaliseSlot slot e
-   \<lbrace>\<lambda>rv s. fst rv \<longrightarrow> cte_wp_at' (\<lambda>cte. removeable' slot s (cteCap cte)) slot s\<rbrace>,-"
-  by (fastforce intro!: validE_validE_R intro: hoare_strengthen_postE finaliseSlot_invs'')
-
-lemma finaliseSlot_irqs:
-  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
-     finaliseSlot slot e
-   \<lbrace>\<lambda>rv s. (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rv) slot (cteCaps_of s))\<rbrace>,-"
-  by (fastforce intro!: validE_validE_R intro: hoare_strengthen_postE finaliseSlot_invs'')
-
-lemma finaliseSlot_cte_wp_at:
+lemma cteDelete_cte_wp_at:
   "\<lbrakk> \<And>cap. P cap \<Longrightarrow> isZombie cap; p \<noteq> slot \<rbrakk> \<Longrightarrow>
    \<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s
          \<and> cte_wp_at' (\<lambda>cte. P (cteCap cte)) p s\<rbrace>
-   finaliseSlot slot False
+   cteDelete slot False
    \<lbrace>\<lambda>rv s. cte_wp_at' (\<lambda>cte. P (cteCap cte) \<or>
                          (\<exists>zb n cp. cteCap cte = Zombie p zb n \<and>
                               P cp \<and> capZombiePtr cp \<noteq> p)) p s\<rbrace>,-"
-  unfolding finaliseSlot_def
+  unfolding cteDelete_def
   apply (rule hoare_pre, unfold validE_R_def)
    apply (rule hoare_strengthen_postE, rule use_spec)
-     apply (rule finaliseSlot_invs'[where P=P and Pr=\<top> and p=p])
+     apply (rule cteDelete'_invs[where P=P and Pr=\<top> and p=p])
       apply (simp_all add: no_cte_prop_top finalise_prop_stuff_def)
     apply wp
    apply (fastforce simp: cte_wp_at_ctes_of)+
@@ -6325,7 +6272,7 @@ lemmas reduceZombie_invs'
          finalise_prop_stuff_def irq_state_independent_H_def arch_finalise_prop_stuff_top,
          OF drop_spec_validE TrueI,
          OF hoare_weaken_preE,
-         OF finaliseSlot_invs'',
+         OF cteDelete_invs'',
          THEN use_specE']
 
 lemma reduceZombie_invs:
@@ -6362,20 +6309,7 @@ lemma reduceZombie_sch_act_simple:
 
 lemma cteDelete_invs':
   "\<lbrace>invs' and sch_act_simple and K ex\<rbrace> cteDelete ptr ex \<lbrace>\<lambda>rv. invs'\<rbrace>"
-  apply (rule hoare_gen_asm)
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (rule hoare_pre, wp finaliseSlot_invs)
-   apply (rule hoare_strengthen_postE_R)
-    apply (unfold validE_R_def)
-    apply (rule use_spec)
-    apply (rule spec_valid_conj_liftE1)
-     apply (rule finaliseSlot_removeable)
-    apply (rule spec_valid_conj_liftE1)
-     apply (rule finaliseSlot_irqs)
-    apply (rule finaliseSlot_abort_cases'[folded finaliseSlot_def])
-   apply simp
-  apply simp
-  done
+  by (wpsimp wp: cteDelete_invs)
 
 crunch cteDelete
   for typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
@@ -6391,92 +6325,48 @@ lemma cteDelete_cte_at:
    apply (rule hoare_strengthen_post)
     apply (rule hoare_vcg_disj_lift)
      apply (rule cteDelete.gen_typ_ats)
-    apply (simp add: cteDelete_def finaliseSlot_def split_def)
-    apply (rule validE_valid, rule bindE_wp_fwd)
-     apply (subst finaliseSlot'_simps_ext)
-     apply (rule bindE_wp_fwd)
-      apply simp
-      apply (rule getCTE_sp)
-     apply (rule hoare_pre, rule hoare_FalseE)
-     apply (clarsimp simp: cte_wp_at_ctes_of)
-    apply (rule hoare_FalseE)
+    apply (simp add: cteDelete_def)
+    apply (rule validE_valid)
+    apply (subst cteDelete'_simps_ext)
+    apply (rule bindE_wp_fwd)
+     apply simp
+     apply (rule getCTE_sp)
+    apply (rule hoare_pre, rule hoare_FalseE)
+    apply (clarsimp simp: cte_wp_at_ctes_of)
    apply auto
   done
 
 lemma cteDelete_cte_wp_at_invs:
-  "\<lbrakk> \<And>cap. P cap \<Longrightarrow> isZombie cap \<rbrakk> \<Longrightarrow>
-   \<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s \<and>
-       cte_wp_at' (\<lambda>cte. P (cteCap cte)) p s\<rbrace>
-   cteDelete slot False
-   \<lbrace>\<lambda>rv. cte_at' slot and invs' and sch_act_simple
-        and cte_wp_at' (\<lambda>cte. P (cteCap cte) \<or> cteCap cte = NullCap \<or>
-        (\<exists>zb n cp. cteCap cte = capability.Zombie p zb n \<and> P cp
-             \<and> (capZombiePtr cp \<noteq> p \<or> p = slot))) p\<rbrace>, -"
-  apply (rule hoare_pre)
-   apply (wp cteDelete_cte_at)
-   prefer 2
-   apply (erule_tac Q="invs' s \<and> R" for s R in conjI[rotated])
-   apply simp
-  apply (simp only: cteDelete_def withoutPreemption_def fun_app_def split_def)
-  apply (cases "p = slot")
-   apply (cases "\<exists>cp. P cp")
-    apply (simp add: whenE_def)
-    apply wp
-      apply (rule hoare_strengthen_post [OF emptySlot_deletes])
-      apply (clarsimp simp: cte_wp_at_ctes_of)
-     apply wp
-    apply (simp add: imp_conjR conj_comms)
-    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> sch_act_simple s \<and>
-                   (fst rv \<longrightarrow>
-                       cte_wp_at' (\<lambda>cte. removeable' slot s (cteCap cte)) slot s) \<and>
-                   (fst rv \<longrightarrow>
-                       (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rv) slot (cteCaps_of s))) \<and>
-                   (\<not> fst rv \<longrightarrow>
-                       cte_wp_at' (\<lambda>cte. P (cteCap cte) \<or>
-                                         cteCap cte = NullCap \<or>
-                                         (\<exists>zb n. cteCap cte = Zombie slot zb n))
-                                  slot s)"
-                and E'="\<lambda>rv. \<top>" in hoare_strengthen_postE)
-      apply (wp finaliseSlot_invs finaliseSlot_removeable finaliseSlot_sch_act_simple
-                hoare_drop_impE_R[OF finaliseSlot_irqs])
-       apply (rule hoare_strengthen_postE_R, rule finaliseSlot_abort_cases)
-       apply (clarsimp simp: cte_wp_at_ctes_of dest!: isCapDs)
-      apply simp
-     apply simp
-    apply simp
-   apply (simp add: cte_wp_at_ctes_of validE_R_def)
-  apply (simp add: whenE_def)
-  apply (wp emptySlot_cte_wp_cap_other)
-   apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> sch_act_simple s \<and>
-                  (fst rv \<longrightarrow>
-                      cte_wp_at' (\<lambda>cte. removeable' slot s (cteCap cte)) slot s) \<and>
-                  (fst rv \<longrightarrow>
-                      (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre' (snd rv) slot (cteCaps_of s))) \<and>
-                  cte_wp_at' (\<lambda>cte. P (cteCap cte) \<or>
-                                    cteCap cte = NullCap \<or>
-                                    (\<exists>zb n. cteCap cte = Zombie p zb n) \<and>
-                                    (\<exists>cp. P cp \<and> capZombiePtr cp \<noteq> p))
-                             p s"
-               in hoare_strengthen_postE_R)
-    apply (wp finaliseSlot_invs finaliseSlot_removeable finaliseSlot_sch_act_simple
-              hoare_drop_impE_R[OF finaliseSlot_irqs])
-    apply (rule hoare_strengthen_postE_R [OF finaliseSlot_cte_wp_at[where p=p and P=P]])
-      apply simp+
-    apply (clarsimp simp: cte_wp_at_ctes_of)
-   apply simp
-  apply simp
-  done
-
-lemma cteDelete_sch_act_simple:
-  "\<lbrace>invs' and sch_act_simple and (\<lambda>s. \<not> exposed \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
-   cteDelete slot exposed
-   \<lbrace>\<lambda>rv. sch_act_simple\<rbrace>"
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (wp hoare_drop_imps | simp)+
-  apply (rule_tac hoare_strengthen_postE[where Q'="\<lambda>rv. sch_act_simple"
-                                         and E'="\<lambda>rv. sch_act_simple"])
-     apply (wpsimp wp: valid_validE finaliseSlot_sch_act_simple)+
-  done
+  assumes P: "\<And>cap. P cap \<Longrightarrow> isZombie cap"
+  shows
+    "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s \<and>
+         cte_wp_at' (\<lambda>cte. P (cteCap cte)) p s\<rbrace>
+     cteDelete slot False
+     \<lbrace>\<lambda>rv. cte_at' slot and invs' and sch_act_simple
+          and cte_wp_at' (\<lambda>cte. P (cteCap cte) \<or> cteCap cte = NullCap \<or>
+          (\<exists>zb n cp. cteCap cte = capability.Zombie p zb n \<and> P cp
+               \<and> capZombiePtr cp \<noteq> p)) p\<rbrace>, -"
+    (is "\<lbrace>?pre\<rbrace> _ \<lbrace>\<lambda>rv. _ and _ and _ and cte_wp_at' ?Q p\<rbrace>, -")
+proof -
+  have cap: "\<lbrace>?pre\<rbrace> cteDelete slot False \<lbrace>\<lambda>rv. cte_wp_at' ?Q p\<rbrace>, -"
+  proof (cases "p = slot")
+    case True
+    then show ?thesis
+      by (wpsimp wp: hoare_strengthen_postE_R[OF cteDelete_deletes] simp: cte_wp_at_ctes_of)
+  next
+    case False
+    show ?thesis
+      apply (rule hoare_strengthen_postE_R)
+       apply (rule cteDelete_cte_wp_at[where p=p and P=P])
+        apply (erule P)
+       apply (rule False)
+      apply (fastforce simp: cte_wp_at_ctes_of)
+      done
+  qed
+  show ?thesis
+    by (wpsimp wp: cap cteDelete_cte_at[THEN valid_validE_R] cteDelete_invs[THEN valid_validE_R]
+                   cteDelete_sch_act_simple[THEN valid_validE_R])
+qed
 
 lemma finaliseCap2_st_tcb_at':
   assumes x[simp]: "\<And>st. simple' st \<Longrightarrow> P st"
@@ -6567,83 +6457,73 @@ crunch finaliseCap
    simp: crunch_simps
    ignore: setCTE threadSet)
 
-lemmas finalise_induct3 = finaliseSlot'.induct[where P=
-    "\<lambda>sl exp s. P sl (finaliseSlot' sl exp) s" for P]
+lemmas cteDelete_induct3 = cteDelete'.induct[where P=
+    "\<lambda>sl exp s. P sl (cteDelete' sl exp) s" for P]
 
-lemma finaliseSlot_rvk_prog:
+lemma updateCap_rvk_prog:
+  "\<lbrace>\<lambda>s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)
+        \<and> cte_wp_at' (\<lambda>cte. capToRPO cap = capToRPO (cteCap cte)
+                             \<or> rpo_measure sl (Some (capToRPO cap))
+                                 < rpo_measure sl (Some (capToRPO (cteCap cte)))) sl s\<rbrace>
+   updateCap sl cap
+   \<lbrace>\<lambda>rv s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>"
+  apply (wp updateCap_cteCaps_of)
+  apply (clarsimp simp: cte_wp_at_ctes_of o_def)
+  apply (erule rpo_trans)
+  apply (rule rvk_prog_modify_map[unfolded o_def])
+  apply (clarsimp simp: cteCaps_of_def)
+  done
+
+lemma preemptionPoint_rvk_prog:
+  "preemptionPoint \<lbrace>\<lambda>s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>"
+  by (rule preemptionPoint_inv; simp)
+
+lemma cteDelete'_rvk_prog:
   includes no valid_cap_syn
   shows
     "s \<turnstile> \<lbrace>\<lambda>s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>
-         finaliseSlot' slot e
+         cteDelete' slot e
          \<lbrace>\<lambda>rv s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>,\<lbrace>\<top>\<top>\<rbrace>"
-proof (induct rule: finalise_induct3)
+proof (induct rule: cteDelete_spec_induct)
   case (1 sl ex st)
+  note unfolds = Let_def split_def fst_conv snd_conv haskell_fail_def
+                 withoutPreemption_def fun_app_def locateSlot_conv
+                 haskell_assertE_def haskell_assert_def
+                 case_Zombie_assert_fold[unfolded haskell_assertE_def]
+  note hyps = "1.hyps"[unfolded unfolds, THEN spec_strengthen_postE]
+  note [wp] = hyps emptySlot_rvk_prog capSwap_rvk_prog updateCap_rvk_prog preemptionPoint_rvk_prog
+              updateCap_cte_wp_at_cases getCTE_wp isFinalCapability_inv
+  let ?Q = "\<lambda>sel rv _ s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)
+                          \<and> cte_wp_at' (\<lambda>cte. cteCap cte = sel rv) sl s"
   show ?case
-    apply (subst finaliseSlot'.simps)
-    apply (unfold split_def)
-    apply (rule hoare_pre_spec_validE)
-     apply wp
-         apply ((wp | simp)+)[1]
-     apply (wp "1.hyps")
-          apply (unfold Let_def split_def fst_conv
-                        snd_conv haskell_fail_def
-                        case_Zombie_assert_fold)
-          apply (wp capSwap_rvk_prog | simp only: withoutPreemption_def)+
-        apply (wp preemptionPoint_inv)[1]
-        apply force
-        apply force
-        apply (wp capSwap_rvk_prog | simp only: withoutPreemption_def)+
-           apply (wp getCTE_wp | simp)+
-            apply (rule hoare_strengthen_post [OF emptySlot_rvk_prog[where m=m]])
-            apply (clarsimp simp: cte_wp_at_ctes_of cteCaps_of_def o_def
-                           dest!: isCapDs)
-            apply (erule rpo_trans)
-            apply (rule rvk_prog_modify_map[unfolded o_def])
-            apply (clarsimp simp: capToRPO_def)
-           apply (rule spec_strengthen_postE,
-                  rule "1.hyps", (assumption | rule refl)+)
-           apply (clarsimp simp: cte_wp_at_ctes_of)
-           apply (erule rpo_trans)
-           apply (rule rvk_prog_modify_map[unfolded o_def])
-           apply (clarsimp simp: cteCaps_of_def capToRPO_def dest!: isCapDs)
-          apply ((wp | simp add: locateSlot_conv)+)[2]
-        apply (rule drop_spec_validE)
-        apply simp
-        apply (rule_tac Q'="\<lambda>rv s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)
-                                     \<and> cte_wp_at' (\<lambda>cte. cteCap cte = fst rvb) sl s"
-                         in hoare_post_imp)
-         apply (clarsimp simp: o_def cte_wp_at_ctes_of capToRPO_def
-                        dest!: isCapDs)
-         apply (simp split: capability.split_asm)
-        apply (wp updateCap_cte_wp_at_cases | simp)+
-       apply (rule hoare_strengthen_post)
-        apply (rule_tac Q="\<lambda>fc s. cte_wp_at' (\<lambda>cte. cteCap cte = cteCap rv) sl s
-                               \<and> revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)"
-                   in hoare_vcg_conj_lift)
-         apply (wp finaliseCap_rvk_prog'[folded o_def])[1]
-        apply (rule finaliseCap_cases)
-       apply (clarsimp simp: o_def cte_wp_at_ctes_of cteCaps_of_def)
-       apply (strengthen imp_consequent, simp)
-       apply (erule rpo_trans)
-       apply (rule rvk_prog_modify_map[unfolded o_def])
-       apply (erule disjE, simp add: capRemovable_def)
-       apply (auto dest!: isCapDs simp: capToRPO_def split: if_split if_split_asm)[1]
-      apply (wp isFinalCapability_inv getCTE_wp | simp)+
+    apply (subst cteDelete'_simps_ext)
+    apply (unfold unfolds)
+    apply (wp | assumption | rule refl)+
+          (* after the nested call, shrinking the Zombie *)
+          apply (clarsimp simp: cte_wp_at_ctes_of o_def)
+          apply (clarsimp simp: capToRPO_def dest!: isCapDs)
+         apply (wp | assumption | rule refl)+
+       (* updateCap of the finalised cap *)
+       apply (match premises in \<open>\<not> capRemovable (fst rv) sl\<close> for rv
+                \<Rightarrow> \<open>rule hoare_post_imp[where Q'="?Q fst rv"]\<close>)
+        apply (clarsimp simp: cte_wp_at_ctes_of o_def)
+        apply (clarsimp simp: capToRPO_def gen_isCap_simps split: capability.splits)
+       apply (wp | assumption | rule refl)+
+      (* finaliseCap *)
+      apply (rule hoare_strengthen_post)
+       apply (match premises in \<open>\<not> isNullCap (cteCap rv)\<close> for rv
+                \<Rightarrow> \<open>rule hoare_vcg_conj_lift[where Q="?Q cteCap rv"]\<close>)
+        apply (wp finaliseCap_rvk_prog'[folded o_def])
+       apply (rule finaliseCap_cases)
+      apply (clarsimp simp: cte_wp_at_ctes_of o_def)
+      apply (fastforce simp: capRemovable_def capToRPO_def dest!: isCapDs split: if_split_asm)
+     apply (wp | assumption | rule refl)+
     apply (clarsimp simp: cte_wp_at_ctes_of o_def)
     done
 qed
 
-lemma cteDelete_rvk_prog:
-  "\<lbrace>\<lambda>s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>
-   cteDelete slot e
-   \<lbrace>\<lambda>rv s. revoke_progress_ord m (option_map capToRPO \<circ> cteCaps_of s)\<rbrace>,-"
-  including no_pre
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (wp emptySlot_rvk_prog)
-  apply (simp only: cases_simp)
-  apply (simp add: finaliseSlot_def)
-  apply (rule use_spec, rule finaliseSlot_rvk_prog)
-  done
+lemmas cteDelete_rvk_prog =
+  use_spec(2)[OF cteDelete'_rvk_prog, folded validE_R_def cteDelete_def]
 
 end (* CNodeInv_R *)
 
@@ -6778,14 +6658,154 @@ lemma zombie_alignment_oddity:
     apply clarsimp+
   done
 
-primrec rec_del_concrete :: "rec_del_call \<Rightarrow> (bool \<times> capability) kernel_p set" where
-  "rec_del_concrete (CTEDeleteCall ptr ex)
-     = {liftME (\<lambda>x. (True, NullCap)) (cteDelete (cte_map ptr) ex)}"
-| "rec_del_concrete (FinaliseSlotCall ptr ex)
-     = {finaliseSlot (cte_map ptr) ex}"
+text \<open>
+  @{const cteDelete} is simpler than its abstract specification @{const rec_del}.
+  In particular, @{const cteDelete} has no check for cyclic zombies in the finalisation loop.
+
+  In an unexposed call, if the slot contains a cyclic zombie that is not removable,
+  \<^item> @{const rec_del} leaves that zombie in the slot and returns to the caller.
+  \<^item> @{const cteDelete} carries on to @{const reduceZombie}, where it would fail
+    the assertion that the zombie is not cyclic.
+
+  In the following, we show that this situation never occurs.
+
+  An unexposed call to @{const cteDelete} only comes from an exposed @{const reduceZombie}, where
+  @{const reduceZombie} calls @{const cteDelete} on the last slot covered by some zombie. The
+  following predicate asserts the existence of that zombie in the abstract spec. The zombie can be
+  moved by the unexposed loop (via @{const cap_swap_for_delete}), but it stays in the cspace
+  unchanged.\<close>
+definition zombie_end_slot :: "cslot_ptr \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
+  "zombie_end_slot slot s \<equiv>
+     \<exists>sl. cte_wp_at (\<lambda>cap. \<exists>p zb n. cap = cap.Zombie p zb (Suc n)
+                                    \<and> slot = (p, nat_to_cref (zombie_cte_bits zb) n)) sl s"
+
+lemma zombie_end_slotI:
+  "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s
+   \<Longrightarrow> zombie_end_slot (p, nat_to_cref (zombie_cte_bits zb) n) s"
+  unfolding zombie_end_slot_def
+  by (fastforce elim: cte_wp_at_weakenE)
+
+text \<open>
+  In an unexposed call, where we perform finalisation of the end @{term slot} of a zombie Z1,
+  if the finalisation leaves a cyclic zombie Z2, then Z2 is already removable.
+
+  Zombies are final, so if the cap Z2 in @{term slot} refers to the same object as Z1, Z1 and Z2
+  must be the same cap, in the same slot. But @{term slot} is both the end slot of Z1 and the
+  first slot of Z2. Since they are the same cap, the zombie has exactly one slot remaining, and
+  is therefore removable.\<close>
+lemma unexposed_cyclic_zombie_removeable:
+  "\<lbrace>\<lambda>s::'z::state_ext state.
+      invs s
+      \<and> zombie_end_slot slot s
+      \<and> cte_wp_at ((=) cap) slot s
+      \<and> (fin \<longrightarrow> is_final_cap' cap s)\<rbrace>
+   finalise_cap cap fin
+   \<lbrace>\<lambda>rv s. cap_cyclic_zombie (fst rv) slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
+proof (rule hoare_name_pre_state, elim conjE)
+  fix s :: "'z state"
+  assume invs: "invs s"
+  assume cap: "cte_wp_at ((=) cap) slot s"
+  assume fin: "fin \<longrightarrow> is_final_cap' cap s"
+  assume z_end: "zombie_end_slot slot s"
+  from z_end obtain sl p zb n where
+    slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)" and
+    z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
+    unfolding zombie_end_slot_def by (fastforce simp: cte_wp_at_caps_of_state)
+  let ?z = "cap.Zombie p zb (Suc n)"
+  \<comment> \<open>Zombies are final, so if the cap in the slot refers to the same object, it is the zombie\<close>
+  have same: "cap = ?z" if "p \<in> obj_refs cap"
+  proof -
+    have "sl = slot"
+    proof (rule ccontr)
+      assume "sl \<noteq> slot"
+      with z cap have "cte_wp_at (Not \<circ> is_zombie) sl s"
+        by (rule zombies_finalD3[THEN conjunct1]) (use invs that in auto)
+      with z show False
+        by (clarsimp simp: cte_wp_at_caps_of_state is_cap_simps)
+    qed
+    with z cap show ?thesis
+      by (clarsimp simp: cte_wp_at_caps_of_state)
+  qed
+  \<comment> \<open>If it is the zombie, and it is in its own first slot, that is its only slot\<close>
+  have removeable: "cap_removeable cap slot" if "cap_cyclic_zombie cap slot"
+  proof -
+    from that slot have "p \<in> obj_refs cap"
+      by (auto simp: cap_cyclic_zombie_def split: cap.splits)
+    then have "cap = ?z"
+      by (rule same)
+    moreover
+    from z invs have "s \<turnstile> ?z"
+      by (auto dest: cte_wp_valid_cap)
+    ultimately
+    show ?thesis
+      using that slot by (auto dest: nat_to_cref_replicate_Zombie)
+  qed
+  show "\<lbrace>(=) s\<rbrace>
+        finalise_cap cap fin
+        \<lbrace>\<lambda>rv s. cap_cyclic_zombie (fst rv) slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
+  proof (cases "is_zombie cap")
+    case True
+    \<comment> \<open>finalising a Zombie returns it\<close>
+    then obtain r b m where "cap = cap.Zombie r b m"
+      by (auto simp: is_cap_simps)
+    with removeable show ?thesis
+      by (wpsimp simp: cap_cyclic_zombie_def)
+  next
+    case False
+    with same have "p \<notin> obj_refs cap"
+      by (auto simp: is_cap_simps)
+    with cap fin show ?thesis
+      apply -
+      apply (rule hoare_strengthen_post, rule hoare_weaken_pre)
+        apply (rule finalise_cap_cases[where slot=slot])
+       apply simp
+      (* takes a few seconds *)
+      by (auto simp: slot is_cap_simps gen_obj_refs_def)
+  qed
+qed
+
+lemma finalise_cap_zombie_end_slot:
+  "\<lbrace>zombie_end_slot sl\<rbrace> finalise_cap cap fin \<lbrace>\<lambda>_. zombie_end_slot sl\<rbrace>"
+  unfolding zombie_end_slot_def
+  apply (rule hoare_vcg_ex_lift)
+  apply (rule hoare_pre, rule hoare_strengthen_post, rule finalise_cap_zombie_cap)
+   apply (erule cte_wp_at_weakenE, erule conjunct2)
+  apply (clarsimp simp: is_cap_simps elim!: cte_wp_at_weakenE)
+  done
+
+lemma finalise_cap_zombie:
+  "\<lbrace>\<lambda>_. is_zombie cap\<rbrace> finalise_cap cap fin \<lbrace>\<lambda>rv _. fst rv = cap\<rbrace>"
+  by (cases "is_zombie cap"; simp) (clarsimp simp: is_cap_simps, wpsimp)
+
+lemma set_cap_zombie_end_slot:
+  "\<lbrace>zombie_end_slot sl and cte_wp_at (\<lambda>c. is_zombie c \<longrightarrow> c = cap) slot\<rbrace>
+   set_cap cap slot
+   \<lbrace>\<lambda>_. zombie_end_slot sl\<rbrace>"
+  unfolding zombie_end_slot_def
+  apply (wpsimp wp: hoare_vcg_ex_lift set_cap_cte_wp_at')
+  apply (clarsimp simp: cte_wp_at_caps_of_state)
+  apply (rename_tac s cn cn_idx cap' p zb n)
+  apply (rule_tac x=cn in exI, rule_tac x=cn_idx in exI)
+  apply (auto simp: is_cap_simps)
+  done
+
+lemma rec_del_ReduceZombie_zombie_end_slot:
+  "\<lbrace>\<lambda>s. \<not>exposed \<longrightarrow> zombie_end_slot sl s\<rbrace>
+   rec_del (ReduceZombieCall cap slot exposed)
+   \<lbrace>\<lambda>_ s. \<not>exposed \<longrightarrow> zombie_end_slot sl s\<rbrace>"
+  unfolding zombie_end_slot_def split_paired_Ex
+  by (rule reduce_zombie_cap_somewhere)
+
+text \<open>
+  @{const cteDelete} has no separate function for the finalisation loop. It empties the slot
+  itself when it finds that the cap is removeable. So both @{const CTEDeleteCall} and
+  @{const FinaliseSlotCall} correspond to @{const cteDelete}.\<close>
+primrec rec_del_concrete :: "rec_del_call \<Rightarrow> unit kernel_p set" where
+  "rec_del_concrete (CTEDeleteCall ptr ex) = {cteDelete (cte_map ptr) ex}"
+| "rec_del_concrete (FinaliseSlotCall ptr ex) = {cteDelete (cte_map ptr) ex}"
 | "rec_del_concrete (ReduceZombieCall cap slot ex)
      = (if red_zombie_will_fail cap then {} else
-       (\<lambda>cap. liftME (\<lambda>x. (True, NullCap)) (reduceZombie cap (cte_map slot) ex)) ` {cap'. cap_relation cap cap'})"
+       (\<lambda>cap. reduceZombie cap (cte_map slot) ex) ` {cap'. cap_relation cap cap'})"
 
 lemma rec_del_concrete_empty:
   "red_zombie_will_fail cap \<Longrightarrow> rec_del_concrete (ReduceZombieCall cap slot ex) = {}"
@@ -6798,26 +6818,39 @@ lemmas rec_del_concrete_unfold
 lemma cap_relation_removables:
   "\<lbrakk> cap_relation cap cap'; isNullCap cap' \<or> isZombie cap';
      s \<turnstile> cap; cte_at slot s; invs s \<rbrakk>
-   \<Longrightarrow> cap_removeable cap slot = capRemovable cap' (cte_map slot)
-      \<and> cap_cyclic_zombie cap slot = capCyclicZombie cap' (cte_map slot)"
+   \<Longrightarrow> cap_removeable cap slot = capRemovable cap' (cte_map slot)"
   apply (cases cap'; simp add: gen_isCap_simps)
    (* Nullcap *)
-   apply (clarsimp simp: capRemovable_def capCyclicZombie_def)
+   apply (clarsimp simp: capRemovable_def)
   (* Zombie *)
   apply (cases cap; clarsimp simp: gen_isCap_simps)
-  apply (clarsimp simp: capRemovable_def capCyclicZombie_def cap_cyclic_zombie_def)
-  apply (rule iffD1[OF conj_commute], rule context_conjI)
-   apply (rule iffI)
-    apply (clarsimp simp: cte_map_replicate)
-   apply clarsimp
-   apply (frule(1) cte_map_inj_eq[rotated, OF _ cte_at_replicate_zbits])
-       apply (clarsimp simp: cte_map_replicate)+
+  apply (clarsimp simp: capRemovable_def)
+  apply (rule iffI)
+   apply (clarsimp simp: cte_map_replicate)
+  apply clarsimp
+  apply (frule(1) cte_map_inj_eq[rotated, OF _ cte_at_replicate_zbits])
+      apply (clarsimp simp: cte_map_replicate)+
+  done
+
+text \<open>@{const empty_slot} does nothing if the slot is already empty.\<close>
+lemma empty_slot_NullCap_corres:
+  "corres dc (cte_wp_at ((=) cap.NullCap) slot) \<top> (empty_slot slot info) (return ())"
+  unfolding empty_slot_def
+  apply (rule corres_guard_imp)
+    apply (rule corres_symb_exec_l_Ex[where Q="\<lambda>cap _. cap = cap.NullCap"])
+    apply (rule_tac F="cap = cap.NullCap" in corres_req; simp)
+   apply (fastforce simp: in_get_cap_cte_wp_at)
+  apply simp
   done
 
 lemma spec_corres_add_asm:
   "spec_corres s r P Q f g \<Longrightarrow> spec_corres s r (P and F) Q f g"
   unfolding spec_corres_def
   by corres
+
+lemma spec_corres_gen_asm:
+  "(F \<Longrightarrow> spec_corres s r P P' f g) \<Longrightarrow> spec_corres s r (P and (\<lambda>s. F)) P' f g"
+  by (cases F; simp add: spec_corres_def)
 
 lemma spec_corres_gen_asm2:
   "(F \<Longrightarrow> spec_corres s r Q P' f g) \<Longrightarrow> spec_corres s r Q (P' and (\<lambda>s. F)) f g"
@@ -6829,11 +6862,6 @@ lemma spec_corres_if:
    \<Longrightarrow> spec_corres s r (\<lambda>x. (G \<longrightarrow> P x) \<and> (\<not> G \<longrightarrow> Q x)) (\<lambda>x. (G' \<longrightarrow> P' x) \<and> (\<not> G' \<longrightarrow> Q' x))
                   (if G then a else b) (if G' then c else d)"
   by simp
-
-lemma spec_corres_liftME2:
-  "spec_corres s (f \<oplus> r) P P' m (liftME fn m')
-      = spec_corres s (f \<oplus> (\<lambda>x. r x \<circ> fn)) P P' m m'"
-  by (simp add: spec_corres_def)
 
 lemmas preemption_point_valid_list = preemption_point_inv'[where P="valid_list", simplified]
 
@@ -6849,75 +6877,60 @@ crunch reduceZombie
 sublocale reduceZombie: gen_typ_at_props' "reduceZombie cap slot x"
   by typ_at_props'
 
-crunch finaliseSlot
-  for typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
-  (rule: finaliseSlot_preservation)
-
-sublocale finaliseSlot: gen_typ_at_props' "finaliseSlot ptr exposed"
-  by typ_at_props'
-
+text \<open>
+  When @{term args} is @{const FinaliseSlotCall}, we take the abstract side to be the
+  @{const CTEDeleteCall} that called it, so that it includes both the finalisation loop and the
+  @{const empty_slot} if the loop succeeded in finding a removable cap. That case of the induction
+  is where we refine to the loop of @{const cteDelete}. The @{const CTEDeleteCall} case then
+  follows immediately.
+\<close>
 lemma rec_del_corres:
   "\<forall>C \<in> rec_del_concrete args.
-   spec_corres s (dc \<oplus> (case args of
-                            FinaliseSlotCall _ _ \<Rightarrow> (\<lambda>r r'. fst r = fst r'
-                                                           \<and> cap_relation (snd r) (snd r') )
-                          | _ \<Rightarrow> dc))
+   spec_corres s (dc \<oplus> dc)
       (einvs and simple_sched_action
             and valid_rec_del_call args
             and cte_at (slot_rdcall args)
             and emptyable (slot_rdcall args)
             and (\<lambda>s. \<not> exposed_rdcall args \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall args) s)
-            and (\<lambda>s. case args of ReduceZombieCall cap sl ex \<Rightarrow>
-                                     \<forall>t\<in>obj_refs cap. halted_if_tcb t s
-                                | _ \<Rightarrow> True))
+            and (\<lambda>s. case args of
+                        ReduceZombieCall cap sl ex \<Rightarrow>
+                          (\<forall>t\<in>obj_refs cap. halted_if_tcb t s) \<and> (\<not> ex \<longrightarrow> \<not> cap_cyclic_zombie cap sl)
+                      | _ \<Rightarrow> \<not> exposed_rdcall args \<longrightarrow> zombie_end_slot (slot_rdcall args) s))
       (invs' and sch_act_simple and cte_at' (cte_map (slot_rdcall args)) and
        (\<lambda>s. \<not> exposed_rdcall args \<longrightarrow> ex_cte_cap_to' (cte_map (slot_rdcall args)) s)
         and (\<lambda>s. case args of ReduceZombieCall cap sl ex \<Rightarrow>
                      \<exists>cp'. cap_relation cap cp'
                             \<and> ((cte_wp_at' (\<lambda>cte. cteCap cte = cp') (cte_map sl))
-                                 and (\<lambda>s. \<not> capRemovable cp' (cte_map sl)
-                                       \<and> (\<not> ex \<longrightarrow> \<not> capCyclicZombie cp' (cte_map sl)))) s
+                                 and (\<lambda>s. \<not> capRemovable cp' (cte_map sl))) s
                   | _ \<Rightarrow> True))
-      (rec_del args) C"
-proof (induct rule: rec_del.induct,
-       simp_all only: rec_del_fails rec_del_concrete_empty
-                      red_zombie_will_fail.simps ball_simps(5))
+      (rec_del (case args of FinaliseSlotCall slot exposed \<Rightarrow> CTEDeleteCall slot exposed | _ \<Rightarrow> args))
+      C"
+proof (induct args s rule: rec_del.induct,
+       simp_all only: rec_del_concrete_empty red_zombie_will_fail.simps ball_simps(5))
   case (1 slot exposed)
-  show ?case
-    apply (clarsimp simp: cteDelete_def liftME_def bindE_assoc
-                          split_def)
-    apply (rule spec_corres_guard_imp)
-      apply (rule spec_corres_splitE)
-         apply (rule "1.hyps"[simplified rec_del_concrete_unfold dc_def])
-        apply (rule drop_spec_corres)
-        apply (simp(no_asm) add: dc_def[symmetric] liftME_def[symmetric]
-                                 whenE_liftE)
-        apply (rule corres_when, simp)
-        apply simp
-        apply (rule emptySlot_corres)
-       apply (wp rec_del_invs rec_del_valid_list rec_del_cte_at finaliseSlot_invs hoare_drop_imps
-                 preemption_point_inv'
-            | simp)+
-    done
+  from "1.hyps" show ?case
+    by simp
 next
   case (2 slot exposed)
-  have prove_imp:
-    "\<And>P Q. \<lbrakk> P \<Longrightarrow> Q \<rbrakk> \<Longrightarrow> (P \<longrightarrow> Q) = True"
-    by simp
   show ?case
-    apply (simp only: rec_del_concrete_unfold finaliseSlot_def)
-    apply (subst rec_del_simps_ext)
-    apply (subst finaliseSlot'_simps_ext)
-    apply (fold reduceZombie_def[unfolded cteDelete_def finaliseSlot_def])
+    apply (simp only: rec_del_concrete_unfold rec_del_call.case cteDelete_def)
+    apply (subst rec_del_simps_ext(1), subst rec_del_simps_ext(2))
+    apply (subst cteDelete'_simps_ext)
+    apply (fold reduceZombie_def[unfolded cteDelete_def])
     apply (unfold fun_app_def unlessE_whenE K_bind_def split_def)
+    apply (simp only: bindE_assoc if_distrib[where f="\<lambda>m. m >>=E g" for g] returnOk_bindE
+                      fst_conv snd_conv simp_thms)
     apply (rule spec_corres_guard_imp)
       apply (rule spec_corres_splitE')
          apply simp
          apply (rule get_cap_corres)
         apply (rule spec_corres_if)
           apply auto[1]
-         apply (rule drop_spec_corres, rule corres_trivial,
-                simp add: returnOk_def)
+         \<comment> \<open>the slot is empty: @{const empty_slot} does nothing\<close>
+         apply (rule drop_spec_corres)
+         apply (simp add: liftME_def[symmetric])
+         apply (simp add: returnOk_liftE)
+         apply (rule empty_slot_NullCap_corres)
         apply (rule spec_corres_splitE')
            apply simp
            apply (rule isFinalCapability_corres[where ptr=slot])
@@ -6927,52 +6940,49 @@ next
                apply simp
               apply simp
              apply simp
-
             apply (rule_tac F="isZombie (fst rv'b) \<or> isNullCap (fst rv'b)"
                       in spec_corres_gen_asm2)
             apply (rule spec_corres_req[rotated])
              apply (rule_tac F="\<lambda>s. invs s \<and> cte_at slot s \<and> s \<turnstile> fst rvb"
                        in spec_corres_add_asm)
              apply (rule spec_corres_if)
-               apply (erule conjunct1)
-              apply (rule drop_spec_corres, rule corres_trivial,
-                     simp add: returnOk_def)
-             apply (rule spec_corres_if)
-               apply (erule conjunct2)
-              apply (rule drop_spec_corres,
-                     simp add: liftME_def[symmetric] o_def dc_def[symmetric])
-              apply (rule updateCap_corres)
-               apply simp
-              apply (simp(no_asm_use) add: cap_cyclic_zombie_def split: cap.split_asm)
-              apply (simp add: is_cap_simps)
+               apply assumption
+              apply (rule drop_spec_corres)
+              apply (simp add: liftME_def[symmetric])
+              apply (rule emptySlot_corres, erule conjunct2)
+             \<comment> \<open>the cyclic Zombie check never fires\<close>
+             apply (rule_tac F="\<not> exposed \<longrightarrow> \<not> cap_cyclic_zombie (fst rvb) slot"
+                       in spec_corres_gen_asm)
+             apply (simp (no_asm_simp) only: if_False simp_thms cong: rev_conj_cong)
              apply (rule spec_corres_splitE')
                 apply simp
                 apply (rule updateCap_corres, erule conjunct1)
                 apply (case_tac "fst rvb", auto simp: gen_isCap_simps is_cap_simps)[1]
                apply (rule spec_corres_splitE)
-                  apply (rule iffD1 [OF spec_corres_liftME2[where fn="\<lambda>v. (True, NullCap)"]])
-                  apply (rule bspec [OF "2.hyps"(1), unfolded fun_app_def], assumption+)
+                  apply (rule bspec [OF "2.hyps"(1), unfolded fun_app_def rec_del_call.case],
+                         (assumption | fastforce)+)
                   apply (case_tac "fst rvb", simp_all add: gen_isCap_simps is_cap_simps)[1]
                    apply (rename_tac nat)
                    apply (case_tac nat, simp_all)[1]
                   apply clarsimp
                  apply (rule spec_corres_splitE'[OF preemptionPoint_corres])
                    apply (rule "2.hyps"(2)[unfolded fun_app_def rec_del_concrete_unfold
-                                                    finaliseSlot_def],
-                          assumption+)
+                                                    rec_del_call.case rec_del_simps_ext(1)
+                                                    cteDelete_def split_def K_bind_def],
+                          (assumption | fastforce)+)
                   apply (wp preemption_point_inv')[1]
-                  apply clarsimp+
+                   apply (clarsimp simp: zombie_end_slot_def)+
                  apply (wp preemptionPoint_invR)
                   apply simp
                  apply clarsimp
                 apply simp
-                apply (wp rec_del_invs rec_del_cte_at reduce_zombie_cap_somewhere
+                apply (wp rec_del_invs rec_del_cte_at rec_del_ReduceZombie_zombie_end_slot
                           rec_del_ReduceZombie_emptyable
                           reduceZombie_invs reduce_zombie_cap_to | simp)+
                apply (wp reduceZombie_cap_to reduceZombie_sch_act_simple)
               apply simp
               apply (wp replace_cap_invs final_cap_same_objrefs
-                        set_cap_cte_wp_at set_cap_cte_cap_wp_to
+                        set_cap_cte_wp_at set_cap_cte_cap_wp_to set_cap_zombie_end_slot
                         hoare_vcg_const_Ball_lift hoare_weak_lift_imp
                          | simp add: conj_comms
                          | erule finalise_cap_not_reply_master [simplified])+
@@ -6984,18 +6994,25 @@ next
             apply clarsimp
             apply (drule_tac cap=a in cap_relation_removables,
                       clarsimp, assumption+)
-            apply (clarsimp simp: conj_comms)
+           apply (clarsimp simp: conj_comms)
            apply (wp | simp)+
            apply (rule hoare_strengthen_post)
             apply (rule_tac Q="\<lambda>fin s. einvs s \<and> simple_sched_action s
                                       \<and> replaceable s slot (fst fin) rv
                                       \<and> cte_wp_at ((=) rv) slot s \<and> s \<turnstile> fst fin
                                       \<and> emptyable slot s
-                                      \<and> (\<forall>t\<in>obj_refs (fst fin). halted_if_tcb t s)"
+                                      \<and> (\<forall>t\<in>obj_refs (fst fin). halted_if_tcb t s)
+                                      \<and> (\<not> exposed \<longrightarrow>
+                                          (cap_cyclic_zombie (fst fin) slot
+                                            \<longrightarrow> cap_removeable (fst fin) slot)
+                                          \<and> zombie_end_slot slot s
+                                          \<and> (is_zombie rv \<longrightarrow> fst fin = rv))"
                        in hoare_vcg_conj_lift)
              apply (wp finalise_cap_invs finalise_cap_replaceable
                        finalise_cap_makes_halted finalise_cap_valid_list
-                       hoare_vcg_disj_lift hoare_vcg_ex_lift)[1]
+                       hoare_vcg_disj_lift hoare_vcg_ex_lift hoare_vcg_const_imp_lift
+                       unexposed_cyclic_zombie_removeable[where slot=slot]
+                       finalise_cap_zombie_end_slot finalise_cap_zombie)[1]
             apply (rule finalise_cap_cases[where slot=slot])
            apply clarsimp
            apply (frule if_unsafe_then_capD, clarsimp, clarsimp)
@@ -7024,8 +7041,8 @@ next
                  auto simp add: gen_isCap_simps is_cap_simps final_matters'_def)[1]
          apply (wp isFinalCapability_inv hoare_weak_lift_imp
                  | simp add: is_final_cap_def conj_comms cte_wp_at_eq_simp)+
-       apply (rule isFinal[where x="cte_map slot"])
-      apply (wp get_cap_wp| simp add: conj_comms)+
+        apply (rule isFinal[where x="cte_map slot"])
+       apply (wp get_cap_wp| simp add: conj_comms)+
       apply (wp getCTE_wp')
      apply clarsimp
      apply (frule cte_wp_at_valid_objs_valid_cap[where P="(=) cap" for cap])
@@ -7035,7 +7052,6 @@ next
     apply (frule ctes_of_valid', clarsimp)
     apply ((clarsimp | rule conjI)+)[1]
     done
-
 next
   case (3 ptr bits n slot)
   show ?case
@@ -7056,7 +7072,7 @@ next
       apply (rule TrueI)
      apply assumption
     apply (rule_tac F="(ptr, replicate (zombie_cte_bits bits) False) \<noteq> slot" in corres_req)
-     apply (clarsimp simp: capCyclicZombie_def cte_map_replicate)
+     apply (clarsimp simp: cap_cyclic_zombie_def)
     apply (rule_tac F="ptr \<noteq> cte_map slot" in corres_req)
      apply (elim conjE exE)
      apply (frule cte_wp_valid_cap, clarsimp)
@@ -7068,11 +7084,12 @@ next
     apply (simp add: liftM_def liftME_def[symmetric])
     apply (simp add: liftE_bindE)
     apply (rule corres_symb_exec_r [OF _ getCTE_sp])
-      apply (rule_tac F="isZombie (cteCap x) \<longrightarrow> capZombiePtr (cteCap x) \<noteq> ptr"
+      apply (rename_tac cte)
+      apply (rule_tac F="isZombie (cteCap cte) \<longrightarrow> capZombiePtr (cteCap cte) \<noteq> ptr"
                    in corres_req)
        apply (clarsimp simp: state_relation_def dest!: isCapDs)
        apply (drule pspace_relation_cte_wp_atI')
-         apply (subst(asm) eq_commute, assumption)
+         apply (erule cte_wp_at_weakenE', simp)
         apply clarsimp
        apply clarsimp
        apply (case_tac c, simp_all)[1]
@@ -7100,9 +7117,9 @@ next
   note if_cong [cong] option.case_cong [cong]
   case (4 ptr bits n slot)
   let ?target = "(ptr, nat_to_cref (zombie_cte_bits bits) n)"
-  note hyps = "4.hyps"[simplified rec_del_concrete_unfold spec_corres_liftME2]
+  note hyps = "4.hyps"[simplified rec_del_concrete_unfold rec_del_call.case]
   show ?case
-    apply (simp only: rec_del_concrete_unfold cap_relation.simps)
+    apply (simp only: rec_del_concrete_unfold rec_del_call.case cap_relation.simps)
     apply (simp add: reduceZombie_def Let_def
                      liftE_bindE
                 del: inf_apply)
@@ -7117,7 +7134,7 @@ next
       apply (clarsimp simp: valid_cap_def cap_aligned_def word_bits_def
                      split: option.split_asm)
      apply (simp add: cte_level_bits_def)
-    apply (simp add: spec_corres_liftME2 pred_conj_assoc)
+    apply (simp add: pred_conj_assoc)
     apply (rule spec_corres_locate_Zombie)
      apply (auto dest: cte_wp_valid_cap)[1]
     apply (rule_tac F="n < 2 ^ (word_bits - cte_level_bits)" in spec_corres_req)
@@ -7206,24 +7223,9 @@ next
        apply (rule_tac P="\<lambda>cp. cp = Zombie ptr (zbits_map bits) (Suc n)"
                     in cteDelete_cte_wp_at_invs[where p="cte_map slot"])
        apply clarsimp
-      apply (clarsimp simp: cte_wp_at_ctes_of | rule conjI)+
-      apply (clarsimp simp: capRemovable_def shiftl_t2n[symmetric])
-      apply (drule arg_cong[where f="\<lambda>x. x >> cte_level_bits"],
-             subst(asm) shiftl_shiftr_id)
-        apply (clarsimp simp: cte_level_bits_def word_bits_def)
-       apply (rule order_less_le_trans)
-        apply (erule of_nat_mono_maybe [rotated])
-        apply (rule power_strict_increasing)
-         apply (simp add: word_bits_def cte_level_bits_def)
-        apply simp
-       apply (simp add: word_bits_def)
-      apply simp
-      apply (erule(1) notE [rotated, OF _ of_nat_neq_0])
-      apply (erule order_less_le_trans)
-      apply (rule power_increasing)
-       apply (simp add: word_bits_def cte_level_bits_def)
-      apply simp
+      apply ((clarsimp simp: cte_wp_at_ctes_of | rule conjI)+)[1]
      apply clarsimp
+     apply (frule zombie_end_slotI)
      apply (frule cte_wp_valid_cap, clarsimp)
      apply (rule conjI, erule cte_at_nat_to_cref_zbits)
       apply simp
@@ -7263,7 +7265,7 @@ lemma cteDelete_corres:
       (cap_delete ptr) (cteDelete (cte_map ptr) True)"
   unfolding cap_delete_def
   using rec_del_corres[where args="CTEDeleteCall ptr True"]
-  apply (simp add: spec_corres_liftME2 liftME_def[symmetric])
+  apply (simp add: liftME_def[symmetric])
   apply (erule use_spec_corres)
   done
 
@@ -7655,9 +7657,8 @@ lemmas cteRevoke_corres = use_spec_corres[OF cteRevoke_corres']
 
 crunch invokeCNode
   for typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
-  (ignore: finaliseSlot
-     simp: crunch_simps filterM_mapM unless_def
-       wp: crunch_wps undefined_valid finaliseSlot_preservation)
+  (simp: crunch_simps filterM_mapM unless_def
+     wp: crunch_wps undefined_valid)
 
 sublocale invokeCNode: gen_typ_at_props' "invokeCNode i"
   by typ_at_props'
@@ -7699,16 +7700,6 @@ lemmas cteRevoke_st_tcb_at'
 lemmas cteRevoke_st_tcb_at_simplish
     = cteRevoke_st_tcb_at'[where P="\<lambda>st. Q st \<or> simple' st",
                            simplified] for Q
-
-lemmas finaliseSlot_st_tcb_at'
-    = finaliseSlot_preservation [OF finaliseCap2_st_tcb_at'
-                                    emptySlot_pred_tcb_at'
-                                    capSwapForDelete_st_tcb_at'
-                                    updateCap_pred_tcb_at']
-
-lemmas finaliseSlot_st_tcb_at_simplish
-    = finaliseSlot_st_tcb_at'[where P="\<lambda>st. Q st \<or> simple' st",
-                              simplified] for Q
 
 end (* CNodeInv_R *)
 
@@ -8420,13 +8411,6 @@ sublocale cteMove: gen_typ_at_props' "cteMove cap src dest"
 lemmas cteMove_valid_irq_node'[wp]
     = valid_irq_node_lift[OF cteMove_ksInterrupt cteMove_typ_at']
 
-lemmas finalise_slot_corres'
-    = rec_del_corres[where args="FinaliseSlotCall slot exp",
-                     simplified rec_del_concrete.simps,
-                     simplified, folded finalise_slot_def] for slot exp
-
-lemmas finalise_slot_corres = use_spec_corres[OF finalise_slot_corres']
-
 end (* CNodeInv_R *)
 
 crunch cteMove
@@ -8765,67 +8749,27 @@ crunch finaliseCap
   (wp: crunch_wps unless_wp
    simp: crunch_simps o_def)
 
-lemma finaliseSlot_IRQInactive':
+lemma cteDelete'_IRQInactive:
   includes no valid_cap_syn
   shows
     "s \<turnstile> \<lbrace>valid_irq_states'\<rbrace>
-         finaliseSlot' a b
+         cteDelete' a b
          \<lbrace>\<lambda>_. valid_irq_states'\<rbrace>, \<lbrace>\<lambda>rv s. intStateIRQTable (ksInterruptState s) rv \<noteq> irqstate.IRQInactive\<rbrace>"
-proof (induct rule: finalise_spec_induct)
-  case (1 sl exp s)
-  show ?case
-    apply (rule hoare_pre_spec_validE)
-     apply (subst finaliseSlot'_simps_ext)
-     apply (simp only: split_def)
-     apply (wp "1.hyps" withoutPreemption_lift)
-            apply (unfold Let_def split_def fst_conv snd_conv
-                          case_Zombie_assert_fold haskell_fail_def)
-            apply (wp getCTE_wp' preemptionPoint_invR | simp add: o_def)+
-            apply (rule hoare_post_imp[where Q'="\<lambda>_. valid_irq_states'"])
-             apply simp
-            apply wp[1]
-           apply (rule spec_strengthen_postE)
-            apply (rule "1.hyps", (assumption|rule refl)+)
-           apply simp
-          apply (wp hoare_drop_imps hoare_vcg_all_lift | simp add: locateSlot_conv)+
-    done
-qed
-
-lemma finaliseSlot_IRQInactive:
-  "\<lbrace>valid_irq_states'\<rbrace>
-   finaliseSlot a b
-   -, \<lbrace>\<lambda>rv s. intStateIRQTable (ksInterruptState s) rv \<noteq> irqstate.IRQInactive\<rbrace>"
-  apply (unfold validE_E_def)
-  apply (rule hoare_strengthen_postE)
-  apply (rule use_spec(2) [OF finaliseSlot_IRQInactive', folded finaliseSlot_def])
-   apply (rule TrueI)
-  apply assumption
-  done
-
-lemma finaliseSlot_irq_states':
-  "finaliseSlot a b \<lbrace>valid_irq_states'\<rbrace> "
-  by (wpsimp wp: finaliseSlot_preservation)
+  by (rule cteDelete'_preservation; wpsimp wp: preemptionPoint_invR)
 
 lemma cteDelete_IRQInactive:
   "\<lbrace>valid_irq_states'\<rbrace> cteDelete x y
   -, \<lbrace>\<lambda>rv s. intStateIRQTable (ksInterruptState s) rv \<noteq> irqstate.IRQInactive\<rbrace>"
-  apply (simp add: cteDelete_def split_def)
-  apply (wp whenE_wp)
-   apply (rule hoare_strengthen_postE)
-     apply (rule validE_E_validE)
-     apply (rule finaliseSlot_IRQInactive)
-    apply simp+
+  apply (unfold validE_E_def)
+  apply (rule hoare_strengthen_postE)
+  apply (rule use_spec(2)[OF cteDelete'_IRQInactive, folded cteDelete_def])
+   apply (rule TrueI)
+  apply assumption
   done
 
 lemma cteDelete_irq_states':
   "cteDelete x y \<lbrace>valid_irq_states'\<rbrace>"
-  apply (simp add: cteDelete_def split_def)
-  apply (wp whenE_wp)
-   apply (rule hoare_strengthen_postE)
-     apply (rule valid_validE)
-     apply (rule finaliseSlot_irq_states')
-    apply simp+
-  done
+  by (wpsimp wp: cteDelete_preservation)
 
 lemma cteRevoke_IRQInactive':
   includes no valid_cap_syn
@@ -8857,7 +8801,7 @@ lemma inv_cnode_IRQInactive:
    invokeCNode cnode_inv
    -, \<lbrace>\<lambda>rv s. intStateIRQTable (ksInterruptState s) rv \<noteq> irqstate.IRQInactive\<rbrace>"
   unfolding invokeCNode_def
-  by (wpsimp wp: cteRevoke_IRQInactive finaliseSlot_IRQInactive cteDelete_IRQInactive
+  by (wpsimp wp: cteRevoke_IRQInactive cteDelete_IRQInactive
                  whenE_wp withoutPreemption_lift
            simp:  split_def)
 

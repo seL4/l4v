@@ -161,24 +161,6 @@ lemma capRemovable_spec:
              split: if_split_asm)
   done
 
-lemma capCyclicZombie_spec:
-  "\<forall>cap s.  \<Gamma>\<turnstile> \<lbrace>s. ccap_relation cap \<acute>cap \<and> isZombie cap \<and> capAligned cap\<rbrace>
-     Call capCyclicZombie_'proc
-      {s'. ret__unsigned_long_' s' = from_bool (capCyclicZombie cap (ptr_val (slot_' s)))}"
-  supply if_cong[cong]
-  apply vcg
-  apply (clarsimp simp: if_1_0_0 from_bool_0)
-  apply (frule(1) cap_get_tag_isCap [THEN iffD2], simp)
-  apply (subst eq_commute, subst from_bool_eq_if)
-  apply (simp add: ccap_zombie_radix_less4)
-  apply (case_tac slot, simp)
-  apply (frule(1) cap_get_tag_to_H)
-  apply (clarsimp simp: capCyclicZombie_def Let_def
-                        get_capZombieBits_CL_def get_capZombiePtr_CL_def
-                 split: if_split_asm)
-   apply (auto simp: less_mask_eq ccap_zombie_radix_less2)
-  done
-
 lemma case_assertE_to_assert:
   "(case cap of
            Zombie ptr2 x xa \<Rightarrow>
@@ -187,52 +169,6 @@ lemma case_assertE_to_assert:
        = liftE (assert (case cap of Zombie ptr2 x xa \<Rightarrow> P ptr2 x xa | _ \<Rightarrow> True))"
   apply (simp add: assertE_def returnOk_liftE assert_def
             split: capability.split if_split)
-  done
-
-lemma cteDelete_ccorres1:
-  assumes fs_cc:
-    "ccorres (cintr \<currency> (\<lambda>(success, cap) (success', cap'). success' = from_bool success \<and> ccap_relation cap cap' \<and> cleanup_info_wf' cap))
-     (liftxf errstate finaliseSlot_ret_C.status_C (\<lambda>v. (success_C v, finaliseSlot_ret_C.cleanupInfo_C v))
-                   ret__struct_finaliseSlot_ret_C_')
-     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (expo \<or> ex_cte_cap_to' slot s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. immediate_' s = from_bool expo}) []
-     (cutMon ((=) s) (finaliseSlot slot expo)) (Call finaliseSlot_'proc)"
-  shows
-  "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_' )
-     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (expo \<or> ex_cte_cap_to' slot s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool expo}) []
-     (cutMon ((=) s) (cteDelete slot expo)) (Call cteDelete_'proc)"
-  apply (cinit' lift: slot_' exposed_' cong: call_ignore_cong)
-   apply (simp add: cteDelete_def split_def cutMon_walk_bindE
-               del: Collect_const cong: call_ignore_cong)
-   apply (clarsimp simp del: Collect_const cong: call_ignore_cong)
-   apply (ctac(no_vcg) add: fs_cc)
-     apply (rule ccorres_drop_cutMon)
-     apply (simp add: from_bool_0 whenE_def split_def
-                      Collect_False
-                 del: Collect_const)
-     apply (rule ccorres_if_lhs)
-      apply (simp only: imp_conv_disj simp_thms)
-      apply (simp add: liftE_liftM liftM_def)
-      apply (ctac(no_vcg) add: emptySlot_ccorres)
-       apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
-       apply (rule allI, rule conseqPre, vcg)
-       apply (clarsimp simp: return_def)
-      apply wp
-     apply (simp only: imp_conv_disj simp_thms)
-     apply (simp add: returnOk_def)
-     apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
-     apply (rule allI, rule conseqPre, vcg)
-     apply (clarsimp simp: return_def)
-    apply simp
-    apply (rule ccorres_split_throws)
-     apply (rule ccorres_return_C_errorE, simp+)[1]
-    apply vcg
-   apply wp
-   apply (rule_tac Q'="\<lambda>rv. invs'" in hoare_strengthen_postE_R)
-    apply (wp cutMon_validE_drop finaliseSlot_invs)
-   apply fastforce
-  apply (auto simp: cintr_def)
   done
 
 lemma zombie_rf_sr_helperE:
@@ -300,24 +236,6 @@ lemma valid_cap_capZombieNumber_unats:
   apply (rule power_strict_increasing)
    apply (simp add: word_bits_conv)
   apply simp
-  done
-
-lemma cteDelete_invs'':
-  "\<lbrace>invs' and sch_act_simple and (\<lambda>s. ex \<or> ex_cte_cap_to' ptr s)\<rbrace> cteDelete ptr ex \<lbrace>\<lambda>rv. invs'\<rbrace>"
-  apply (simp add: cteDelete_def whenE_def split_def)
-  apply (rule hoare_pre, wp finaliseSlot_invs)
-   apply (rule hoare_strengthen_postE_R)
-    apply (unfold validE_R_def)
-    apply (rule use_spec)
-    apply (rule spec_valid_conj_liftE1)
-     apply (rule valid_validE_R, rule finaliseSlot_invs)
-    apply (rule spec_valid_conj_liftE1)
-     apply (rule finaliseSlot_removeable)
-    apply (rule spec_valid_conj_liftE1)
-     apply (rule finaliseSlot_irqs)
-    apply (rule finaliseSlot_abort_cases'[folded finaliseSlot_def])
-   apply clarsimp
-  apply clarsimp
   done
 
 lemma ccorres_Cond_rhs_Seq_ret_int:
@@ -405,23 +323,21 @@ lemma ccorres_cutMon_locateSlotCap_Zombie:
                    valid_cap_simps')
 
 lemma reduceZombie_ccorres1:
-  assumes fs_cc:
+  assumes cte_del_cc:
     "\<And>slot. \<lbrakk> capZombieNumber cap \<noteq> 0; expo;
                (slot, s) \<in> fst (locateSlotCap cap
                                (fromIntegral (capZombieNumber cap - 1)) s) \<rbrakk> \<Longrightarrow>
-     ccorres (cintr \<currency> (\<lambda>(success, irqopt) (success', irq'). success' = from_bool success \<and> ccap_relation irqopt irq' \<and> cleanup_info_wf' irqopt))
-     (liftxf errstate finaliseSlot_ret_C.status_C (\<lambda>v. (success_C v, finaliseSlot_ret_C.cleanupInfo_C v))
-                   ret__struct_finaliseSlot_ret_C_')
+     ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
      (\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s)
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. immediate_' s = from_bool False}) []
-     (cutMon ((=) s) (finaliseSlot slot False)) (Call finaliseSlot_'proc)"
+     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool False}) []
+     (cutMon ((=) s) (cteDelete slot False)) (Call cteDelete_'proc)"
   shows
   "isZombie cap \<Longrightarrow>
    ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_' )
      (invs' and sch_act_simple and cte_wp_at' (\<lambda>cte. cteCap cte = cap) slot)
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. immediate_' s = from_bool expo}) []
+     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool expo}) []
      (cutMon ((=) s) (reduceZombie cap slot expo)) (Call reduceZombie_'proc)"
-  apply (cinit' lift: slot_' immediate_')
+  apply (cinit' lift: slot_' exposed_')
    apply (simp add: from_bool_0 del: Collect_const)
    apply (rule_tac P="capZombieNumber cap < 2 ^ word_bits" in ccorres_gen_asm)
    apply (rule ccorres_move_c_guard_cte)
@@ -490,10 +406,8 @@ lemma reduceZombie_ccorres1:
        apply (simp add: cutMon_walk_bindE Collect_True del: Collect_const)
        apply (rule ccorres_rhs_assoc ccorres_move_c_guard_cte ccorres_Guard_Seq)+
        apply csymbr
-       apply (ctac(no_vcg, no_simp) add: cteDelete_ccorres1)
-          apply (rule ccorres_guard_imp2)
-           apply (rule fs_cc, clarsimp+)[1]
-          apply simp
+       apply (ctac(no_vcg, no_simp) add: cte_del_cc)
+            apply (repeat 3 \<open>solves \<open>simp\<close>\<close>)
          apply (rule ccorres_drop_cutMon)
          apply (simp add: Collect_False del: Collect_const)
          apply (rule ccorres_rhs_assoc ccorres_move_c_guard_cte)+
@@ -643,7 +557,7 @@ lemma reduceZombie_ccorres1:
         apply vcg
        apply (wp cutMon_validE_drop)
        apply (rule_tac Q'="\<lambda>rv. invs' and cte_at' slot and valid_cap' cap" in hoare_strengthen_postE_R)
-        apply (wp cteDelete_invs'')
+        apply (wp cteDelete_invs)
        apply (clarsimp simp: cte_wp_at_ctes_of)
        apply (fastforce dest: ctes_of_valid')
       apply (rule ccorres_inst[where P=\<top> and P'=UNIV])
@@ -673,44 +587,39 @@ lemma induction_setup_helper:
         \<Longrightarrow> Q s slot exposed"
   by auto
 
-schematic_goal finaliseSlot_ccorres_induction_helper:
-  "\<And>s slot exposed. ?P s slot exposed
-        \<Longrightarrow> ccorres (cintr \<currency> (\<lambda>(success, irqopt) (success', irq'). success' = from_bool success \<and> ccap_relation irqopt irq' \<and> cleanup_info_wf' irqopt))
-     (liftxf errstate finaliseSlot_ret_C.status_C (\<lambda>v. (success_C v, finaliseSlot_ret_C.cleanupInfo_C v))
-                   ret__struct_finaliseSlot_ret_C_')
-     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed \<or> ex_cte_cap_to' slot s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. immediate_' s = from_bool exposed}) []
-     (cutMon ((=) s) (finaliseSlot slot exposed)) (Call finaliseSlot_'proc)"
-  unfolding finaliseSlot_def
+schematic_goal cteDelete_ccorres_induction_helper:
+  "\<And>s slot' exposed'. ?P s slot' exposed'
+        \<Longrightarrow> ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
+     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed' \<or> ex_cte_cap_to' slot' s))
+     (UNIV \<inter> {s. slot_' s = Ptr slot'} \<inter> {s. exposed_' s = from_bool exposed'}) []
+     (cutMon ((=) s) (cteDelete slot' exposed')) (Call cteDelete_'proc)"
+  unfolding cteDelete_def
   apply (rule ccorres_Call)
-   apply (rule finaliseSlot_impl[unfolded finaliseSlot_body_def])
+   apply (rule cteDelete_impl[unfolded cteDelete_body_def])
   apply (unfold whileAnno_def)
-  apply (cinitlift slot_' immediate_')
+  apply (cinitlift slot_' exposed_')
   apply safe
   apply (rule ccorres_guard_imp2)
    apply (rule ccorres_rhs_assoc)+
    apply csymbr+
-   apply (rule_tac P="\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed \<or> ex_cte_cap_to' slota s)"
+   apply (rule_tac P="\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed' \<or> ex_cte_cap_to' slot' s)"
                in ccorres_inst[where P'=UNIV])
    apply assumption
   apply simp
   done
 
-lemma finaliseSlot_ccorres:
+lemma cteDelete_ccorres1:
   notes from_bool_neq_0 [simp del]
   shows
-  "ccorres (cintr \<currency> (\<lambda>(success, irqopt) (success', irq'). success' = from_bool success \<and> ccap_relation irqopt irq' \<and> cleanup_info_wf' irqopt))
-     (liftxf errstate finaliseSlot_ret_C.status_C (\<lambda>v. (success_C v, finaliseSlot_ret_C.cleanupInfo_C v))
-                   ret__struct_finaliseSlot_ret_C_')
+  "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
      (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed \<or> ex_cte_cap_to' slot s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. immediate_' s = from_bool exposed}) []
-     (cutMon ((=) s) (finaliseSlot slot exposed)) (Call finaliseSlot_'proc)"
-  apply (rule finaliseSlot_ccorres_induction_helper)
-  apply (induct rule: finaliseSlot'.induct[where ?a0.0=slot and ?a1.0=exposed and ?a2.0=s])
+     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool exposed}) []
+     (cutMon ((=) s) (cteDelete slot exposed)) (Call cteDelete_'proc)"
+  apply (rule cteDelete_ccorres_induction_helper)
+  apply (induct rule: cteDelete'.induct[where ?a0.0=slot and ?a1.0=exposed and ?a2.0=s])
   subgoal premises hyps for slot' expo s'
-    apply (subst finaliseSlot'.simps)
-    apply (fold cteDelete_def[unfolded finaliseSlot_def])
-    apply (fold reduceZombie_def)
+    apply (subst cteDelete'.simps)
+    apply (fold reduceZombie_def[unfolded cteDelete_def])
     apply (simp only: liftE_bindE cutMon_walk_bind
                       withoutPreemption_def fun_app_def)
     apply (rule ccorres_drop_cutMon_bind)
@@ -731,28 +640,38 @@ lemma finaliseSlot_ccorres:
         apply (rule ccorres_drop_cutMon)
         apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
         apply (rule allI, rule conseqPre, vcg)
-        apply (clarsimp simp: returnOk_def return_def ccap_relation_NullCap_iff)
+        apply (clarsimp simp: returnOk_def return_def)
        apply (simp add: Collect_True liftE_bindE split_def
                         ccorres_cond_iffs cutMon_walk_bind
                    del: Collect_const cong: call_ignore_cong)
        apply (rule ccorres_drop_cutMon_bind)
-       apply (clarsimp simp only: from_bool_0)
        apply (rule ccorres_rhs_assoc)+
        apply (ctac(no_vcg) add: isFinalCapability_ccorres[where slot=slot'])
+        apply (rename_tac rv_isFinal final)
         apply (rule ccorres_cutMon, simp only: cutMon_walk_bind)
         apply (rule ccorres_drop_cutMon_bind)
         apply (rule ccorres_move_c_guard_cte)
         apply (rule_tac A="\<lambda>s. invs' s \<and> sch_act_simple s \<and> cte_wp_at' ((=) rv) slot' s
                                 \<and> (expo \<or> ex_cte_cap_to' slot' s)
-                                \<and> (final_matters' (cteCap rv) \<longrightarrow> rva = isFinal (cteCap rv) slot' (cteCaps_of s))"
+                                \<and> (final_matters' (cteCap rv)
+                                    \<longrightarrow> rv_isFinal = isFinal (cteCap rv) slot' (cteCaps_of s))"
                     and A'=UNIV
-                     in ccorres_guard_imp2)
+                 in ccorres_guard_imp2)
          apply (ctac(no_vcg) add: finaliseCap_ccorres)
+          apply (rename_tac rv_finalise fc_ret)
           apply (rule ccorres_add_return)
-          apply (rule_tac r'="\<lambda>rv rv'. rv' = from_bool (capRemovable (fst rvb) slot')"
-                     and xf'=ret__unsigned_long_' in ccorres_split_nothrow_novcg)
-              apply (rule_tac P="\<lambda>s. capAligned (fst rvb) \<and> (isZombie (fst rvb) \<or> fst rvb = NullCap)"
-                           in ccorres_from_vcg[where P'=UNIV])
+          apply (elim conjE)
+          apply (rule_tac r'="\<lambda>rv rv'. rv' = from_bool (capRemovable (fst rv_finalise) slot')
+                                        \<and> (capRemovable (fst rv_finalise) slot'
+                                            \<longrightarrow> cleanup_info_wf' (snd rv_finalise))"
+                      and xf'=ret__unsigned_long_'
+                   in ccorres_split_nothrow_novcg)
+              apply (rule_tac P="\<lambda>s. capAligned (fst rv_finalise)
+                                      \<and> (isZombie (fst rv_finalise) \<or> fst rv_finalise = NullCap)
+                                      \<and> (capRemovable (fst rv_finalise) slot'
+                                          \<longrightarrow> cleanup_info_wf' (snd rv_finalise))"
+                          and P'=UNIV
+                       in ccorres_from_vcg)
               apply (rule allI, rule conseqPre, vcg)
               apply (clarsimp simp: return_def)
               apply auto[1]
@@ -763,55 +682,19 @@ lemma finaliseSlot_ccorres:
                        cong: call_ignore_cong)
             apply (rule ccorres_if_lhs)
              apply simp
-             apply (rule ccorres_drop_cutMon,
-                    rule ccorres_split_throws)
-              apply (rule_tac P="\<lambda>s. cleanup_info_wf' (snd rvb)"
-                              in ccorres_from_vcg_throws[where P'=UNIV])
-              apply (rule allI, rule conseqPre, vcg)
-              apply (clarsimp simp: returnOk_def return_def)
-              apply (clarsimp simp: cleanup_info_wf'_def arch_cleanup_info_wf'_def
-                             split: if_split capability.splits)
-             apply vcg
+             apply (rule ccorres_drop_cutMon)
+             apply (simp add: liftE_liftM liftM_def)
+             apply (rule ccorres_rhs_assoc)+
+             apply (ctac(no_vcg) add: emptySlot_ccorres)
+              apply (rule ccorres_split_throws)
+               apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
+               apply (rule allI, rule conseqPre, vcg)
+               apply (clarsimp simp: return_def)
+              apply vcg
+             apply wp
             apply (simp only: cutMon_walk_if Collect_False ccorres_seq_cond_empty
                               ccorres_seq_skip)
             apply (rule ccorres_move_c_guard_cte)
-            apply (rule ccorres_if_lhs)
-             apply (simp only: cutMon_walk_bind withoutPreemption_def
-                               liftE_bindE fun_app_def)
-             apply (rule ccorres_drop_cutMon_bind,
-                    rule_tac r'=dc and xf'=xfdc in ccorres_split_nothrow_novcg)
-                 apply (rule ccorres_guard_imp2[where A=\<top> and A'=UNIV])
-                  apply (rule ccorres_updateCap)
-                 apply clarsimp
-                apply (rule ceqv_refl)
-               apply csymbr
-               apply (simp only: if_1_0_0 simp_thms Collect_True
-                                 ccorres_seq_cond_univ)
-               apply (rule ccorres_rhs_assoc)+
-               apply (rule ccorres_add_return,
-                      rule_tac r'="\<lambda>rv rv'. rv' = from_bool True"
-                          and xf'=ret__unsigned_long_' in ccorres_split_nothrow_novcg)
-                   apply (rule_tac P="\<lambda>s. capAligned (fst rvb)"
-                               in ccorres_from_vcg[where P'=UNIV])
-                   apply (rule allI, rule conseqPre, vcg)
-                   apply (clarsimp simp: return_def)
-                   apply (auto simp: isCap_simps capCyclicZombie_def)[1]
-                  apply ceqv
-                 apply csymbr
-                 apply (simp add: from_bool_0)
-                 apply (rule ccorres_split_throws)
-                  apply (rule ccorres_drop_cutMon,
-                         rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
-                  apply (rule allI, rule conseqPre, vcg)
-                  apply (clarsimp simp: returnOk_def return_def)
-                  apply (drule use_valid [OF _ finaliseCap_cases, OF _ TrueI])
-                  apply (simp add: irq_opt_relation_def
-                            split: if_split_asm)
-                 apply vcg
-                apply wp
-               apply (simp add: guard_is_UNIV_def)
-              apply wp
-             apply (simp add: guard_is_UNIV_def)
             apply (simp only: liftE_bindE cutMon_walk_bind Let_def
                               withoutPreemption_def fun_app_def
                               split_def K_bind_def fst_conv snd_conv)
@@ -821,64 +704,49 @@ lemma finaliseSlot_ccorres:
                  apply (rule ccorres_updateCap)
                 apply clarsimp
                apply (rule ceqv_refl)
-              apply (subgoal_tac "isZombie (fst rvb)")
+              apply (subgoal_tac "isZombie (fst rv_finalise)")
                prefer 2
                apply (drule use_valid [OF _ finaliseCap_cases, OF _ TrueI])
                apply (auto simp add: capRemovable_def)[1]
               apply (rule ccorres_cutMon, simp only: cutMon_walk_bindE cutMon_walk_if)
-              apply (rule ccorres_rhs_assoc2)
-              apply (rule ccorres_add_return,
-                     rule_tac r'="\<lambda>rv rv'. rv' = from_bool False"
-                         and xf'=ret__int_' in ccorres_split_nothrow_novcg)
-                  apply (rule_tac P="\<lambda>s. capAligned (fst rvb)"
-                               in ccorres_from_vcg[where P'=UNIV])
-                  apply (rule allI, rule conseqPre, vcg)
-                  apply (clarsimp simp: return_def)
-                  apply fastforce
-                 apply ceqv
-                apply (simp only: from_bool_0 simp_thms Collect_False
-                                  ccorres_seq_cond_empty ccorres_seq_skip)
-                apply (ctac (no_vcg, no_simp) add: reduceZombie_ccorres1)
-                    apply (rule ccorres_guard_imp2)
-                     apply (rule finaliseSlot_ccorres_induction_helper)
-                     apply (rule hyps(1), (simp add: in_monad | rule conjI refl)+)[1]
-                    apply simp
-                   apply assumption
+              apply (ctac (no_vcg, no_simp) add: reduceZombie_ccorres1)
+                  apply (rule ccorres_guard_imp2)
+                   apply (rule cteDelete_ccorres_induction_helper)
+                   apply (rule hyps(1), (simp add: in_monad | rule conjI refl)+)[1]
+                  apply simp
+                 apply assumption
+                apply (rule ccorres_cutMon)
+                apply (simp only: cutMon_walk_bindE id_apply simp_thms
+                                  Collect_False ccorres_seq_cond_empty
+                                  ccorres_seq_skip)
+                apply (rule ccorres_drop_cutMon_bindE)
+                apply (ctac(no_vcg) add: preemptionPoint_ccorres)
                   apply (rule ccorres_cutMon)
-                  apply (simp only: cutMon_walk_bindE id_apply simp_thms
+                  apply (simp only: id_apply simp_thms
                                     Collect_False ccorres_seq_cond_empty
                                     ccorres_seq_skip)
-                  apply (rule ccorres_drop_cutMon_bindE)
-                  apply (ctac(no_vcg) add: preemptionPoint_ccorres)
-                    apply (rule ccorres_cutMon)
-                    apply (simp only: id_apply simp_thms
-                                      Collect_False ccorres_seq_cond_empty
-                                      ccorres_seq_skip)
-                    apply (rule rsubst[where P="ccorres r xf' P P' hs a" for r xf' P P' hs a])
-                    apply (rule hyps[folded reduceZombie_def[unfolded cteDelete_def finaliseSlot_def],
-                                     unfolded split_def],
-                           (simp add: in_monad)+)
-                    apply (simp add: from_bool_0)
-                   apply simp
-                   apply (rule ccorres_split_throws)
-                    apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
-                    apply (rule allI, rule conseqPre, vcg)
-                    apply (clarsimp simp: throwError_def return_def cintr_def)
-                   apply vcg
-                  apply (wp preemptionPoint_invR)
-                 apply simp
-                 apply simp
+                  apply (rule rsubst[where P="ccorres r xf' P P' hs a" for r xf' P P' hs a])
+                   apply (rule hyps[folded reduceZombie_def[unfolded cteDelete_def],
+                                    unfolded split_def],
+                          (simp add: in_monad)+)
                  apply (rule ccorres_split_throws)
                   apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
                   apply (rule allI, rule conseqPre, vcg)
                   apply (clarsimp simp: throwError_def return_def cintr_def)
                  apply vcg
-                apply (wp cutMon_validE_drop reduceZombie_invs reduceZombie_sch_act_simple)
-                apply (wp reduceZombie_cap_to[simplified imp_conv_disj, simplified])+
-               apply (simp add: guard_is_UNIV_def)
-              apply (simp add: conj_comms)
-              apply (wp make_zombie_invs' updateCap_cte_wp_at_cases
-                        updateCap_cap_to' hoare_vcg_disj_lift hoare_weak_lift_imp)+
+                apply (wp preemptionPoint_invR)
+                 apply simp
+                apply simp
+               apply (rule ccorres_split_throws)
+                apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
+                apply (rule allI, rule conseqPre, vcg)
+                apply (clarsimp simp: throwError_def return_def cintr_def)
+               apply vcg
+              apply (wp cutMon_validE_drop reduceZombie_invs reduceZombie_sch_act_simple)
+              apply (wp reduceZombie_cap_to[simplified imp_conv_disj, simplified])+
+             apply (simp add: conj_comms)
+             apply (wp make_zombie_invs' updateCap_cte_wp_at_cases
+                       updateCap_cap_to' hoare_vcg_disj_lift hoare_weak_lift_imp)+
             apply (simp add: guard_is_UNIV_def)
            apply wp
           apply (simp add: guard_is_UNIV_def)
@@ -891,7 +759,8 @@ lemma finaliseSlot_ccorres:
           apply (rule hoare_vcg_conj_lift)
            apply (rule finaliseCap_cte_refs)
           apply (rule finaliseCap_replaceable[where slot=slot'])
-         apply (clarsimp simp: cte_wp_at_ctes_of)
+         apply (clarsimp simp: cte_wp_at_ctes_of invs_mdb' invs_valid_objs' invs_pspace_aligned'
+                               invs_urz)
          apply (erule disjE[where P="F \<and> G" for F G])
           apply (clarsimp simp: capRemovable_def cte_wp_at_ctes_of cap_has_cleanup'_def
                                 cleanup_info_wf'_def arch_cleanup_info_wf'_def Kernel_C_maxIRQ
@@ -927,8 +796,7 @@ lemma ccorres_use_cutMon:
   apply blast
   done
 
-lemmas cteDelete_ccorres2 = cteDelete_ccorres1 [OF finaliseSlot_ccorres]
-lemmas cteDelete_ccorres = ccorres_use_cutMon [OF cteDelete_ccorres2]
+lemmas cteDelete_ccorres = ccorres_use_cutMon [OF cteDelete_ccorres1]
 
 lemma cteRevoke_ccorres1:
   "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')

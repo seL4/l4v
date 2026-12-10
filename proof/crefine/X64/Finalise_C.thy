@@ -967,12 +967,12 @@ lemma finaliseCap_True_cases_ccorres:
                    \<and> ccap_relation (snd rv) (finaliseCap_ret_C.cleanupInfo_C rv'))
    ret__struct_finaliseCap_ret_C_'
    (invs') (UNIV \<inter> {s. ccap_relation cap (cap_' s)} \<inter> {s. final_' s = from_bool final}
-                        \<inter> {s. exposed_' s = from_bool flag \<comment> \<open>dave has name wrong\<close>}) []
+                        \<inter> {s. immediate_' s = from_bool flag}) []
    (finaliseCap cap final flag) (Call finaliseCap_'proc)"
   apply (subgoal_tac "\<not> isArchCap \<top> cap")
    prefer 2
    apply (clarsimp simp: isCap_simps)
-  apply (cinit lift: cap_' final_' exposed_' cong: call_ignore_cong)
+  apply (cinit lift: cap_' final_' immediate_' cong: call_ignore_cong)
    apply csymbr
    apply (simp add: cap_get_tag_isCap Collect_False del: Collect_const)
    apply (fold case_bool_If)
@@ -1086,7 +1086,7 @@ lemma finaliseCap_True_standin_ccorres:
                    \<and> ccap_relation (snd rv) (finaliseCap_ret_C.cleanupInfo_C rv'))
    ret__struct_finaliseCap_ret_C_'
    (invs') (UNIV \<inter> {s. ccap_relation cap (cap_' s)} \<inter> {s. final_' s = from_bool final}
-                        \<inter> {s. exposed_' s = from_bool True \<comment> \<open>dave has name wrong\<close>}) []
+                        \<inter> {s. immediate_' s = from_bool True}) []
    (finaliseCapTrue_standin cap final) (Call finaliseCap_'proc)"
   unfolding finaliseCapTrue_standin_simple_def
   apply (case_tac "P :: bool" for P)
@@ -2549,7 +2549,7 @@ lemma finaliseCap_ccorres:
    (invs' and sch_act_simple and valid_cap' cap and (\<lambda>s. ksIdleThread s \<notin> capRange cap)
           and (\<lambda>s. 2 ^ capBits cap \<le> gsMaxObjectSize s))
    (UNIV \<inter> {s. ccap_relation cap (cap_' s)} \<inter> {s. final_' s = from_bool final}
-                        \<inter> {s. exposed_' s = from_bool flag \<comment> \<open>dave has name wrong\<close>}) []
+                        \<inter> {s. immediate_' s = from_bool flag}) []
    (finaliseCap cap final flag) (Call finaliseCap_'proc)"
   apply (rule_tac F="capAligned cap" in Corres_UL_C.ccorres_req)
    apply (clarsimp simp: valid_capAligned)
@@ -2559,7 +2559,7 @@ lemma finaliseCap_ccorres:
   apply (subgoal_tac "\<exists>acap. (0 <=s (-1 :: word8)) \<or> acap = capCap cap")
    prefer 2 apply simp
   apply (erule exE)
-  apply (cinit lift: cap_' final_' exposed_' cong: call_ignore_cong)
+  apply (cinit lift: cap_' final_' immediate_' cong: call_ignore_cong)
    apply csymbr
    apply (simp del: Collect_const)
    apply (rule ccorres_Cond_rhs_Seq)
