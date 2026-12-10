@@ -540,7 +540,7 @@ context state_rel begin
 
 definition
   "ioapic_nirqs_to_H cstate \<equiv>
-     \<lambda>x. if x \<le> of_nat maxNumIOAPIC then ioapic_nirqs_' cstate.[unat x] else 0"
+     \<lambda>x. if x < of_nat maxNumIOAPIC then ioapic_nirqs_' cstate.[unat x] else 0"
 
 definition
   "carch_state_to_H cstate \<equiv>
@@ -602,7 +602,7 @@ lemma carch_state_to_H_correct:
    apply (clarsimp simp: array_relation_def ioapic_nirqs_to_H_def)
    apply (rule ext)
    using valid[simplified valid_arch_state'_def valid_ioapic_def]
-   apply (clarsimp simp: not_le)
+   apply (clarsimp simp: not_less word_le_minus_one_leq)
   apply (rule conjI)
    apply (rule ext)
    apply (clarsimp simp: x64_irq_state_relation_def array_relation_def array_map_conv_def
