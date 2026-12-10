@@ -565,7 +565,7 @@ lemma rf_sr_x64KSIOAPICnIRQs:
   "\<lbrakk> (s,s') \<in> rf_sr; i < of_nat maxNumIOAPIC \<rbrakk> \<Longrightarrow>
    ioapic_nirqs_' (globals s').[unat i] = x64KSIOAPICnIRQs (ksArchState s) i"
   by (clarsimp simp: rf_sr_def cstate_relation_def carch_state_relation_def Let_def
-                     array_relation_def)
+                     array_relation_def word_le_minus_one_leq)
 
 lemma ioapic_decode_map_pin_to_vector_ccorres:
   "ccorres (intr_and_se_rel \<currency> dc)
