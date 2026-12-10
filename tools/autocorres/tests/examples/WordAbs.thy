@@ -70,9 +70,11 @@ lemma "\<lbrace>\<lambda>s. y \<noteq> 0 \<and> INT_MIN \<le> x sdiv y \<and> x 
          S_div_S' (x::int) (y::int)
        \<lbrace>\<lambda>r s. r = x sdiv y \<and> P s\<rbrace>!"
   by (wpsimp simp: S_div_S'_def INT_MIN_def INT_MAX_def)
-lemma "y = 0 \<or> x smod y < INT_MIN \<or> x smod y > INT_MAX \<Longrightarrow> \<not> no_fail \<top> (S_mod_S' (x::int) (y::int))"
+lemma "y = 0 \<or> x sdiv y < INT_MIN \<or> x sdiv y > INT_MAX \<Longrightarrow> \<not> no_fail \<top> (S_mod_S' (x::int) (y::int))"
   by (monad_eq simp: S_mod_S'_def no_fail_def INT_MIN_def INT_MAX_def)
-lemma "\<lbrace>\<lambda>s. y \<noteq> 0 \<and> INT_MIN \<le> x smod y \<and> x smod y \<le> INT_MAX \<and> P s\<rbrace>
+lemma "\<not> no_fail \<top> (S_mod_S' INT_MIN (-1))"
+  by (monad_eq simp: S_mod_S'_def no_fail_def INT_MIN_def INT_MAX_def sdiv_int_def)
+lemma "\<lbrace>\<lambda>s. y \<noteq> 0 \<and> INT_MIN \<le> x sdiv y \<and> x sdiv y \<le> INT_MAX \<and> P s\<rbrace>
          S_mod_S' (x::int) (y::int)
        \<lbrace>\<lambda>r s. r = x smod y \<and> P s\<rbrace>!"
   by (wpsimp simp: S_mod_S'_def INT_MIN_def INT_MAX_def)
