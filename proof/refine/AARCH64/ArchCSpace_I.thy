@@ -15,17 +15,13 @@ context Arch begin arch_global_naming
 
 clear_named_theorems Arch_assms (* accumulate assumptions for CSpace_I locale *)
 
-lemma arch_capUntypedPtr_simps[simp]:
-  "Arch.capUntypedPtr (ASIDPoolCap r asid) = r"
-  "Arch.capUntypedPtr (FrameCap r rghts sz d mapdata) = r"
-  "Arch.capUntypedPtr (PageTableCap r pt_t mapdata2) = r"
-  "Arch.capUntypedPtr (VCPUCap r) = r"
-  by (auto simp: AARCH64_H.capUntypedPtr_def)
+lemmas arch_capUntypedPtr_simps[simp]
+  = AARCH64_H.capUntypedPtr_def[split_simps arch_capability.split, simplified PPtr_def id_def]
 
 lemma maskCapRights_allRights[Arch_assms, simp]:
   "maskCapRights allRights c = c"
   unfolding global.maskCapRights_def isCap_defs allRights_def AARCH64_H.maskCapRights_def maskVMRights_def
-  by (cases c) (simp_all add: Let_def split: arch_capability.split vmrights.split)
+  by (cases c) (simp_all add: Let_def gen_isCap_simps split: arch_capability.split vmrights.split)
 
 lemma isPhysicalCap[Arch_assms, simp]:
   "isPhysicalCap cap = (capClass cap = PhysicalClass)"
@@ -459,8 +455,6 @@ definition
   badge_derived' cap' cap \<and>
   (isUntypedCap cap \<longrightarrow> descendants_of' p m = {}) \<and>
   (isReplyCap cap = isReplyCap cap') \<and>
-  (isReplyCap cap \<longrightarrow> capReplyMaster cap) \<and>
-  (isReplyCap cap' \<longrightarrow> \<not> capReplyMaster cap') \<and>
   (vs_cap_ref' cap = vs_cap_ref' cap' \<or> isArchFrameCap cap) \<and>
   (isArchCap isPageTableCap cap \<longrightarrow> capASID cap = capASID cap' \<and> capASID cap \<noteq> None)"
 

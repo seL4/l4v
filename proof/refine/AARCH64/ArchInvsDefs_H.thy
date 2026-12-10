@@ -241,7 +241,7 @@ definition table_refs' :: "machine_word \<Rightarrow> machine_word set" where
 
 definition global_refs' :: "kernel_state \<Rightarrow> obj_ref set" where
   "global_refs' \<equiv> \<lambda>s.
-   {ksIdleThread s} \<union>
+   {ksIdleThread s, idle_sc_ptr} \<union>
    table_refs' (armKSGlobalUserVSpace (ksArchState s)) \<union>
    range (\<lambda>irq :: irq. irq_node' s + (ucast irq << cteSizeBits))"
 
@@ -270,11 +270,46 @@ definition archMakeObjectT :: "arch_kernel_object_type \<Rightarrow> kernel_obje
       | ASIDPoolT \<Rightarrow> injectKO (makeObject :: asidpool)
       | VCPUT \<Rightarrow> injectKO (makeObject :: vcpu)"
 
+lemma reply_valid_sz:
+  "objBitsKO (KOReply reply) < word_bits"
+  by (clarsimp simp: objBitsKO_def word_bits_def word_size wordSizeCase_def wordBits_def
+                     replySizeBits_def)
+
+lemma endpoint_valid_sz:
+  "objBitsKO (KOEndpoint ep) < word_bits"
+  by (clarsimp simp: objBitsKO_def word_bits_def word_size wordSizeCase_def wordBits_def
+                     epSizeBits_def)
+
+lemma cte_valid_sz:
+  "objBitsKO (KOCTE cte) < word_bits"
+  by (clarsimp simp: objBitsKO_def word_bits_def word_size wordSizeCase_def wordBits_def
+                     cteSizeBits_def)
+
+lemma arch_obj_valid_sz:
+  "objBitsKO (KOArch obj) < word_bits"
+  by (clarsimp simp: objBitsKO_def archObjSize_def pageBits_def word_bits_def pteBits_def
+                     vcpuBits_def
+              split: arch_kernel_object.splits)
+
 (* no page table duplicates on this architecture, used for generic interfaces only *)
 definition vs_valid_duplicates' :: "(paddr \<Rightarrow> Structures_H.kernel_object option) \<Rightarrow> bool" where
    "vs_valid_duplicates' \<equiv> \<lambda>_. True"
 
 lemmas [simp] = vs_valid_duplicates'_def
+
+text \<open>Heap projections:\<close>
+
+definition pte_of' :: "arch_kernel_object \<rightharpoonup> pte" where
+  "pte_of' ko \<equiv> case ko of KOPTE pte \<Rightarrow> Some pte | _ \<Rightarrow> None"
+
+abbreviation ptes_of' :: "kernel_state \<Rightarrow> obj_ref \<rightharpoonup> pte" where
+  "ptes_of' \<equiv> \<lambda>s. aobjs_of' s |> pte_of'"
+
+definition vcpu_of' :: "arch_kernel_object \<rightharpoonup> vcpu" where
+  "vcpu_of' ko \<equiv> case ko of KOVCPU vcpu \<Rightarrow> Some vcpu | _ \<Rightarrow> None"
+
+abbreviation vcpus_of' :: "kernel_state \<Rightarrow> obj_ref \<rightharpoonup> vcpu" where
+  "vcpus_of' \<equiv> \<lambda>s. aobjs_of' s |> vcpu_of'"
 
 end
 

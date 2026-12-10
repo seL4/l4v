@@ -113,7 +113,11 @@ definition is_other_obj_relation_type :: "a_type \<Rightarrow> bool" where
  "is_other_obj_relation_type tp \<equiv>
     case tp of
       ACapTable n \<Rightarrow> False
+    | ASchedContext n \<Rightarrow> False
+    | AReply \<Rightarrow> False
     | ATCB \<Rightarrow> False
+    | AEndpoint \<Rightarrow> False
+    | ANTFN \<Rightarrow> False
     | AArch (APageTable _) \<Rightarrow> False
     | AArch (AUserData _) \<Rightarrow> False
     | AArch (ADeviceData _) \<Rightarrow> False
