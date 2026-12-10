@@ -213,3 +213,8 @@
   statements are rejected, to make sure the exit exception can travel to the top.
   See `testfiles/noreturn_exit.c` and `.thy` for examples. Functions without
   noreturn or annotations are unchanged.
+- Signed `a % b` now has the same `SignedArithmetic` guard as `a / b`.
+  This guards against `INT_MIN % -1`, which is undefined behaviour.
+- Fix constant folding for signed `/` and `%`. Negative operands now truncate
+  towards zero (e.g. `-7 / 2` is now `-3`) instead of rounding down as div/mod
+  in SML.
