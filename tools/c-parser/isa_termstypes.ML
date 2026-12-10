@@ -146,7 +146,6 @@ sig
   val mk_times : term * term -> term
   val mk_divides : term * term -> term
   val mk_sdiv : term * term -> term
-  val mk_smod : term * term -> term
   val mk_uminus : term -> term
 
   val thy2ctxt : theory -> Proof.context
@@ -613,11 +612,6 @@ fun mk_sdiv(t1,t2) = let
   val ty = type_of t1
 in
   Const(@{const_name "signed_divide"}, ty --> ty --> ty) $ t1 $ t2
-end
-fun mk_smod(t1,t2) = let
-  val ty = type_of t1
-in
-  Const(@{const_name "signed_modulo"}, ty --> ty --> ty) $ t1 $ t2
 end
 
 fun mk_uminus t = let
