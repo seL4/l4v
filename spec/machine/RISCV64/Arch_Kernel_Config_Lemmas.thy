@@ -42,6 +42,11 @@ lemma kernelELFBase_no_overflow:
   unfolding kernelELFBase_def kernelELFPAddrBase_def pptrTop_def
   by (simp add: mask_def Kernel_Config.physBase_def)
 
+(* 56 is the width of physical addresses on RISCV64. *)
+lemma kernelELFPAddrBase_paddr_bound:
+  "kernelELFPAddrBase < 2 ^ 56"
+  by (simp add: kernelELFPAddrBase_def Kernel_Config.physBase_def)
+
 
 (* maxIRQ lemmas *)
 
