@@ -350,11 +350,10 @@ lemma invs_A:
    apply (clarsimp simp: valid_global_objs_def state_defs valid_vso_at_def obj_at_def
                          a_type_simps empty_table_def vmsz_aligned_def kernel_mapping_slot
                          is_aligned_shift bit_simps pdpte_ref_def pml4e_ref_def
-                         global_table_refs_def second_level_tables_def)
+                         global_table_refs_def)
   apply (rule conjI)
    apply (simp add: valid_kernel_mappings_def state_defs
-                    valid_kernel_mappings_if_pm_def pml4e_ref_def
-                    ran_def second_level_tables_def)
+                    valid_kernel_mappings_if_pm_def pml4e_ref_def ran_def)
    apply (auto simp: kernel_mapping_slot split: if_split_asm)[1]
   apply (rule conjI)
    apply (clarsimp simp: equal_kernel_mappings_def state_defs obj_at_def)
