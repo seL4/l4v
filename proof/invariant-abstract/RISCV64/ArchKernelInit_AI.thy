@@ -663,6 +663,11 @@ lemma invs_A:
   done
 
 
+lemma valid_machine_time_init_A_st:
+  "valid_machine_time init_A_st"
+  by (simp add: init_A_st_simps valid_machine_time_def init_machine_state_def)
+
+
 (* Lemmas used in Refine *)
 
 lemma init_arch_kheap_ArchObj:
@@ -671,7 +676,8 @@ lemma init_arch_kheap_ArchObj:
 
 lemma init_kheap_0:
   "init_kheap 0 = None"
-  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def riscv_global_pt_ptr_def pptr_base_num)
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def idle_sc_ptr_def riscv_global_pt_ptr_def
+                        pptr_base_num)
   apply (rename_tac irq)
   apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
   apply (simp add: init_irq_node_ptr_def pptr_base_num)

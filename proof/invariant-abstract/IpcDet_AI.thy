@@ -8,6 +8,7 @@ theory IpcDet_AI
 imports
   Lib.MonadicRewrite
   ArchIpc_AI
+  DetSchedDefs_AI
 begin
 
 lemma replies_with_sc_kh_update_sc:
@@ -146,12 +147,6 @@ lemma total_reflD:
   apply (case_tac "a=b")
    apply (fastforce dest: reflpD)
   by (fastforce simp: total_on_def)
-
-fun opt_ord_rel :: "('a \<Rightarrow> 'b \<Rightarrow> bool) \<Rightarrow> 'a option \<Rightarrow> 'b option \<Rightarrow> bool"  where
-  "opt_ord_rel R (Some x) (Some y) = (R x y)"
-| "opt_ord_rel R x y = (y = None \<longrightarrow> x = None)"
-
-abbreviation opt_ord where "opt_ord \<equiv> opt_ord_rel (\<le>)"
 
 lemma gets_the_thread_read':
   "thread_get f = gets_the \<circ> (thread_read f)"

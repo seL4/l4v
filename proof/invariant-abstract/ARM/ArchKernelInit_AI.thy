@@ -340,42 +340,8 @@ lemma invs_A:
                           init_irq_ptrs_all_ineqs valid_tcb_def
                    split: if_split_asm)
    apply (rule conjI)
-    apply (clarsimp simp: if_live_then_nonz_cap_def obj_at_def state_defs)
-    apply (rule conjI)
-     apply (rule impI)
-     apply (erule exE)
-     apply (rule conjI)
-      apply (rule impI)
-      apply (subgoal_tac "init_objs_base + 0x8000 + (UCAST(irq_len \<rightarrow> 32) irq << 4) \<noteq> ptr")
-       apply (clarsimp simp: cte_level_bits_def)
-      apply (rule init_irq_ptrs_all_ineqs(10))
-      apply (clarsimp simp: init_objs_base_def)
-     apply (rule impI)
-     apply (rule conjI)
-      apply (rule impI)
-      apply (subgoal_tac "init_objs_base + 0x8000 + (UCAST(irq_len \<rightarrow> 32) irq << 4) \<noteq> ptr")
-       apply (clarsimp simp: cte_level_bits_def)
-      apply (rule init_irq_ptrs_all_ineqs(10))
-      apply (clarsimp simp: init_objs_base_def)
-     apply (rule impI)
-     apply (rule conjI)
-      apply (rule impI)
-      apply (subgoal_tac "init_objs_base + 0x8000 + (UCAST(irq_len \<rightarrow> 32) irq << 4) \<noteq> ptr")
-       apply (clarsimp simp: cte_level_bits_def)
-      apply (rule init_irq_ptrs_all_ineqs(9))
-      apply (clarsimp simp: init_objs_base_def)
-     apply (rule impI)
-     apply (rule conjI)
-      apply (rule impI)
-      apply (subgoal_tac "init_objs_base + 0x8000 + (UCAST(irq_len \<rightarrow> 32) irq << 4) \<noteq> ptr")
-       apply (clarsimp simp: cte_level_bits_def)
-      apply (rule init_irq_ptrs_all_ineqs(10))
-      apply (clarsimp simp: idle_sc_ptr_def init_objs_base_def)
-     apply (clarsimp simp: live_def)
-    apply (rule impI, rule conjI)+
-     apply (clarsimp simp: idle_sc_ptr_def starting_cur_thread_not_live starting_cur_sc_not_live)
-    apply (clarsimp simp: live_def hyp_live_def default_sched_context_def
-                          starting_cur_sc_not_live[simplified idle_thread_ptr_def])
+    apply (clarsimp simp: if_live_then_nonz_cap_def obj_at_def state_defs live_def hyp_live_def
+                          arch_tcb_live_def default_sched_context_def live_sc_def)
    apply (rule conjI)
     apply (clarsimp simp: zombies_final_def cte_wp_at_cases state_defs
                           tcb_cap_cases_def is_zombie_def)
@@ -481,6 +447,11 @@ lemma invs_A:
   done
 
 
+lemma valid_machine_time_init_A_st:
+  "valid_machine_time init_A_st"
+  by (simp add: init_A_st_simps valid_machine_time_def init_machine_state_def)
+
+
 (* Lemmas used in Refine *)
 
 lemma init_globals_frame_neq_global_pd:
@@ -493,7 +464,7 @@ lemma init_arch_kheap_ArchObj:
 
 lemma init_kheap_0:
   "init_kheap 0 = None"
-  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def init_globals_frame_def
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def idle_sc_ptr_def init_globals_frame_def
                         init_global_pd_def init_objs_base_def)
   apply (rename_tac irq)
   apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))

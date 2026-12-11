@@ -7,7 +7,7 @@
 
 theory Init_R
 imports
-  ArchKHeap_R
+  ArchRetype_R
   AInvs.KernelInit_AI
 begin
 

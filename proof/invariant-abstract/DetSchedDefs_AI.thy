@@ -192,6 +192,17 @@ abbreviation refill_ready_sc :: "time \<Rightarrow> sc_refill_cfg \<Rightarrow> 
 abbreviation is_refill_ready :: "obj_ref \<Rightarrow> 'z state \<Rightarrow> bool" where
   "is_refill_ready scp s \<equiv> pred_map (refill_ready_sc (cur_time s)) (sc_refill_cfgs_of s) scp"
 
+definition no_overflow :: "refill list \<Rightarrow> bool" where
+  "no_overflow refills \<equiv>
+     \<forall>refill \<in> set refills.
+       unat (r_time refill) + unat (r_amount refill) \<le> unat (max_word :: time)"
+
+definition ordered_disjoint :: "refill list \<Rightarrow> bool" where
+  "ordered_disjoint refills \<equiv>
+     \<forall>n < length refills - Suc 0.
+       unat (r_time (refills ! n)) + unat (r_amount (refills ! n))
+       \<le> unat (r_time (refills ! Suc n))"
+
 definition
   window :: "refill list \<Rightarrow> ticks \<Rightarrow> bool"
 where
@@ -533,6 +544,12 @@ abbreviation (input) valid_sched_valid_ready_qs :: valid_sched_t where
   "valid_sched_valid_ready_qs ctime cdom ct it rq rlq sa etcbs tcb_sts
                               tcb_scps tcb_faults sc_refill_cfgs sc_reps ep_qs ntfn_qs prios \<equiv>
      valid_ready_qs_2 rq ctime etcbs tcb_sts tcb_scps sc_refill_cfgs"
+
+fun opt_ord_rel :: "('a \<Rightarrow> 'b \<Rightarrow> bool) \<Rightarrow> 'a option \<Rightarrow> 'b option \<Rightarrow> bool" where
+    "opt_ord_rel R (Some x) (Some y) = R x y"
+  | "opt_ord_rel R x y = (y = None \<longrightarrow> x = None)"
+
+abbreviation opt_ord where "opt_ord \<equiv> opt_ord_rel (\<le>)"
 
 definition sorted_release_q_2  ::
   "(obj_ref \<rightharpoonup> sc_refill_cfg) \<Rightarrow> obj_ref list \<Rightarrow> bool"
