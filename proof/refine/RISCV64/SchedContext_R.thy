@@ -403,7 +403,6 @@ crunch schedContextUpdateConsumed
   and interrupt_state[wp]: "\<lambda>s. P (ksInterruptState s)"
   and valid_irq_state'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
@@ -524,7 +523,6 @@ crunch schedContextCancelYieldTo
   and interrupt_state[wp]: "\<lambda>s. P (ksInterruptState s)"
   and valid_irq_state'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"

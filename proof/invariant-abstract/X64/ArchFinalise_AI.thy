@@ -78,7 +78,7 @@ lemma invs_x64_asid_table_unmap:
                     valid_vs_lookup_unmap_strg valid_arch_state_unmap_strg)
   apply (simp add: valid_irq_node_def valid_kernel_mappings_def
                    valid_global_objs_arch_update valid_asid_map_def)
-  apply (simp add: valid_table_caps_def valid_machine_state_def second_level_tables_def valid_cur_fpu_defs)
+  apply (simp add: valid_table_caps_def valid_machine_state_def valid_cur_fpu_defs)
   done
 
 lemma delete_asid_pool_invs[wp]:
@@ -777,44 +777,44 @@ lemma tcb_cap_valid_pdpt:
   done
 
 lemma store_pde_unmap_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     store_pde pd_slot InvalidPDE
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (clarsimp simp: store_pde_def set_pd_def set_object_def)
   apply (wp get_object_wp)
   apply (clarsimp simp: obj_at_def empty_table_def pde_ref_def)
   done
 
 lemma store_pte_unmap_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     store_pte xa InvalidPTE
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (wp get_object_wp | simp add: store_pte_def set_pt_def set_object_def)+
   apply (clarsimp simp: obj_at_def empty_table_def)
   done
 
 lemma store_pdpte_unmap_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     store_pdpte pd_slot InvalidPDPTE
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (clarsimp simp: store_pdpte_def set_arch_obj_simps set_object_def)
   apply (wp get_object_wp)
   apply (clarsimp simp: obj_at_def empty_table_def pdpte_ref_def)
   done
 
 lemma store_pml4e_unmap_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     store_pml4e pd_slot InvalidPML4E
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (clarsimp simp: store_pml4e_def set_arch_obj_simps set_object_def)
   apply (wp get_object_wp)
   apply (clarsimp simp: obj_at_def empty_table_def pml4e_ref_def)
   done
 
 lemma flush_table_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     flush_table ac aa word b
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (clarsimp simp: flush_table_def set_vm_root_def)
   apply (wp do_machine_op_obj_at  whenE_wp mapM_x_wp'
     | wpc
@@ -825,29 +825,29 @@ lemma flush_table_empty:
 
 crunch flush_all, invalidate_page_structure_cache_asid, lookup_pt_slot, set_vm_root,
                   hw_asid_invalidate
-  for empty[wp]: "\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s"
+  for empty[wp]: "\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s"
   (wp: crunch_wps simp: crunch_simps)
 
 lemma unmap_page_table_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     unmap_page_table aa b word
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (simp add: unmap_page_table_def)
   apply (wp store_pde_unmap_empty flush_table_empty  | simp | wpc | wp (once) hoare_drop_imps)+
   done
 
 lemma unmap_pd_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     unmap_pd aa b word
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (simp add: unmap_pd_def)
   apply (wp store_pdpte_unmap_empty flush_table_empty  | simp | wpc | wp (once) hoare_drop_imps)+
   done
 
 lemma unmap_pdpt_empty:
-  "\<lbrace>\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+  "\<lbrace>\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     unmap_pdpt aa b word
-   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (simp add: unmap_pdpt_def)
   apply (wp store_pml4e_unmap_empty flush_table_empty  | simp | wpc | wp (once) hoare_drop_imps)+
   done
@@ -1085,14 +1085,14 @@ crunch invalidate_page_structure_cache_asid, hw_asid_invalidate
   (wp: whenE_wp simp: crunch_simps)
 
 crunch invalidate_page_structure_cache_asid, hw_asid_invalidate
-  for x64_global_pdpts[wp]: "\<lambda>s. P' (x64_global_pdpts (arch_state s))"
+  for x64_global_pdpts[wp]: "\<lambda>s. P' (second_level_tables (arch_state s))"
   (wp: whenE_wp simp: crunch_simps)
 
 lemma delete_asid_empty_table_pml4:
   "\<lbrace>\<lambda>s. page_map_l4_at word s
-      \<and> obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>
+      \<and> obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>
     delete_asid a word
-   \<lbrace>\<lambda>_ s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) word s\<rbrace>"
+   \<lbrace>\<lambda>_ s. obj_at (empty_table (set (second_level_tables (arch_state s)))) word s\<rbrace>"
   apply (simp add: delete_asid_def)
   apply (wpsimp wp: set_object_at_obj simp: set_arch_obj_simps | wps)+
   apply (clarsimp simp: obj_at_def empty_table_def)
@@ -1152,7 +1152,6 @@ lemma obj_at_empty_tableI:
   \<Longrightarrow> obj_at (empty_table (set (second_level_tables (arch_state s)))) p s"
   apply safe
   apply (simp add: obj_at_def empty_table_def pml4e_wp_at_def)
-  (* Boring cases *)
   apply (case_tac "\<exists>ko. kheap s p = Some ko")
    apply (erule exE)
    apply (rule_tac x=ko in exI)
@@ -1160,24 +1159,13 @@ lemma obj_at_empty_tableI:
     apply assumption
    apply (case_tac ko)
        apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
-         simp add: pptr_base_def kernel_mapping_slots_def pptrBase_def bit_simps)+)[4]
+               simp add: pptr_base_def kernel_mapping_slots_def pptrBase_def bit_simps)+)[4]
    apply (rename_tac arch_kernel_obj)
-   apply (case_tac arch_kernel_obj) defer 5
-      apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
-         simp add: pptr_base_def pptrBase_def bit_simps kernel_mapping_slots_def)+)[6]
-   (* Interesting case *)
-  apply (rename_tac "fun")
+   apply (case_tac arch_kernel_obj)
+        defer 5
+        apply ((erule_tac x="ucast (pptr_base >> pml4_shift_bits) - 1" in allE,
+                simp add: pptr_base_def pptrBase_def bit_simps kernel_mapping_slots_def)+)[6]
   apply clarsimp
-  apply (erule_tac x=x in allE)
-  apply (case_tac "x \<notin> kernel_mapping_slots")
-   apply (simp add:)
-  apply simp
-  apply (simp add: invs_def valid_state_def valid_kernel_mappings_def
-                    valid_kernel_mappings_if_pm_def)
-  apply (erule conjE)+
-  apply (erule_tac x="ArchObj (PageMapL4 fun)" in ballE)
-   apply simp
-  apply (simp add: ran_def)
   done
 
 lemma word_aligned_pt_slots:
@@ -1275,13 +1263,13 @@ lemma arch_finalise_case_no_lookup:
    done
 
 lemma arch_finalise_vtable_empty:
-  "\<lbrace>(\<lambda>s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) ptr s)
+  "\<lbrace>(\<lambda>s. obj_at (empty_table (set (second_level_tables (arch_state s)))) ptr s)
        and valid_cap (cap.ArchObjectCap acap) and
        K ((is_pt_cap (cap.ArchObjectCap acap) \<or> is_pd_cap (cap.ArchObjectCap acap)
            \<or> is_pdpt_cap (cap.ArchObjectCap acap) \<or> is_pml4_cap (cap.ArchObjectCap acap))
             \<and> aobj_ref acap = Some ptr)\<rbrace>
    arch_finalise_cap acap final
-  \<lbrace>\<lambda>rv s. obj_at (empty_table (set (x64_global_pdpts (arch_state s)))) ptr s\<rbrace>"
+  \<lbrace>\<lambda>rv s. obj_at (empty_table (set (second_level_tables (arch_state s)))) ptr s\<rbrace>"
   apply (rule hoare_gen_asm)
   apply clarsimp
   apply (erule disjE)
@@ -1465,15 +1453,15 @@ lemma valid_arch_state_table_strg:
 
 lemma valid_table_caps_table [simp]:
   "valid_table_caps (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_table_caps s"
-  by (simp add: valid_table_caps_def second_level_tables_def)
+  by (simp add: valid_table_caps_def)
 
 lemma valid_global_objs_table [simp]:
   "valid_global_objs (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_global_objs s"
-  by (simp add: valid_global_objs_def second_level_tables_def)
+  by (simp add: valid_global_objs_def global_table_refs_def)
 
 lemma valid_kernel_mappings [iff]:
   "valid_kernel_mappings (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_kernel_mappings s"
-  by (simp add: valid_kernel_mappings_def second_level_tables_def)
+  by (simp add: valid_kernel_mappings_def)
 
 lemma valid_cur_fpu_table[simp]:
   "valid_cur_fpu (s\<lparr>arch_state := arch_state s\<lparr>x64_asid_table := x64_asid_table'\<rparr>\<rparr>) = valid_cur_fpu s"

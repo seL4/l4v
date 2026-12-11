@@ -8,7 +8,10 @@
 theory Init_R
 imports
   ArchKHeap_R
+  AInvs.KernelInit_AI
 begin
+
+(* FIXME RT: port the example init state to MCS *)
 
 (*
   This provides a very simple witness that the state relation used in the first refinement proof is

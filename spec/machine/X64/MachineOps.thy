@@ -8,7 +8,6 @@ chapter "Machine Operations"
 
 theory MachineOps
   imports
-    Word_Lib.WordSetup
     Monads.Nondet_Monad
     MachineMonad
 begin
@@ -299,9 +298,6 @@ definition maxPCIDev :: "machine_word" where
 
 definition maxPCIFunc :: "machine_word" where
   "maxPCIFunc \<equiv> 7"
-
-definition ioapicIRQLines :: "machine_word" where
-  "ioapicIRQLines \<equiv> 24"
 
 consts' ioapicMapPinToVector_impl ::
   "machine_word \<Rightarrow> machine_word \<Rightarrow> machine_word \<Rightarrow> machine_word \<Rightarrow>

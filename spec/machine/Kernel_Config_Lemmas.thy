@@ -36,4 +36,22 @@ lemma numDomains_fits_domainBits:
   "numDomains \<le> 2 ^ domainBits"
   by (simp add: Kernel_Config.numDomains_def domainBits_def)
 
+(* The domain schedule needs space for at least one active entry plus the final end marker. *)
+lemma numDomainSchedules_gt_1:
+  "1 < numDomainSchedules"
+  by (simp add: Kernel_Config.numDomainSchedules_def)
+
+
+(* Root CNode size conditions *)
+
+(* The sys-init proofs need cptrs for the root CNode to fit into a machine word. *)
+lemma CONFIG_ROOT_CNODE_SIZE_BITS_less_word_bits:
+  "CONFIG_ROOT_CNODE_SIZE_BITS < word_bits"
+  by (simp add: Kernel_Config.CONFIG_ROOT_CNODE_SIZE_BITS_def word_bits_def)
+
+(* The number of slots at the start of the root CNode that are reserved for the initial caps.
+   FIXME: extract from C. *)
+definition seL4_NumInitialCaps :: nat where
+  "seL4_NumInitialCaps \<equiv> 16"
+
 end

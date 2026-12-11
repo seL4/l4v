@@ -1522,12 +1522,6 @@ lemma irqs_masked_lift:
   apply (wp assms)
   done
 
-lemma setObject_pspace_domain_valid[wp]:
-  "setObject ptr val \<lbrace>pspace_domain_valid\<rbrace>"
-  by (clarsimp simp: setObject_def split_def pspace_domain_valid_def valid_def
-                     in_monad lookupAround2_char1 updateObject_size
-              split: if_split_asm)
-
 lemma obj_at'_ignoring_obj:
   "obj_at' (\<lambda>_ :: 'a :: pspace_storable. P) p s = (obj_at' (\<lambda>_ :: 'a. True) p s \<and> P)"
   by (rule iffI; clarsimp simp: obj_at'_def)
@@ -1707,10 +1701,6 @@ lemma valid_machine_state'[wp]:
   "f p v \<lbrace>valid_machine_state'\<rbrace>"
   unfolding valid_machine_state'_def pointerInDeviceData_def pointerInUserData_def
   by (wp hoare_vcg_all_lift hoare_vcg_disj_lift)
-
-lemma pspace_domain_valid[wp]:
-  "f ptr val \<lbrace>pspace_domain_valid\<rbrace>"
-  unfolding f_def by (wpsimp simp: default_update updateObject_default_def in_monad)
 
 lemma setObject_wp:
   "\<lbrace>\<lambda>s. P (set_obj' ptr obj s)\<rbrace>

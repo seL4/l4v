@@ -1,50 +1,56 @@
 (*
  * Copyright 2014, General Dynamics C4 Systems
+ * Copyright 2026, Proofcraft Pty Ltd
  *
  * SPDX-License-Identifier: GPL-2.0-only
  *)
 
-(* Kernel init refinement. Currently axiomatised.
-*)
+(* Kernel init interface for the refinement proofs. Kernel initialisation is currently not modelled.
+   On master, the example states init_A_st and init_H_st are used to show that the interface
+   specifications are not empty. On MCS, this is so far only done for init_A_st (KernelInit_AI). *)
 
 theory KernelInit_R
 imports
   IncKernelInit
-  "AInvs.KernelInit_AI"
+  ArchInit_R
 begin
 
-(* Axiomatisation of the rest of the initialisation code *)
-axiomatization where
-  init_refinement:
+lemma init_refinement:
   "Init_H \<subseteq> lift_state_relation state_relation `` Init_A"
+  by (simp add: Init_H_def)
 
-(* This axiom is only needed on architectures with page table duplicates (32-bit Arm).
-   For other architectures, vs_valid_duplicates' is trivially True, making this axiom
-   redundant but harmless.  *)
-axiomatization where
-  ckernel_init_valid_duplicates':
-  "\<forall>((tc,s),x) \<in> Init_H. vs_valid_duplicates' (ksPSpace s)"
+(* Only relevant on architectures with page table duplicates (32-bit Arm). On other architectures,
+   vs_valid_duplicates' is trivially True. *)
+lemma ckernel_init_valid_duplicates':
+  "\<forall>((tc, s), x) \<in> Init_H. vs_valid_duplicates' (ksPSpace s)"
+  by (auto simp: Init_H_def)
 
-axiomatization where
-  ckernel_init_invs:
-  "\<forall>((tc,s),x) \<in> Init_H. invs' s"
+lemma ckernel_init_invs:
+  "\<forall>((tc, s), x) \<in> Init_H. invs' s"
+  by (auto simp: Init_H_def)
 
-axiomatization where
-  ckernel_init_sch_norm:
-  "((tc,s),x) \<in> Init_H \<Longrightarrow> ksSchedulerAction s = ResumeCurrentThread"
+lemma Init_H_Init_A:
+  "((tc, s'), x) \<in> Init_H \<Longrightarrow> \<exists>s. (s, s') \<in> state_relation \<and> ((tc, s), x) \<in> Init_A"
+  using init_refinement
+  by (fastforce simp: lift_state_relation_def)
 
-axiomatization where
-  ckernel_init_ctr:
-  "((tc,s),x) \<in> Init_H \<Longrightarrow> ct_running' s"
+lemma ckernel_init_sch_norm:
+  "((tc, s), x) \<in> Init_H \<Longrightarrow> ksSchedulerAction s = ResumeCurrentThread"
+  by (fastforce dest: Init_H_Init_A simp: Init_A_def state_relation_def)
 
-axiomatization where
-  ckernel_init_domain_time:
-  "((tc,s),x) \<in> Init_H \<Longrightarrow> ksDomainTime s \<noteq> 0"
+lemma ckernel_init_domain_time:
+  "((tc, s), x) \<in> Init_H \<Longrightarrow> ksDomainTime s \<noteq> 0"
+  by (fastforce dest: Init_H_Init_A simp: Init_A_def state_relation_def)
 
-axiomatization where
-  ckernel_init_domain_list:
-  "((tc,s),x) \<in> Init_H
-   \<Longrightarrow> length (ksDomSchedule s) > 0
-       \<and> (\<forall>(d,time) \<in> set (ksDomSchedule s). us_to_ticks (time * \<mu>s_in_ms) > 0)"
+lemma ckernel_init_mode:
+  "((tc, s'), m, e) \<in> Init_H \<Longrightarrow>
+   e = None \<and> (m = UserMode \<and> ct_running' s' \<or> m = IdleMode \<and> ct_idle' s')"
+  apply (frule ckernel_init_invs[THEN bspec])
+  apply (drule Init_H_Init_A)
+  apply (clarsimp simp: Init_A_def)
+  apply (auto intro: ct_running_cross ct_idle_cross)
+  done
+
+(* FIXME RT: port the example init state to MCS *)
 
 end

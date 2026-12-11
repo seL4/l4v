@@ -207,6 +207,22 @@ crunch tcbSchedDequeue, tcbSchedEnqueue, tcbReleaseRemove
   and obj_at'_sc[wp]: "\<lambda>s. Q (obj_at' (P :: sched_context \<Rightarrow> bool) p s)"
   (wp: crunch_wps)
 
+lemma ct_running_cross:
+  "\<lbrakk>(a,c) \<in> state_relation; ct_running a; pspace_aligned' c; pspace_distinct' c\<rbrakk> \<Longrightarrow> ct_running' c"
+  apply (clarsimp simp: ct_in_state_def ct_in_state'_def)
+  apply (frule st_tcb_at_coerce_concrete)
+     apply fastforce+
+  apply (clarsimp simp: state_relation_def)
+  done
+
+lemma ct_idle_cross:
+  "\<lbrakk>(a,c) \<in> state_relation; ct_idle a; pspace_aligned' c; pspace_distinct' c\<rbrakk> \<Longrightarrow> ct_idle' c"
+  apply (clarsimp simp: ct_in_state_def ct_in_state'_def)
+  apply (frule st_tcb_at_coerce_concrete)
+     apply fastforce+
+  apply (clarsimp simp: state_relation_def)
+  done
+
 lemma valid_objs_valid_tcbE':
   assumes "valid_objs' s"
           "tcb_at' t s"
@@ -860,7 +876,6 @@ end (* TcbAcc_R *)
 
 crunch threadSet
   for irq_states'[wp]: valid_irq_states'
-  and pspace_domain_valid[wp]: "pspace_domain_valid"
   and irqs_masked'[wp]: "irqs_masked'"
   (rule: irqs_masked_lift)
 
@@ -1578,7 +1593,6 @@ crunch setReprogramTimer, setReleaseQueue, setQueue, removeFromBitmap
   and typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
   and valid_irq_states'[wp]: valid_irq_states'
   and ksInterruptState[wp]: "\<lambda>s. P (ksInterruptState s)"
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
@@ -1609,7 +1623,6 @@ crunch tcbReleaseRemove, tcbReleaseEnqueue,
   and sc_at'_n[wp]: "\<lambda>s. P (sc_at'_n n p s)"
   and interrupt_state[wp]: "\<lambda>s. P (ksInterruptState s)"
   and valid_irq_state'[wp]: valid_irq_states'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
@@ -5201,7 +5214,6 @@ crunch setThreadState, setBoundNotification
 
 crunch setThreadState, setBoundNotification
   for ksMachine[wp]: "\<lambda>s. P (ksMachineState s)"
-  and pspace_domain_valid[wp]: "pspace_domain_valid"
   (simp: crunch_simps wp: crunch_wps)
 
 lemma (in TcbAcc_R_2) setThreadState_vms'[wp]:

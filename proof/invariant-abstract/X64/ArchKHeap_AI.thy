@@ -125,6 +125,9 @@ lemma pspace_in_kernel_window_atyp_lift_strong:
 lemma pspace_in_kernel_window_atyp_lift:
   assumes atyp_inv: "\<And>P p T. \<lbrace>\<lambda>s. P (typ_at T p s)\<rbrace> f \<lbrace>\<lambda>rv s. P (typ_at T p s)\<rbrace>"
   assumes arch_inv: "\<And>P. \<lbrace>\<lambda>s. P (arch_state s)\<rbrace> f \<lbrace>\<lambda>r s. P (arch_state s)\<rbrace>"
+  (* not needed on this architecture, generic interface *)
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (idle_thread s)\<rbrace>"
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (interrupt_irq_node s)\<rbrace>"
   shows      "\<lbrace>\<lambda>s. pspace_in_kernel_window s\<rbrace> f \<lbrace>\<lambda>rv s. pspace_in_kernel_window s\<rbrace>"
   by (rule pspace_in_kernel_window_atyp_lift_strong[OF atyp_inv arch_inv])
 
@@ -338,7 +341,7 @@ lemma set_object_valid_kernel_mappings[wp]:
      set_object ptr ko
    \<lbrace>\<lambda>rv. valid_kernel_mappings\<rbrace>"
   apply (wpsimp wp: set_object_wp)
-  apply (clarsimp simp: valid_kernel_mappings_def second_level_tables_def
+  apply (clarsimp simp: valid_kernel_mappings_def
                  elim!: ranE split: if_split_asm)
   apply fastforce
   done
@@ -381,6 +384,9 @@ lemma valid_global_objs_lift':
   assumes pdpts: "\<And>P. \<lbrace>\<lambda>s. P (x64_global_pdpts (arch_state s))\<rbrace> f \<lbrace>\<lambda>_ s. P (x64_global_pdpts (arch_state s))\<rbrace>"
   assumes pds: "\<And>P. \<lbrace>\<lambda>s. P (x64_global_pds (arch_state s))\<rbrace> f \<lbrace>\<lambda>_ s. P (x64_global_pds (arch_state s))\<rbrace>"
   assumes pts: "\<And>P. \<lbrace>\<lambda>s. P (x64_global_pts (arch_state s))\<rbrace> f \<lbrace>\<lambda>_ s. P (x64_global_pts (arch_state s))\<rbrace>"
+  assumes kvspace: "\<And>P. \<lbrace>\<lambda>s. P (x64_kernel_vspace (arch_state s))\<rbrace>
+                         f
+                         \<lbrace>\<lambda>_ s. P (x64_kernel_vspace (arch_state s))\<rbrace>"
   assumes obj: "\<And>p. \<lbrace>valid_vso_at p\<rbrace> f \<lbrace>\<lambda>rv. valid_vso_at p\<rbrace>"
   assumes ko: "\<And>ako p. \<lbrace>ko_at (ArchObj ako) p\<rbrace> f \<lbrace>\<lambda>_. ko_at (ArchObj ako) p\<rbrace>"
   assumes emp: "\<And>pd S.
@@ -388,14 +394,15 @@ lemma valid_global_objs_lift':
             \<and> obj_at (empty_table S) pd s\<rbrace>
                  f \<lbrace>\<lambda>rv. obj_at (empty_table S) pd\<rbrace>"
   shows "\<lbrace>\<lambda>s. valid_global_objs s \<and> (v \<longrightarrow> P s)\<rbrace> f \<lbrace>\<lambda>rv. valid_global_objs\<rbrace>"
-  unfolding valid_global_objs_def second_level_tables_def
+  unfolding valid_global_objs_def global_table_refs_def
   apply (rule hoare_pre)
+   apply (rule hoare_use_eq [where f="\<lambda>s. x64_kernel_vspace (arch_state s)", OF kvspace])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pts (arch_state s)", OF pts])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pds (arch_state s)", OF pds])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pdpts (arch_state s)", OF pdpts])
    apply (rule hoare_use_eq [where f="\<lambda>s. x64_global_pml4 (arch_state s)", OF pml4])
    apply (wp obj ko emp hoare_vcg_const_Ball_lift hoare_vcg_ex_lift)
-  apply (clarsimp simp: second_level_tables_def)
+  apply clarsimp
   done
 
 lemmas valid_global_objs_lift
@@ -412,45 +419,9 @@ context
 begin
 
 lemma valid_global_vspace_mappings_lift:
-    "\<lbrace>valid_global_vspace_mappings\<rbrace> f \<lbrace>\<lambda>rv. valid_global_vspace_mappings\<rbrace>"
-  proof -
-    have arch_obj_at_pres:
-      "\<And>r s t N P Q p. \<lbrakk> (r,t) \<in> fst (f s); P = Q \<rbrakk>
-        \<Longrightarrow> obj_at (vspace_obj_fun_lift P N) p s = obj_at (vspace_obj_fun_lift Q N) p t"
-      apply safe
-       apply (erule use_valid[OF _ aobj_at[where P="\<lambda>x. x"]]; simp)
-      apply (rule classical;
-             drule use_valid[OF _ aobj_at[where P="\<lambda>x. \<not>x", OF vspace_obj_pred_fun_lift_id]])
-      by auto
-    show ?thesis
-      apply (simp only: valid_global_vspace_mappings_def valid_pml4_kernel_mappings_def)
-      apply (rule hoare_lift_Pf[where f="arch_state", OF _ arch])
-      apply (rule_tac f="valid_pml4_kernel_mappings_arch (x64_kernel_vspace x)" in hoare_lift_Pf)
-       apply (rule aobj_at; simp)
-      apply (simp only: valid_pml4_kernel_mappings_arch_def valid_pml4e_kernel_mappings_def)
-      apply (clarsimp simp: valid_def)
-      apply (erule_tac P=P in rsubst; rule ext)
-      apply (clarsimp intro!: iff_allI split: arch_kernel_obj.splits)
-      apply (rename_tac pml4 i)
-      apply (case_tac "pml4 i"; simp)
-      apply (simp only: valid_pdpt_kernel_mappings_def)
-      apply (rule arch_obj_at_pres; simp; rule ext)
-      apply (clarsimp simp: valid_pdpte_kernel_mappings_def
-                     split: kernel_object.splits arch_kernel_obj.splits
-                    intro!: iff_allI)
-      apply (rename_tac pdpt j)
-      apply (case_tac "pdpt j"; simp)
-      apply (simp only: valid_pd_kernel_mappings_def)
-      apply (rule arch_obj_at_pres; simp; rule ext)
-      apply (clarsimp simp: valid_pde_kernel_mappings_def
-                     split: kernel_object.splits arch_kernel_obj.splits
-                    intro!: iff_allI)
-      apply (rename_tac pd k)
-      apply (case_tac "pd k"; simp)
-      apply (simp only: valid_pt_kernel_mappings_def)
-      apply (rule arch_obj_at_pres; simp)
-      done
-  qed
+  "f \<lbrace>valid_global_vspace_mappings\<rbrace>"
+  unfolding valid_global_vspace_mappings_def
+  by wp
 
 lemma valid_arch_caps_lift_weak:
     "(\<And>P. \<lbrace>\<lambda>s. P (caps_of_state s)\<rbrace> f \<lbrace>\<lambda>_ s. P (caps_of_state s)\<rbrace>) \<Longrightarrow>
@@ -669,118 +640,12 @@ lemma set_object_equal_mappings:
   apply (simp split: if_split_asm)
   done
 
-context begin
-
-(* The first premise is intended to match conjuncts within valid_global_objs.
-   In that case, c will be a composition of kernel object constructors,
-   so that the injectivity assumption can be discharged automatically by clarsimp.
-   Peels of the quantifiers, exposing P for a known VM table t. *)
-private lemma global_table_atE:
-  "\<lbrakk> \<forall>p \<in> ps. \<exists>t. h p = c t \<and> P t; p \<in> ps; h p = c t; \<forall>t t'. c t = c t' \<longrightarrow> t = t';
-      P t \<Longrightarrow> R \<rbrakk> \<Longrightarrow> R"
-  by (drule bspec[where x=p]; clarsimp; blast)
-
-(* The property exposed by global_table_atE includes a component quantified over
-   all table entries. Look for a known entry in the assumptions, and specialise. *)
-private method valid_global_objs_specialise_entry =
-  (erule (2) global_table_atE; clarsimp?;
-   match premises in E: "t i = e" for t and i::"9 word" and e \<Rightarrow>
-    \<open>match premises in H[thin]: "\<forall>i. P (t i)" for P \<Rightarrow> \<open>insert spec[where x=i, OF H]\<close>\<close>;
-   clarsimp?)
-
-(* The PML4 part of valid_global_objs is a bit different,
-   so handle that separately. *)
-private lemma pml4e_ref_all_impE:
-  "\<lbrakk> \<forall>i. (\<forall>p. pml4e_ref (pm i) = Some p \<longrightarrow> P p) \<and> Q i; pm i = PDPointerTablePML4E p a r;
-      P (ptrFromPAddr p) \<Longrightarrow> R \<rbrakk> \<Longrightarrow> R"
-  by (drule spec[where x=i]; simp add: pml4e_ref_def)
-
-private method valid_global_obs_try_specialise_entries =
-  (erule (1) pml4e_ref_all_impE; valid_global_objs_specialise_entry+; fail)?
-
 lemma ko_at_def2: "ko_at ko p s \<equiv> (kheap s p = Some ko)"
   by (simp add: obj_at_def)
 
-private lemmas mappings_defs' =
-  valid_pml4_kernel_mappings_def valid_pdpt_kernel_mappings_def
-  valid_pd_kernel_mappings_def valid_pt_kernel_mappings_def
-
-private lemmas mappings_defs = mappings_defs'[simplified vspace_obj_fun_lift_def, simplified]
-
-private method valid_global_vspace_mappings uses pres =
-  (simp only: mappings_defs split: kernel_object.split_asm arch_kernel_obj.split_asm;
-   rule conjI[OF pres[simplified ko_at_def2]];
-   clarsimp simp: valid_global_objs_def obj_at_def empty_table_def pdpte_ref_def pde_ref_def
-                  second_level_tables_def;
-   valid_global_obs_try_specialise_entries)
-
-lemma valid_global_vspace_mappings_pres:
-  fixes s :: "'z::state_ext state" and s' :: "'z::state_ext state"
-  assumes global_vspace_mappings_init:
-    "valid_global_vspace_mappings s"
-  assumes global_pml4_pres:
-    "\<And>pm. ko_at (ArchObj (PageMapL4 pm)) (x64_global_pml4 (arch_state s)) s
-            \<Longrightarrow> ko_at (ArchObj (PageMapL4 pm)) (x64_global_pml4 (arch_state s)) s'"
-  assumes global_pts_pres:
-    "\<And>pt p. \<lbrakk> ko_at (ArchObj (PageTable pt)) p s;
-               valid_global_objs s \<Longrightarrow> p \<in> set (x64_global_pts (arch_state s)) \<rbrakk>
-            \<Longrightarrow> ko_at (ArchObj (PageTable pt)) p s'"
-  assumes global_pdpts_pres:
-    "\<And>pdpt p. \<lbrakk>ko_at (ArchObj (PDPointerTable pdpt)) p s;
-                 valid_global_objs s \<Longrightarrow> p \<in> set (x64_global_pdpts (arch_state s)) \<rbrakk>
-            \<Longrightarrow> ko_at (ArchObj (PDPointerTable pdpt)) p s'"
-  assumes global_pds_pres:
-    "\<And>pd p. \<lbrakk>ko_at (ArchObj (PageDirectory pd)) p s;
-               valid_global_objs s \<Longrightarrow> p \<in> set (x64_global_pds (arch_state s)) \<rbrakk>
-            \<Longrightarrow> ko_at (ArchObj (PageDirectory pd)) p s'"
-  assumes state_pres[simp]:
-    "x64_global_pml4 (arch_state s') = x64_global_pml4 (arch_state s)"
-    "x64_kernel_vspace (arch_state s') = x64_kernel_vspace (arch_state s)"
-  shows
-    "valid_global_vspace_mappings s'"
-  apply (insert global_vspace_mappings_init)
-  apply (clarsimp simp: valid_global_vspace_mappings_def obj_at_def)
-  apply (rename_tac pm_ko)
-  apply (rule_tac x=pm_ko in exI)
-  apply (valid_global_vspace_mappings pres: global_pml4_pres)
-  apply (rename_tac pm i)
-  apply (drule_tac x=i in spec)
-  apply (clarsimp simp: valid_pml4e_kernel_mappings_def obj_at_def split: pml4e.splits)
-  apply (rename_tac pdpt_ref pdpt_attr pdpt_perms pdpt_ko)
-  apply (rule_tac x=pdpt_ko in exI)
-  apply (valid_global_vspace_mappings pres: global_pdpts_pres)
-  apply (rename_tac pdpt j)
-  apply (drule_tac x=j in spec)
-  apply (clarsimp simp: valid_pdpte_kernel_mappings_def obj_at_def split: pdpte.splits)
-  apply (rename_tac pd_ref pd_attr pd_perms pd_ko)
-  apply (rule_tac x=pd_ko in exI)
-  apply (valid_global_vspace_mappings pres: global_pds_pres)
-  apply (rename_tac pd k)
-  apply (drule_tac x=k in spec)
-  apply (clarsimp simp: valid_pde_kernel_mappings_def obj_at_def split: pde.splits)
-  apply (rename_tac pt_ref pt_attr pt_perms pt_ko)
-  apply (rule_tac x=pt_ko in exI)
-  apply (valid_global_vspace_mappings pres: global_pts_pres)
-  done
-
-end
-
 lemma valid_global_vspace_mappings_arch_update[simp]:
-  "x64_global_pml4 (f (arch_state s)) = x64_global_pml4 (arch_state s)
-   \<and> x64_kernel_vspace (f (arch_state s)) = x64_kernel_vspace (arch_state s)
-     \<Longrightarrow> valid_global_vspace_mappings (arch_state_update f s) = valid_global_vspace_mappings s"
+  "valid_global_vspace_mappings (f s) = valid_global_vspace_mappings s"
   by (simp add: valid_global_vspace_mappings_def)
-
-lemma set_object_global_vspace_mappings:
-  "\<lbrace>valid_global_vspace_mappings
-            and (\<lambda>s. (page_map_l4_at p s \<or> pd_pointer_table_at p s \<or> page_directory_at p s \<or> page_table_at p s)
-                       \<longrightarrow> valid_global_objs s \<and> p \<notin> global_refs s)\<rbrace>
-     set_object p ko
-   \<lbrace>\<lambda>rv. valid_global_vspace_mappings\<rbrace>"
-  apply (wpsimp wp: set_object_wp)
-  apply (erule valid_global_vspace_mappings_pres)
-       apply (clarsimp simp: obj_at_def a_type_def global_refs_def)+
-  done
 
 lemma valid_table_caps_ptD:
   "\<lbrakk> (caps_of_state s) p = Some (ArchObjectCap (arch_cap.PageTableCap p' None));

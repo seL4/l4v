@@ -4682,7 +4682,7 @@ lemma invokeVCPUInjectIRQ_ccorres:
   notes Collect_const[simp del]
   shows
   "ccorres (K (K \<bottom>) \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-       (invs' and vcpu_at' vcpuptr and K (idx < 64))
+       (invs' and vcpu_at' vcpuptr and K (idx < max_armKSGICVCPUNumListRegs))
        (UNIV \<inter> \<lbrace>\<acute>vcpu = Ptr vcpuptr \<rbrace>
              \<inter> \<lbrace>\<acute>index = of_nat idx \<rbrace>
              \<inter> \<lbrace> virq_to_H \<acute>virq = virq \<rbrace>)
@@ -4717,7 +4717,7 @@ lemma invokeVCPUInjectIRQ_ccorres:
      apply (rule ccorres_from_vcg_throws[where P=\<top> and P'=UNIV])
      apply (rule allI, rule conseqPre, vcg, clarsimp simp: return_def)
     apply wpsimp+
-  apply (clarsimp simp: unat_of_nat_eq word_of_nat_less)
+  apply (clarsimp simp: unat_of_nat_eq word_of_nat_less max_armKSGICVCPUNumListRegs_def)
   done
 
 (* Note: only works for virqEOIIRQEN = 1 because that is the only type we are using *)

@@ -18,13 +18,12 @@ import SEL4.Object.Structures.AARCH64
 
 import Data.Array
 
--- ArmVSpaceKernelELFWindow currently still unused in those kernel mappings, but
--- planned for kernel image clone and mapping kernel ELF with different
--- permissions.
+-- ArmVSpaceKernelELFWindow contains global objects such as armKSGlobalUserVSpace.
 data ArmVSpaceRegionUse
     = ArmVSpaceUserRegion
     | ArmVSpaceInvalidRegion
     | ArmVSpaceKernelWindow
+    | ArmVSpaceKernelELFWindow
     | ArmVSpaceDeviceWindow
 
 

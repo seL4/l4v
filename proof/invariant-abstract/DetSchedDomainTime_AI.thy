@@ -5,7 +5,9 @@
  *)
 
 theory DetSchedDomainTime_AI
-imports ArchDetSchedAux_AI
+imports
+  ArchDetSchedAux_AI
+  DetSchedDefs_AI
 begin
 
 text \<open>
@@ -13,31 +15,6 @@ text \<open>
   as well as ensuring preserving that the domain time is never zero at kernel exit (if there is
   more than one domain).
 \<close>
-
-(* Note: domains in the domain list should also be \<le> maxDomain, but this is not needed right now *)
-definition valid_domain_list_2 :: "nat \<Rightarrow> nat \<Rightarrow> (domain \<times> domain_duration) list \<Rightarrow> bool" where
-  "valid_domain_list_2 start index dlist \<equiv>
-     \<comment> \<open>We need at least two entries in the schedule: One active entry and the reserved domain end
-         marker at the end. Technically this is redundant with the last conjunct in this predicate,
-         but it is convenient to have it spelled out.\<close>
-     1 < length dlist \<and>
-     \<comment> \<open>Time can only be 0 in the end marker.\<close>
-     (\<forall>(d,time) \<in> set dlist. time = 0 \<longrightarrow> d = 0) \<and>
-     start < length dlist \<and>
-     \<comment> \<open>The start must always be a non-end-marker so that the schedule can make progress.\<close>
-     dlist ! start \<noteq> (0,0) \<and>
-     \<comment> \<open>The last entry in the schedule is reserved to always be an end marker.\<close>
-     dlist ! (length dlist - 1) = (0,0) \<and>
-     \<comment> \<open>The current index never gets to the final end marker.\<close>
-     index < length dlist - 1"
-
-abbreviation
-  valid_domain_list :: "'z state \<Rightarrow> bool"
-where
-  "valid_domain_list \<equiv>
-     \<lambda>s. valid_domain_list_2 (domain_start_index s) (domain_index s) (domain_list s)"
-
-lemmas valid_domain_list_def = valid_domain_list_2_def
 
 lemma valid_domain_list_lift:
   assumes "\<And>P. f \<lbrace>\<lambda>s. P (domain_list s)\<rbrace>"

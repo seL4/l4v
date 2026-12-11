@@ -820,6 +820,20 @@ lemma ccorres_Call:
   apply simp
   done
 
+lemma exec_handlers_Call_body:
+  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>h \<langle>Call f # hs, s\<rangle> \<Rightarrow> (n, t); \<Gamma> f = Some bdy \<rbrakk> \<Longrightarrow> \<Gamma> \<turnstile>\<^sub>h \<langle>bdy # hs, s\<rangle> \<Rightarrow> (n, t)"
+  by (erule exec_handlers.cases; clarsimp)
+     (auto elim!: exec_Normal_elim_cases intro: exec_handlers.intros)
+
+(* For exiting functions. These don't have TRY/CATCH around the body, which means exception
+   handling happens later in `hs`, not in the Call rule. *)
+lemma ccorres_Call_noreturn:
+  assumes ge: "\<Gamma> f = Some bdy"
+  and    cul: "ccorres_underlying sr \<Gamma> r xf arrel axf P P' hs a bdy"
+  shows "ccorres_underlying sr \<Gamma> r xf arrel axf P P' hs a (Call f)"
+  using cul unfolding ccorres_underlying_def
+  by (fastforce dest: exec_handlers_Call_body[where \<Gamma>=\<Gamma> and f=f, rotated, OF ge])
+
 lemma ccorres_call:
   assumes  cul: "ccorres_underlying sr \<Gamma> r xf' rrel xf' P (i ` P') [] a (Call f)"
   and      gsr: "\<And>a b x s t. (x, t) \<in> sr \<Longrightarrow> (x, g a b (clean s t)) \<in> sr"

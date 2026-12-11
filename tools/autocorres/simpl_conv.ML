@@ -159,6 +159,17 @@ fun simpl_conv'
           prove_term [] @{thm L1corres_guarded_spec}
             (fn _ => mk_l1 @{term "L1_spec"} [s])
 
+      (* For functions with external semantics, use only the modifies spec. *)
+      | (Const (@{const_name extern_spec_body}, _) $ m $ _) =>
+          let
+            val state_T = #state_type prog_info
+            val rel = HOLogic.Collect_const (HOLogic.mk_prodT (state_T, state_T))
+                      $ HOLogic.mk_case_prod m
+          in
+            prove_term [] @{thm L1corres_extern_spec}
+              (fn _ => mk_l1 @{term "L1_spec"} [rel])
+          end
+
       (*
        * "call": This is primarily what is output by the C parser. We
        * accept input terms of the form:
@@ -293,9 +304,10 @@ end
 fun get_simpl_body ctxt simpl_defs fn_name =
 let
   (* Find the definition of the given function. *)
-  val simpl_thm = #definition (Utils.the' ("SimplConv.get_simpl_body: no such function: " ^ fn_name)
-                                 (Symtab.lookup simpl_defs fn_name))
+  val simpl_def = Utils.the' ("SimplConv.get_simpl_body: no such function: " ^ fn_name)
+                             (Symtab.lookup simpl_defs fn_name)
       handle ERROR _ => raise FunctionNotFound fn_name;
+  val simpl_thm = #definition simpl_def;
 
   (* Unfold terms in the body which we don't want to deal with. *)
   val unfolded_simpl_thm =
@@ -307,13 +319,17 @@ let
 
   (*
    * Get the implementation definition for this function. These rules are of
-   * the form "Gamma foo_'proc = Some foo_body".
+   * the form "Gamma foo_'proc = Some foo_body". Return NONE for invented
+   * function bodies, so that they are translated as `fail` later.
    *)
   val impl_thm =
-    Proof_Context.get_thm ctxt (fn_name ^ "_impl")
-    |> Local_Defs.unfold ctxt [unfolded_simpl_thm]
-    |> SOME
-    handle (ERROR _) => NONE
+    if #invented_body simpl_def
+    then NONE
+    else
+      Proof_Context.get_thm ctxt (fn_name ^ "_impl")
+      |> Local_Defs.unfold ctxt [unfolded_simpl_thm]
+      |> SOME
+      handle (ERROR _) => NONE
 in
   (unfolded_simpl_term, unfolded_simpl_thm, impl_thm)
 end

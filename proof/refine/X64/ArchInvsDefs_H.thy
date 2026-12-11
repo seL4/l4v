@@ -267,7 +267,7 @@ definition valid_ioapic_2 :: "machine_word \<Rightarrow> (machine_word \<Rightar
     num_ioapics \<le> of_nat Kernel_Config.maxNumIOAPIC \<and>
     (\<forall>ioapic < num_ioapics. 0 < ioapic_nirqs ioapic) \<and>
     (\<forall>ioapic < num_ioapics. ioapic_nirqs ioapic \<le> ucast ioapicIRQLines) \<and>
-    (\<forall>ioapic > of_nat Kernel_Config.maxNumIOAPIC. ioapic_nirqs ioapic = 0)"
+    (\<forall>ioapic \<ge> of_nat Kernel_Config.maxNumIOAPIC. ioapic_nirqs ioapic = 0)"
 
 abbreviation valid_ioapic where
   "valid_ioapic s \<equiv>

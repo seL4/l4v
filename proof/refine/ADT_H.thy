@@ -9,7 +9,9 @@
 chapter \<open>Abstract datatype for the executable specification\<close>
 
 theory ADT_H
-  imports ArchSyscall_R
+  imports
+    ArchSyscall_R
+    AInvs.ADT_AI
 begin
 
 (* FIXME: many of the naming conventions in this file are wrong. Definitions should start with
@@ -26,25 +28,18 @@ text \<open>
   It is based on the abstract specification because we chose
   to base the refinement's observable state on the abstract state.\<close>
 
-consts
-  initEntry :: machine_word
-  initFrames :: "machine_word list"
-  initOffset :: machine_word
-  initKernelFrames :: "machine_word list"
-  initBootFrames :: "machine_word list"
-  initDataStart :: machine_word
-
 text \<open>
   The construction of the abstract data type
   for the executable specification largely follows
   the one for the abstract specification.\<close>
+
+(* Kernel initialisation is not modelled at this level. As in the abstract
+   specification, the initial states are the set of states that satisfy the
+   properties we need for refinement. Theory KernelInit_R shows that Init_H is
+   not empty. *)
 definition Init_H :: "kernel_state global_state set" where
-  "Init_H \<equiv>
-    ({empty_context} \<times> snd `
-       fst (initKernel (VPtr initEntry) (PPtr initOffset) (map PPtr initFrames)
-                       (map PPtr initKernelFrames) initBootFrames
-                       (newKernelState initDataStart))) \<times>
-     {UserMode} \<times> {None}"
+  "Init_H \<equiv> {((tc, s), m, e) |tc s m e. invs' s \<and> vs_valid_duplicates' (ksPSpace s)} \<inter>
+            lift_state_relation state_relation `` Init_A"
 
 definition
   "user_mem' s \<equiv> \<lambda>p.

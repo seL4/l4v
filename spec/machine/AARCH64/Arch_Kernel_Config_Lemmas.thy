@@ -129,6 +129,42 @@ lemma cacheLineBits_sanity:
   "cacheLineBits \<in> {2..12}"
   by (simp add: cacheLineBits_def Kernel_Config.CONFIG_L1_CACHE_LINE_SIZE_BITS_def)
 
+
+(* physBase conditions *)
+
+(* All addresses in the kernel ELF window must translate to valid physical addresses of the
+   platform. *)
+lemma kernelELFWindow_addrFromKPPtr:
+  "\<lbrakk> kernelELFBase \<le> p; p < kdevBase \<rbrakk> \<Longrightarrow>
+   addrFromKPPtr p \<le> mask pa_bits"
+  unfolding addrFromKPPtr_def kernelELFBaseOffset_def kernelELFBase_def kernelELFPAddrBase_def
+            kdevBase_def pa_bits_def
+  by (simp add: Kernel_Config.physBase_def mask_def split: if_split)
+     unat_arith
+
+
+(* Root CNode size conditions *)
+
+(* 7 = seL4_PageBits - seL4_SlotBits, but these names are not defined yet. The C code requires
+   the root CNode to take up at least one page. *)
+definition min_root_cnode_size :: nat where
+  "min_root_cnode_size \<equiv> 7"
+
+(* compile_assert root_cnode_size_valid in C *)
+lemma CONFIG_ROOT_CNODE_SIZE_BITS_ge_page:
+  "min_root_cnode_size \<le> CONFIG_ROOT_CNODE_SIZE_BITS"
+  by (simp add: min_root_cnode_size_def Kernel_Config.CONFIG_ROOT_CNODE_SIZE_BITS_def)
+
+(* The initial caps fit into the minimum initial CNode size *)
+lemma seL4_NumInitialCaps_le_page:
+  "seL4_NumInitialCaps \<le> 2 ^ min_root_cnode_size"
+  by (simp add: seL4_NumInitialCaps_def min_root_cnode_size_def)
+
+lemma seL4_NumInitialCaps_le_root_cnode_size:
+  "seL4_NumInitialCaps \<le> 2 ^ CONFIG_ROOT_CNODE_SIZE_BITS"
+  by (rule order_trans, rule seL4_NumInitialCaps_le_page)
+     (simp add: CONFIG_ROOT_CNODE_SIZE_BITS_ge_page)
+
 end
 
 end

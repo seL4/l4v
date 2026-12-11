@@ -1113,7 +1113,7 @@ lemma simpl_to_graph_call_next_step:
         \<and> (\<forall>k < steps. \<forall>st'. ([(nn', gst', p)], st') \<in> exec_graph_step GGamma ^^ k
         \<longrightarrow> continuing st')) I"
   and rel: "graph_fun_refines SGamma GGamma I inputs proc outputs p'"
-  and modifies: "(\<forall>\<sigma>. SGamma \<turnstile>\<^bsub>/UNIV\<^esub> {\<sigma>} com.Call proc (Q \<sigma>)) \<or> (Q = (\<lambda>_. UNIV))"
+  and modifies: "(\<forall>\<sigma>. SGamma \<turnstile>\<^bsub>/UNIV\<^esub> {\<sigma>} com.Call proc (Q \<sigma>),(A \<sigma>)) \<or> (Q = (\<lambda>_. UNIV))"
   and init: "eq_impl nn eqs (\<lambda>gst sst. initf sst \<in> I
             \<and> map (\<lambda>i. i gst) args = map (\<lambda>i. i (initf sst)) inputs) (I \<inter> P)"
   and ret: "eq_impl nn eqs (\<lambda>gst sst. (\<forall>sst' vs. map (\<lambda>i. i sst') outputs = vs

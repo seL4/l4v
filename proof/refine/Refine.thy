@@ -43,32 +43,6 @@ locale Refine =
      \<lbrace>ct_in_state activatable and (\<lambda>s. P (scheduler_action s))\<rbrace>
      arch_activate_idle_thread t
      \<lbrace>\<lambda>rs s. P (scheduler_action (s::det_state))\<rbrace>"
-  assumes valid_list_init[simp]:
-    "valid_list (init_A_st :: det_state)"
-  assumes sched_act_init[simp]:
-    "scheduler_action (init_A_st :: det_state) = resume_cur_thread"
-  (* sched_act_init being in the simpset automatically expands this to a no-longer-abbreviated
-     valid_sched_2 term we don't want to type out, but it's still used to simplify the proofs *)
-  assumes valid_sched_init[simplified, simp]:
-    "valid_sched (init_A_st :: det_state)"
-  assumes valid_domain_list_init[simp]:
-    "valid_domain_list (init_A_st :: det_state)"
-  assumes valid_domain_time_init[simp]:
-    "0 < domain_time (init_A_st :: det_state)"
-  assumes cur_sc_active_init[simp]:
-    "cur_sc_active (init_A_st :: det_state)"
-  assumes ct_not_in_release_q_init[simp]:
-    "ct_not_in_release_q (init_A_st :: det_state)"
-  assumes valid_machine_time_init[simp]:
-    "valid_machine_time (init_A_st :: det_state)"
-  assumes current_time_bounded_init[simp]:
-    "current_time_bounded (init_A_st :: det_state)"
-  assumes consumed_time_bounded_init[simp]:
-    "consumed_time_bounded (init_A_st :: det_state)"
-  assumes cur_sc_offset_ready_init[simp]:
-    "cur_sc_offset_ready (consumed_time (init_A_st :: det_state)) (init_A_st :: det_state)"
-  assumes cur_sc_offset_sufficient_init[simp]:
-    "cur_sc_offset_sufficient (consumed_time (init_A_st :: det_state)) (init_A_st :: det_state)"
   assumes fastpathKernelAssertions_cross:
     "\<And>s s'. \<lbrakk>(s,s') \<in> state_relation; invs s; valid_arch_state' s'\<rbrakk> \<Longrightarrow> fastpathKernelAssertions s'"
   assumes callKernel_valid_duplicates':
@@ -313,8 +287,6 @@ lemma do_user_op_invs2:
          | fastforce)+
   done
 
-lemmas ext_init_def = ext_init_det_ext_ext_def ext_init_unit_def
-
 lemma check_active_irq_invs:
   "check_active_irq \<lbrace>\<lambda>s. mcs_invs s \<and> (ct_running s \<or> ct_idle s)\<rbrace>"
   by (wpsimp simp: check_active_irq_def ct_in_state_def)
@@ -326,14 +298,11 @@ lemma check_active_irq_invs_just_running:
 lemma check_active_irq_invs_just_idle:
   "check_active_irq \<lbrace>\<lambda>s. mcs_invs s \<and> ct_idle s\<rbrace>"
   by (wpsimp simp: check_active_irq_def ct_in_state_def)
-
 lemma (in Refine) akernel_invariant:
   "ADT_A uop \<Turnstile> full_invs"
   unfolding full_invs_def
   apply (rule invariantI)
-   apply (clarsimp simp: ADT_A_def subset_iff)
-   apply (frule bspec[OF akernel_init_invs])
-   apply (simp add: Let_def Init_A_def ext_init_def)
+   apply (fastforce simp: ADT_A_def Init_A_def)
   apply (clarsimp simp: ADT_A_def global_automaton_def)
   apply (rename_tac tc' s' mode' e' tc s mode e)
   apply (elim disjE)
@@ -582,22 +551,6 @@ lemma resume_cur_thread_cross:
   "\<lbrakk>(a, c) \<in> state_relation; scheduler_action a = resume_cur_thread\<rbrakk>
    \<Longrightarrow> ksSchedulerAction c = ResumeCurrentThread"
   by (case_tac "scheduler_action a", simp_all add: state_relation_def)
-
-lemma ct_running_cross:
-  "\<lbrakk>(a,c) \<in> state_relation; ct_running a; pspace_aligned' c; pspace_distinct' c\<rbrakk> \<Longrightarrow> ct_running' c"
-  apply (clarsimp simp: ct_in_state_def ct_in_state'_def)
-  apply (frule st_tcb_at_coerce_concrete)
-     apply fastforce+
-  apply (clarsimp simp: state_relation_def)
-  done
-
-lemma ct_idle_cross:
-  "\<lbrakk>(a,c) \<in> state_relation; ct_idle a; pspace_aligned' c; pspace_distinct' c\<rbrakk> \<Longrightarrow> ct_idle' c"
-  apply (clarsimp simp: ct_in_state_def ct_in_state'_def)
-  apply (frule st_tcb_at_coerce_concrete)
-     apply fastforce+
-  apply (clarsimp simp: state_relation_def)
-  done
 
 lemma ct_running_or_idle_cross:
   "\<lbrakk>(a, c) \<in> state_relation; ct_running a \<or> ct_idle a; pspace_aligned' c; pspace_distinct' c\<rbrakk>
@@ -1024,11 +977,10 @@ lemma ckernel_invariant:
    apply (insert ckernel_init_invs)[1]
    apply clarsimp
    apply (frule ckernel_init_sch_norm)
-   apply (frule ckernel_init_ctr)
+   apply (frule ckernel_init_mode)
    apply (frule ckernel_init_domain_time)
-   apply (frule ckernel_init_domain_list)
    apply (clarsimp simp: ex_abs_def)
-   apply (fastforce simp: Init_H_def)
+   apply fastforce
   apply (clarsimp simp: ADT_A_def ADT_H_def global_automaton_def)
   apply (erule_tac P="a \<and> (\<exists>x. b x)" for a b in disjE)
    apply (clarsimp simp: ex_abs_def kernel_call_H_def)

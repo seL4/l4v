@@ -45,7 +45,6 @@ EXCLUDE["ARM"]=[
     "Access",
     "AutoCorres",
     "BaseRefine",
-    "CamkesGlueSpec",
     "Concurrency",
     "DBaseRefine",
     "DSpec",
@@ -65,7 +64,6 @@ EXCLUDE["ARM"]=[
 EXCLUDE["X64"]=[
     "Access",
     "AutoCorresSEL4",
-    "CamkesGlueProofs",
     "DBaseRefine",
     "DSpec",
     "SimplExportAndRefine",
@@ -75,7 +73,6 @@ EXCLUDE["X64"]=[
 EXCLUDE["RISCV64"]=[
     "Access",
     "AutoCorres",
-    "CamkesGlueSpec",
     "Concurrency",
     "DBaseRefine",
     "DSpec",
@@ -99,7 +96,6 @@ EXCLUDE["AARCH64"]=[
 
     # Tools and unrelated content, removed for development
     "AutoCorres",
-    "CamkesGlueSpec",
     "Concurrency",
     "EVTutorial",
     "TakeGrant",
@@ -110,7 +106,6 @@ EXCLUDE["AARCH64"]=[
     "DBaseRefine",
     "DSpec",
     "SysInit",
-    "CamkesGlueProofs",
     "AsmRefine",
     "SimplExportAndRefine"
 ]

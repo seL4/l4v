@@ -356,7 +356,7 @@ lemma vspace_objs':
 
 lemma global_objs':
   "valid_global_objs s \<Longrightarrow> valid_global_objs s'"
-  apply (clarsimp simp: valid_global_objs_def valid_ao_at_def second_level_tables_def)
+  apply (clarsimp simp: valid_global_objs_def valid_ao_at_def global_table_refs_def)
   apply (auto simp: s'_def)
   done
 
@@ -377,7 +377,7 @@ lemma valid_vs_lookup':
 lemma valid_table_caps':
   "\<lbrakk> valid_table_caps s \<rbrakk>
         \<Longrightarrow> valid_table_caps s'"
-  apply (simp add: valid_table_caps_def caps_of_state_s' second_level_tables_def)
+  apply (simp add: valid_table_caps_def caps_of_state_s')
   apply (simp add: s'_def)
   done
 
@@ -484,7 +484,7 @@ lemma retype_region_no_cap_to_obj:
 lemma valid_table_caps_asid_upd [iff]:
   "valid_table_caps (s\<lparr>arch_state := (x64_asid_table_update f (arch_state s))\<rparr>) =
    valid_table_caps s"
-  by (simp add: valid_table_caps_def second_level_tables_def)
+  by (simp add: valid_table_caps_def)
 
 
 lemma vs_asid_ref_upd:
@@ -1207,7 +1207,7 @@ lemma valid_global_pdsD2:
   done
 
 lemma valid_global_pdptsD2:
-  "\<lbrakk>r \<in> set (x64_global_pdpts (arch_state s)); valid_global_pdpts s\<rbrakk>
+  "\<lbrakk>r \<in> set (second_level_tables (arch_state s)); valid_global_pdpts s\<rbrakk>
    \<Longrightarrow> \<exists>pdpt. ko_at (ArchObj (PDPointerTable pdpt)) r s"
   apply (clarsimp simp: valid_global_pdpts_def)
   apply (drule (1) bspec)
@@ -1257,12 +1257,12 @@ lemma create_mapping_entries_same_refs:
    apply (all \<open>frule (1) is_aligned_pd; clarsimp simp: pd_shifting\<close>)
    apply (all \<open>frule (2) vs_lookup_step[OF _ vs_lookup1I[OF _ vs_refs_get_pdpt_index refl]]\<close>)
    prefer 2 subgoal by (ref_is_unique; clarsimp dest!: valid_global_pdptsD2
-                                                 simp: obj_at_def second_level_tables_def)
+                                                 simp: obj_at_def)
   apply (frule (2) valid_vspace_objsD[where ao="PageDirectory t" for t, rotated]; clarsimp)
   apply (drule spec[of _ "ucast (get_pd_index vaddr)"]; clarsimp)
   apply (frule (1) is_aligned_pt; clarsimp simp: pt_shifting)
   apply (frule (2) vs_lookup_step[OF _ vs_lookup1I[OF _ vs_refs_get_pd_index refl]])
-  by (ref_is_unique; clarsimp dest!: valid_global_pdptsD2 simp: obj_at_def second_level_tables_def)
+  by (ref_is_unique; clarsimp dest!: valid_global_pdptsD2 simp: obj_at_def)
 
 end
 

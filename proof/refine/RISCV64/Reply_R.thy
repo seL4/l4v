@@ -93,7 +93,6 @@ crunch replyUnlink
   and valid_irq_handlers'[wp]: valid_irq_handlers'
   and valid_irq_states'[wp]: valid_irq_states'
   and irqs_masked'[wp]: irqs_masked'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and gsUntypedZeroRanges[wp]: "\<lambda>s. P (gsUntypedZeroRanges s)"
   and ksArchState[wp]: "\<lambda>s. P (ksArchState s)"
   and gsMaxObjectSize[wp]: "\<lambda>s. P (gsMaxObjectSize s)"
@@ -199,7 +198,6 @@ crunch replyRemoveTCB
   and typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
   and sc_at'_n[wp]: "\<lambda>s. P (sc_at'_n T p s)"
   and vms'[wp]: "valid_machine_state'"
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and valid_mdb'[wp]: valid_mdb'
   and pspace_in_kernel_mappings'[wp]: pspace_in_kernel_mappings'
   and tcbInReleaseQueue[wp]: "\<lambda>s. P (tcbInReleaseQueue |< tcbs_of' s)"
@@ -220,7 +218,6 @@ crunch replyPush, replyPop, breakReplyChainAt
   and valid_irq_states'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
   and irqs_masked'[wp]: irqs_masked'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and valid_dom_schedule'[wp]: valid_dom_schedule'
   and no_0_obj'[wp]: no_0_obj'

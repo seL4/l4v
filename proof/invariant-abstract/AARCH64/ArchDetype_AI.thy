@@ -516,8 +516,16 @@ lemma pspace_in_kernel_window_detype[detype_invs_proofs]:
 proof -
   have "pspace_in_kernel_window s"
     using invs by (simp add: invs_def valid_state_def)
-  thus ?thesis
-    by (simp add: pspace_in_kernel_window_def)
+  moreover
+  have "global_refs (detype (untyped_range cap) s) = global_refs s"
+    by (simp add: global_refs_def detype_def)
+  moreover
+  have "dom (kheap (detype (untyped_range cap) s)) \<subseteq> dom (kheap s)"
+    by (auto simp: detype_def split: if_split_asm)
+  ultimately
+  show ?thesis
+    unfolding pspace_in_kernel_window_def
+    by auto
 qed
 
 lemma in_user_frame_eq:

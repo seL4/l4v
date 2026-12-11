@@ -874,7 +874,16 @@ fun reduce_set_mem ctxt x S = let
 
 fun is_spec_body_const @{const_name Spec} = true
   | is_spec_body_const @{const_name guarded_spec_body} = true
+  | is_spec_body_const @{const_name extern_spec_body} = true
   | is_spec_body_const _ = false
+
+fun is_spec_body body =
+      (try (head_of #> dest_Const #> fst #> is_spec_body_const) body = SOME true)
+
+(* An exit stub (DONT_RETURN function) has a spec body followed by THROW *)
+fun is_exit_stub_body (Const (@{const_name com.Seq}, _) $ s $ Const (@{const_name com.Throw}, _)) =
+      is_spec_body s
+  | is_exit_stub_body _ = false
 
 fun has_reads body = exists_Const (fn (s, T) =>
     snd (strip_type T) = @{typ heap_raw_state}
@@ -906,10 +915,19 @@ fun is_no_read ctxt params globals s = let
       in not reads andalso forall I (map (inner (s :: stack)) calls) end
   in inner [] s end
 
+fun has_abrupt_post (Const (@{const_name hoarep}, _) $ _ $ _ $ _ $ _ $ _ $ _ $ A) =
+      (case A of Const (@{const_name bot}, _) => false | _ => true)
+  | has_abrupt_post (f $ x) = has_abrupt_post f orelse has_abrupt_post x
+  | has_abrupt_post (Abs (_, _, t)) = has_abrupt_post t
+  | has_abrupt_post _ = false
+
+(* Currently only exiting functions produce abrupt postconditions in the
+   modifies lemma. Treat them like functions without a modifies lemma, i.e. as
+   potentially writing everywhere. *)
 fun is_no_write ctxt s = let
     val thm = Proof_Context.get_thm ctxt (s ^ "_modifies")
     val mex = exists_Const (fn (s, _) => s = @{const_name mex}) (Thm.concl_of thm)
-  in not mex end
+  in not mex andalso not (has_abrupt_post (Thm.concl_of thm)) end
 
 fun synthetic_updates ctxt params pref (Const (c, T)) = let
     val s = s_st ctxt
@@ -1103,8 +1121,8 @@ fun emit_func_body ctxt outfile eparams name = let
   in emit outfile "";
     emit outfile ("Function " ^ full_nm ^ " " ^ space_pad_list inputs
                 ^ " " ^ space_pad_list outputs);
-    if (try (head_of #> dest_Const #> fst #> is_spec_body_const) body)
-        = SOME true
+    (* spec bodies and exit stubs are exported as functions without a body *)
+    if is_spec_body body orelse is_exit_stub_body body
     then ()
     else (emit outfile ("1 Basic Ret 0");
           emit_body ctxt outfile eparams body 2 "1" ("ErrExc", "ErrExc")

@@ -74,16 +74,6 @@ definition equiv_hyp :: "(obj_ref \<Rightarrow> bool) \<Rightarrow> det_state \<
 definition equiv_fpu :: "(obj_ref \<Rightarrow> bool) \<Rightarrow> det_state \<Rightarrow> det_state \<Rightarrow> bool" where
   "equiv_fpu P s s' \<equiv> True"
 
-end
-
-context begin interpretation Arch .
-
-requalify_consts
-  equiv_asid
-  equiv_asid'
-  arch_globals_equiv
-  non_asid_pool_kheap_update
-
-end
+end (* Arch *)
 
 end

@@ -11,8 +11,6 @@ begin
 
 context Arch begin global_naming RISCV64
 
-named_theorems Arch_IF_assms
-
 (* we need to know we're not doing an asid pool update, or else this could affect
    what some other domain sees *)
 lemma set_object_equiv_but_for_labels:
@@ -52,24 +50,25 @@ lemma as_user_set_register_ev2:
   done
 
 crunch arch_post_cap_deletion
-  for valid_global_refs[Arch_IF_assms, wp]: "valid_global_refs"
+  for valid_global_refs[Arch_assms, wp]: "valid_global_refs"
+  and valid_global_objs[Arch_assms, wp]: "valid_global_objs"
 
 crunch store_word_offs
-  for irq_state_of_state[Arch_IF_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
+  for irq_state_of_state[Arch_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
   (wp: crunch_wps dmo_wp simp: storeWord_def)
 
 crunch set_irq_state, arch_post_cap_deletion, handle_arch_fault_reply
-  for irq_state_of_state[Arch_IF_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
+  for irq_state_of_state[Arch_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
   (wp: crunch_wps dmo_wp simp: crunch_simps maskInterrupt_def)
 
 crunch arch_switch_to_idle_thread, arch_switch_to_thread
-  for irq_state_of_state[Arch_IF_assms, wp]: "\<lambda>s :: det_state. P (irq_state_of_state s)"
+  for irq_state_of_state[Arch_assms, wp]: "\<lambda>s :: det_state. P (irq_state_of_state s)"
   (wp: dmo_wp modify_wp crunch_wps whenE_wp
    simp: machine_op_lift_def setVSpaceRoot_def
          machine_rest_lift_def crunch_simps storeWord_def)
 
 crunch arch_invoke_irq_handler
-  for irq_state_of_state[Arch_IF_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
+  for irq_state_of_state[Arch_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
   (wp: dmo_wp simp: maskInterrupt_def plic_complete_claim_def)
 
 crunch arch_perform_invocation
@@ -78,16 +77,16 @@ crunch arch_perform_invocation
    wp: crunch_wps simp: crunch_simps ignore: ignore_failure)
 
 crunch arch_finalise_cap, prepare_thread_delete
-  for irq_state_of_state[Arch_IF_assms, wp]: "\<lambda>s :: det_state. P (irq_state_of_state s)"
+  for irq_state_of_state[Arch_assms, wp]: "\<lambda>s :: det_state. P (irq_state_of_state s)"
   (wp: modify_wp crunch_wps dmo_wp
    simp: crunch_simps hwASIDFlush_def)
 
-lemma equiv_asid_machine_state_update[Arch_IF_assms, simp]:
+lemma equiv_asid_machine_state_update[Arch_assms, simp]:
   "equiv_asid asid (machine_state_update f s) s' = equiv_asid asid s s'"
   "equiv_asid asid s (machine_state_update f s') = equiv_asid asid s s'"
   by (auto simp: equiv_asid_def)
 
-lemma as_user_set_register_reads_respects'[Arch_IF_assms]:
+lemma as_user_set_register_reads_respects'[Arch_assms]:
   assumes domains_distinct: "pas_domains_distinct aag"
   shows "reads_respects aag l \<top> (as_user thread (setRegister x y))"
   apply (case_tac "aag_can_read aag thread \<or> aag_can_affect aag l thread")
@@ -100,7 +99,7 @@ lemma as_user_set_register_reads_respects'[Arch_IF_assms]:
   apply (simp add: labels_are_invisible_def)
   done
 
-lemma store_word_offs_reads_respects[Arch_IF_assms]:
+lemma store_word_offs_reads_respects[Arch_assms]:
   "reads_respects aag l \<top> (store_word_offs ptr offs v)"
   apply (simp add: store_word_offs_def)
   apply (rule equiv_valid_get_assert)
@@ -114,7 +113,7 @@ lemma store_word_offs_reads_respects[Arch_IF_assms]:
             | simp add: spec_equiv_valid_def | wp modify_wp)+
   done
 
-lemma set_simple_ko_globals_equiv[Arch_IF_assms]:
+lemma set_simple_ko_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv s and valid_arch_state\<rbrace>
    set_simple_ko f ptr ep
    \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
@@ -127,7 +126,7 @@ lemma set_simple_ko_globals_equiv[Arch_IF_assms]:
 crunch set_thread_state_act
   for globals_equiv[wp]: "globals_equiv s"
 
-lemma set_thread_state_globals_equiv[Arch_IF_assms]:
+lemma set_thread_state_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv s and valid_arch_state\<rbrace>
    set_thread_state ref ts
    \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
@@ -139,7 +138,7 @@ lemma set_thread_state_globals_equiv[Arch_IF_assms]:
                     split: option.splits kernel_object.splits)+
   done
 
-lemma thread_set_non_idle_globals_equiv[Arch_IF_assms]:
+lemma thread_set_non_idle_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv st and valid_arch_state and (\<lambda>s. tptr \<noteq> idle_thread s)\<rbrace>
    thread_set f tptr
    \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
@@ -148,35 +147,36 @@ lemma thread_set_non_idle_globals_equiv[Arch_IF_assms]:
   by (fastforce simp: valid_arch_state_def obj_at_def get_tcb_def
                 dest: valid_global_arch_objs_pt_at)
 
-declare arch_prepare_set_domain_inv[Arch_IF_assms]
-declare arch_prepare_next_domain_inv[Arch_IF_assms]
+lemmas [Arch_assms] =
+  arch_prepare_set_domain_inv
+  arch_prepare_next_domain_inv
+  prepare_thread_delete_inv
+  storeWord_globals_equiv
 
-end
+(* trivial *)
+lemma equiv_hyp_machine_state_rest_update[Arch_assms]:
+  "\<And>P. equiv_hyp P st (s\<lparr>machine_state := ms\<lparr>machine_state_rest := rest\<rparr>\<rparr>) = equiv_hyp P st (s\<lparr>machine_state := ms\<rparr>)"
+  by auto
 
+(* trivial *)
+lemma equiv_fpu_machine_state_rest_update[Arch_assms]:
+  "\<And>P. equiv_fpu P st (s\<lparr>machine_state := ms\<lparr>machine_state_rest := rest\<rparr>\<rparr>) = equiv_fpu P st (s\<lparr>machine_state := ms\<rparr>)"
+  by auto
 
-requalify_facts
-  RISCV64.set_simple_ko_globals_equiv
-  RISCV64.retype_region_irq_state_of_state
-  RISCV64.arch_perform_invocation_irq_state_of_state
+lemmas Arch_IF_assms = Arch_assms (* extract accumulated assumptions *)
 
-declare
-  retype_region_irq_state_of_state[wp]
-  arch_perform_invocation_irq_state_of_state[wp]
+end (* Arch *)
 
-
-global_interpretation Arch_IF_1?: Arch_IF_1
+global_interpretation Arch_IF?: Arch_IF
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Arch_IF_assms | solves \<open>rule equiv_arch_taut\<close>)?)
+    by (unfold_locales; (fact RISCV64.Arch_IF_assms)?)
 qed
-
 
 lemmas invs_imps =
   invs_sym_refs invs_psp_aligned invs_distinct invs_arch_state
   invs_valid_global_objs invs_arch_state invs_valid_objs invs_valid_global_refs tcb_at_invs
   invs_cur invs_kernel_mappings
-
 
 context Arch begin global_naming RISCV64
 
@@ -231,8 +231,8 @@ lemma asid_high_bits_0_eq_1:
 
 lemma requiv_riscv_asid_table_asid_high_bits_of_asid_eq:
   "\<lbrakk> is_subject_asid aag asid; reads_equiv aag s t; asid \<noteq> 0 \<rbrakk>
-     \<Longrightarrow> riscv_asid_table (arch_state s) (asid_high_bits_of asid) =
-         riscv_asid_table (arch_state t) (asid_high_bits_of asid)"
+   \<Longrightarrow> riscv_asid_table (arch_state s) (asid_high_bits_of asid) =
+       riscv_asid_table (arch_state t) (asid_high_bits_of asid)"
   apply (erule reads_equivE)
   apply (fastforce simp: equiv_asids_def equiv_asid_def intro: aag_can_read_own_asids)
   done
@@ -245,7 +245,7 @@ lemma set_vm_root_states_equiv_for[wp]:
            simp: setVSpaceRoot_def dmo_bind_valid if_apply_def2)+
 
 lemma find_vspace_for_asid_reads_respects:
-   "reads_respects aag l (K (asid \<noteq> 0 \<and> aag_can_read_asid aag asid)) (find_vspace_for_asid asid)"
+  "reads_respects aag l (K (asid \<noteq> 0 \<and> aag_can_read_asid aag asid)) (find_vspace_for_asid asid)"
   unfolding find_vspace_for_asid_def
   apply wpsimp
      apply (simp add: throw_opt_def)
@@ -263,15 +263,15 @@ lemma find_vspace_for_asid_reads_respects:
 
 lemma ptes_of_reads_equiv:
   "\<lbrakk> is_subject aag (table_base ptr); reads_equiv aag s t \<rbrakk>
-     \<Longrightarrow> ptes_of s ptr = ptes_of t ptr"
+   \<Longrightarrow> ptes_of s ptr = ptes_of t ptr"
   by (fastforce elim: reads_equivE equiv_forE simp: ptes_of_def obind_def opt_map_def)
 
 lemma pt_walk_reads_equiv:
   "\<lbrakk> reads_equiv aag s t; pas_refined aag s; pspace_aligned s; valid_asid_table s;
      valid_vspace_objs s; is_subject aag pt; vptr \<in> user_region;
      level \<le> max_pt_level; vs_lookup_table level asid vptr s = Some (level, pt) \<rbrakk>
-     \<Longrightarrow> pt_walk level bot_level pt vptr (ptes_of s) =
-         pt_walk level bot_level pt vptr (ptes_of t)"
+   \<Longrightarrow> pt_walk level bot_level pt vptr (ptes_of s) =
+       pt_walk level bot_level pt vptr (ptes_of t)"
   apply (induct level arbitrary: pt; clarsimp)
   apply (simp (no_asm) add: pt_walk.simps)
   apply (clarsimp simp: obind_def split: if_splits)
@@ -293,11 +293,11 @@ lemma pt_walk_reads_equiv:
   by fastforce+
 
 lemma pt_lookup_from_level_reads_respects:
-   "reads_respects aag l
-      (\<lambda>s. pas_refined aag s \<and> pspace_aligned s \<and> valid_vspace_objs s \<and> valid_asid_table s \<and>
-           is_subject aag pt \<and> level \<le> max_pt_level \<and> vref \<in> user_region \<and>
-           (\<exists>asid. vs_lookup_table level asid vref s = Some (level, pt)))
-      (pt_lookup_from_level level pt vref target_pt)"
+  "reads_respects aag l
+     (\<lambda>s. pas_refined aag s \<and> pspace_aligned s \<and> valid_vspace_objs s \<and> valid_asid_table s \<and>
+          is_subject aag pt \<and> level \<le> max_pt_level \<and> vref \<in> user_region \<and>
+          (\<exists>asid. vs_lookup_table level asid vref s = Some (level, pt)))
+     (pt_lookup_from_level level pt vref target_pt)"
   apply (induct level arbitrary: pt)
    apply (simp add: pt_lookup_from_level_simps)
    apply wp
@@ -347,7 +347,7 @@ lemma perform_page_table_invocation_reads_respects:
   apply (clarsimp simp: valid_pti_def)
   apply (frule cte_wp_valid_cap)
    apply fastforce
-  apply (clarsimp simp:  is_PageTableCap_def valid_cap_def wellformed_mapdata_def)
+  apply (clarsimp simp: is_PageTableCap_def valid_cap_def wellformed_mapdata_def)
   done
 
 lemma unmap_page_reads_respects:
@@ -397,11 +397,11 @@ lemma perform_page_invocation_reads_respects:
 
 lemma equiv_asids_riscv_asid_table_update:
   "\<lbrakk> equiv_asids R s t; kheap s pool_ptr = kheap t pool_ptr \<rbrakk>
-     \<Longrightarrow> equiv_asids R
-           (s\<lparr>arch_state := arch_state s\<lparr>riscv_asid_table := (asid_table s)
-                                                             (asid_high_bits_of asid \<mapsto> pool_ptr)\<rparr>\<rparr>)
-           (t\<lparr>arch_state := arch_state t\<lparr>riscv_asid_table := (asid_table t)
-                                                             (asid_high_bits_of asid \<mapsto> pool_ptr)\<rparr>\<rparr>)"
+   \<Longrightarrow> equiv_asids R
+         (s\<lparr>arch_state := arch_state s\<lparr>riscv_asid_table := (asid_table s)
+                                                           (asid_high_bits_of asid \<mapsto> pool_ptr)\<rparr>\<rparr>)
+         (t\<lparr>arch_state := arch_state t\<lparr>riscv_asid_table := (asid_table t)
+                                                           (asid_high_bits_of asid \<mapsto> pool_ptr)\<rparr>\<rparr>)"
   by (clarsimp simp: equiv_asids_def equiv_asid_def asid_pool_at_kheap opt_map_def)
 
 lemma riscv_asid_table_update_reads_respects:
@@ -546,8 +546,8 @@ lemma riscv_asid_table_delete_ev2:
 lemma requiv_riscv_asid_table_asid_high_bits_of_asid_eq':
   "\<lbrakk> (\<forall>asid'. asid' \<noteq> 0 \<and> asid_high_bits_of asid' = asid_high_bits_of base
               \<longrightarrow> is_subject_asid aag asid'); reads_equiv aag s t \<rbrakk>
-     \<Longrightarrow> riscv_asid_table (arch_state s) (asid_high_bits_of base) =
-         riscv_asid_table (arch_state t) (asid_high_bits_of base)"
+   \<Longrightarrow> riscv_asid_table (arch_state s) (asid_high_bits_of base) =
+       riscv_asid_table (arch_state t) (asid_high_bits_of base)"
   apply (insert asid_high_bits_0_eq_1)
   apply (case_tac "base = 0")
    apply (subgoal_tac "is_subject_asid aag 1")
@@ -723,7 +723,7 @@ lemma delete_asid_pool_globals_equiv[wp]:
 lemma vs_lookup_slot_not_global:
   "\<lbrakk> vs_lookup_slot level asid vref s = Some (level, pte); level \<le> max_pt_level;
      pte_refs_of s pte = Some pt; vref \<in> user_region; invs s \<rbrakk>
-     \<Longrightarrow> pt \<notin> global_refs s"
+   \<Longrightarrow> pt \<notin> global_refs s"
   apply (prop_tac "vs_lookup_target level asid vref s = Some (level, pt)")
    apply (clarsimp simp: vs_lookup_target_def obind_def split: if_splits)
   apply (erule (2) vs_lookup_target_not_global)
@@ -915,7 +915,7 @@ lemma unmap_page_globals_equiv:
 
 
 definition authorised_for_globals_page_inv ::
-  "page_invocation \<Rightarrow> 'z :: state_ext state \<Rightarrow> bool"  where
+  "page_invocation \<Rightarrow> 'z :: state_ext state \<Rightarrow> bool" where
   "authorised_for_globals_page_inv pgi \<equiv> \<lambda>s.
      case pgi of PageMap cap ptr m \<Rightarrow> (\<exists>slot. cte_wp_at (parent_for_refs m) slot s) | _ \<Rightarrow> True"
 
@@ -987,7 +987,7 @@ lemma perform_pg_inv_unmap_globals_equiv:
   apply (intro conjI; clarsimp)
   apply (clarsimp split: arch_cap.splits)
   apply (drule cte_wp_valid_cap, fastforce)
-  apply (clarsimp simp:  valid_cap_def valid_arch_cap_def wellformed_mapdata_def)
+  apply (clarsimp simp: valid_cap_def valid_arch_cap_def wellformed_mapdata_def)
   done
 
 lemma perform_pg_inv_map_globals_equiv:
@@ -1031,11 +1031,9 @@ lemma retype_region_ASIDPoolObj_globals_equiv:
   done
 
 lemma perform_asid_control_invocation_globals_equiv:
-  notes delete_objects_invs[wp del]
-  notes blah[simp del] =  atLeastAtMost_iff atLeastatMost_subset_iff atLeastLessThan_iff
-  shows "\<lbrace>globals_equiv s and invs and ct_active and valid_aci aci\<rbrace>
-         perform_asid_control_invocation aci
-         \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
+  "\<lbrace>globals_equiv s and invs and ct_active and valid_aci aci\<rbrace>
+   perform_asid_control_invocation aci
+   \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
   unfolding perform_asid_control_invocation_def
   apply (rule hoare_pre)
    apply wpc
@@ -1048,7 +1046,7 @@ lemma perform_asid_control_invocation_globals_equiv:
              max_index_upd_invs_simple set_cap_no_overlap
              set_cap_caps_no_overlap max_index_upd_caps_overlap_reserved
              region_in_kernel_window_preserved
-             hoare_vcg_all_lift  get_cap_wp hoare_weak_lift_imp
+             hoare_vcg_all_lift get_cap_wp hoare_weak_lift_imp
              set_cap_idx_up_aligned_area[where dev = False,simplified]
           | simp)+
    (* factor out the implication -- we know what the relevant components of the
@@ -1150,51 +1148,6 @@ lemma perform_asid_pool_invocation_globals_equiv:
   apply (clarsimp simp: acap_obj_def is_pt_cap_def split: arch_cap.splits)
   done
 
-
-definition authorised_for_globals_arch_inv ::
-  "arch_invocation \<Rightarrow> ('z::state_ext) state \<Rightarrow> bool" where
-  "authorised_for_globals_arch_inv ai \<equiv>
-    case ai of InvokePageTable oper \<Rightarrow> authorised_for_globals_page_table_inv oper
-             | InvokePage oper \<Rightarrow> authorised_for_globals_page_inv oper
-             | _ \<Rightarrow> \<top>"
-
-
-lemma arch_perform_invocation_reads_respects_g:
-  assumes domains_distinct[wp]: "pas_domains_distinct aag"
-  shows "reads_respects_g aag l (ct_active and authorised_arch_inv aag ai and valid_arch_inv ai
-                                           and authorised_for_globals_arch_inv ai and invs
-                                           and pas_refined aag and is_subject aag \<circ> cur_thread)
-                          (arch_perform_invocation ai)"
-  unfolding arch_perform_invocation_def fun_app_def
-  apply (case_tac ai; rule equiv_valid_guard_imp)
-  by (wpsimp wp: doesnt_touch_globalsI
-                 reads_respects_g[OF perform_page_table_invocation_reads_respects]
-                 reads_respects_g[OF perform_page_invocation_reads_respects]
-                 reads_respects_g[OF perform_asid_control_invocation_reads_respects]
-                 perform_asid_pool_invocation_reads_respects_g
-                 perform_page_table_invocation_globals_equiv
-                 perform_page_invocation_globals_equiv
-                 perform_asid_control_invocation_globals_equiv
-                 perform_asid_pool_invocation_globals_equiv
-           simp: authorised_arch_inv_def valid_arch_inv_def authorised_for_globals_arch_inv_def
-                 invs_psp_aligned invs_valid_objs invs_vspace_objs invs_valid_asid_table | simp)+
-
-lemma arch_perform_invocation_globals_equiv:
-  "\<lbrace>globals_equiv s and invs and ct_active and valid_arch_inv ai
-                    and authorised_for_globals_arch_inv ai\<rbrace>
-   arch_perform_invocation ai
-   \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
-  unfolding arch_perform_invocation_def
-  apply (wpsimp wp: perform_page_table_invocation_globals_equiv
-                    perform_page_invocation_globals_equiv
-                    perform_asid_control_invocation_globals_equiv
-                    perform_asid_pool_invocation_globals_equiv)+
-  apply (auto simp: authorised_for_globals_arch_inv_def invs_def valid_state_def valid_arch_inv_def)
-  done
-
-crunch arch_post_cap_deletion
-  for valid_global_objs[wp]: "valid_global_objs"
-
 lemma get_thread_state_globals_equiv[wp]:
   "get_thread_state ref \<lbrace>globals_equiv s\<rbrace>"
   by wp
@@ -1202,7 +1155,7 @@ lemma get_thread_state_globals_equiv[wp]:
 (* generalises auth_ipc_buffers_mem_Write *)
 lemma auth_ipc_buffers_mem_Write':
   "\<lbrakk> x \<in> auth_ipc_buffers s thread; pas_refined aag s; valid_objs s \<rbrakk>
-     \<Longrightarrow> (pasObjectAbs aag thread, Write, pasObjectAbs aag x) \<in> pasPolicy aag"
+   \<Longrightarrow> (pasObjectAbs aag thread, Write, pasObjectAbs aag x) \<in> pasPolicy aag"
   apply (clarsimp simp add: auth_ipc_buffers_member_def)
   apply (drule (1) cap_auth_caps_of_state)
   apply simp
@@ -1222,30 +1175,7 @@ lemma thread_set_globals_equiv:
     apply (fastforce simp: valid_arch_state_def obj_at_def get_tcb_def dest: valid_global_arch_objs_pt_at)+
   done
 
-end
-
-arch_requalify_consts
-  authorised_for_globals_arch_inv
-
-arch_requalify_facts
-  arch_post_cap_deletion_valid_global_objs
-  get_thread_state_globals_equiv
-  auth_ipc_buffers_mem_Write'
-  thread_set_globals_equiv
-  arch_post_modify_registers_cur_domain
-  arch_post_modify_registers_cur_thread
-  length_msg_lt_msg_max
-  set_mrs_globals_equiv
-  arch_perform_invocation_globals_equiv
-  check_valid_ipc_buffer_inv
-  arch_perform_invocation_reads_respects_g
-
-declare
-  arch_post_cap_deletion_valid_global_objs[wp]
-  get_thread_state_globals_equiv[wp]
-  arch_post_modify_registers_cur_domain[wp]
-  arch_post_modify_registers_cur_thread[wp]
-  prepare_thread_delete_st_tcb_at_halted[wp]
+end (* Arch *)
 
 axiomatization dmo_reads_respects where
   dmo_read_stval_reads_respects: "reads_respects aag l \<top> (do_machine_op read_stval)"

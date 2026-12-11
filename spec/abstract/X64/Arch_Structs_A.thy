@@ -125,12 +125,19 @@ datatype iorte =
    (context_table : obj_ref)
    (iorte_present : bool)
 
+type_synonym pt_index_len = 9
+type_synonym pt_index = "pt_index_len word"
+
+(* Sanity check *)
+lemma "LENGTH(pt_index_len) = ptTranslationBits"
+  by (simp add: ptTranslationBits_def)
+
 datatype arch_kernel_obj =
    ASIDPool "9 word \<rightharpoonup> obj_ref"
- | PageTable "9 word \<Rightarrow> pte"
- | PageDirectory "9 word \<Rightarrow> pde"
- | PDPointerTable "9 word \<Rightarrow> pdpte"
- | PageMapL4 "9 word \<Rightarrow> pml4e"
+ | PageTable "pt_index \<Rightarrow> pte"
+ | PageDirectory "pt_index \<Rightarrow> pde"
+ | PDPointerTable "pt_index \<Rightarrow> pdpte"
+ | PageMapL4 "pt_index \<Rightarrow> pml4e"
  | DataPage bool vmpage_size
 (* FIXME x64-vtd:
  | IORootTable "16 word \<Rightarrow> iorte"
@@ -252,7 +259,6 @@ datatype X64IRQState =
       (IRQPin : machine_word)
       (IRQLevel : machine_word)
       (IRQPolarity : machine_word)
-      (IRQMasked : bool)
 
 definition
   arch_is_frame_type :: "aobject_type \<Rightarrow> bool"

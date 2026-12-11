@@ -367,21 +367,24 @@ lemma a_type_is_aobj:
  "a_type ko = a_type (ArchObj obj) \<Longrightarrow> \<exists>aobj. ko = ArchObj aobj \<and> aa_type aobj = aa_type obj"
  by (clarsimp simp: a_type_def aa_type_def split: kernel_object.splits if_split_asm)
 
-definition
-"valid_global_objs_upd ptr obj ast \<equiv> case obj of
-  PageMapL4 pm \<Rightarrow> if ptr = x64_global_pml4 ast then
-            empty_table (set (second_level_tables ast)) (ArchObj obj) else True
-  | PDPointerTable pdpt \<Rightarrow> if ptr \<in> set (x64_global_pdpts ast) then
-                  ((\<forall>x. aligned_pdpte (pdpt x)
-                  \<and> (\<forall>r. pdpte_ref (pdpt x) = Some r \<longrightarrow> r \<in> set (x64_global_pds ast)))
-                  \<and> valid_global_pdpt pdpt) else True
-  | PageDirectory pd \<Rightarrow> if ptr \<in> set (x64_global_pds ast) then
-                  (\<forall>x. aligned_pde (pd x) \<and> (\<forall>r. pde_ref (pd x) = Some r \<longrightarrow> r \<in> set (x64_global_pts ast)))
-                  else True
-  | PageTable pt \<Rightarrow> if ptr \<in> set (x64_global_pts ast) then (\<forall>x. aligned_pte (pt x))
-                  else True
-  | _ \<Rightarrow> True
-  "
+definition valid_global_objs_upd :: "obj_ref \<Rightarrow> arch_kernel_obj \<Rightarrow> arch_state \<Rightarrow> bool" where
+  "valid_global_objs_upd ptr obj as \<equiv>
+     case obj of
+         PageMapL4 pm \<Rightarrow>
+           ptr = x64_global_pml4 as \<longrightarrow>
+             empty_table (set (second_level_tables as)) (ArchObj obj) \<and>
+             (\<forall>x r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> global_table_refs as (second_level_tables as))
+       | PDPointerTable pdpt \<Rightarrow>
+           ptr \<in> set (second_level_tables as) \<longrightarrow>
+             (\<forall>x. kernel_only_pdpte (pdpt x) \<and>
+                  (\<forall>r. pdpte_ref (pdpt x) = Some r \<longrightarrow>
+                         r \<in> global_table_refs as (x64_global_pds as)))
+       | PageDirectory pd \<Rightarrow>
+           ptr \<in> set (x64_global_pds as) \<longrightarrow>
+             (\<forall>x. kernel_only_pde (pd x) \<and>
+                  (\<forall>r. pde_ref (pd x) = Some r \<longrightarrow> r \<in> global_table_refs as (x64_global_pts as)))
+       | PageTable pt \<Rightarrow> ptr \<in> set (x64_global_pts as) \<longrightarrow> (\<forall>x. kernel_only_pte (pt x))
+       | _ \<Rightarrow> True"
 
 lemma aa_type_pml4D:
   "APageMapL4 = aa_type obj \<Longrightarrow> \<exists>pm. obj = PageMapL4 pm"
@@ -401,7 +404,7 @@ lemma aa_type_PTD:
 lemmas aa_type_eqD = aa_type_pdD[OF sym] aa_type_pml4D aa_type_PDPTD aa_type_PTD
 
 lemma valid_global_pdpts_typD:
-  "\<lbrakk>ptr \<in> set (x64_global_pdpts (arch_state s));valid_global_pdpts s\<rbrakk>
+  "\<lbrakk>ptr \<in> set (second_level_tables (arch_state s)); valid_global_pdpts s\<rbrakk>
   \<Longrightarrow> typ_at (AArch APDPointerTable) ptr s"
   by (fastforce simp: valid_global_pdpts_def)
 
@@ -431,35 +434,14 @@ lemma set_pt_global_objs [wp]:
         and (\<lambda>s. valid_global_objs_upd ptr obj (arch_state s))\<rbrace>
     set_object ptr (ArchObj obj)
    \<lbrace>\<lambda>rv. valid_global_objs\<rbrace>"
-  apply (clarsimp simp: set_object_def valid_global_objs_def
-                        second_level_tables_def)
-  apply (wp get_object_wp)
-  apply clarsimp
-  apply (intro impI allI conjI)
-      apply (simp add: valid_vso_at_def)
-      apply (clarsimp simp: valid_global_objs_def obj_at_def valid_vspace_obj_pre
-                     dest!: a_type_is_aobj)
-      apply (clarsimp dest!: a_type_is_aobj aa_type_pml4D
-                     simp: valid_arch_state_def aa_type_simps
-                           valid_global_objs_upd_def obj_at_def)
-      apply (rule set_object_is_kheap_upd[OF valid_pml4e_lift])
-         apply (wp | clarsimp | rule conjI | assumption)+
-        apply (drule_tac x = x in bspec, simp+)
-        apply (simp add: empty_table_def)
-       apply simp
-      apply (simp add: a_type_simps aa_type_simps)
-     apply (clarsimp dest!: a_type_is_aobj aa_type_pml4D
-                     simp: valid_arch_state_def aa_type_simps second_level_tables_def
-                           valid_global_objs_upd_def obj_at_def)
-    apply (fastforce dest: a_type_is_aobj valid_global_pdpts_typD aa_type_PDPTD
-                     simp: valid_arch_state_def aa_type_simps
-                           valid_global_objs_upd_def obj_at_def)
-   apply (fastforce dest: a_type_is_aobj valid_global_pds_typD aa_type_eqD
-                    simp: valid_arch_state_def aa_type_simps
-                          valid_global_objs_upd_def obj_at_def)
-  apply (fastforce dest: a_type_is_aobj aa_type_eqD valid_global_pts_typD
-                   simp: valid_arch_state_def aa_type_simps
-                         valid_global_objs_upd_def obj_at_def)
+  unfolding set_object_def
+  apply (wpsimp wp: get_object_wp)
+  apply (clarsimp simp: obj_at_def dest!: a_type_is_aobj)
+  apply (rename_tac aobj)
+  apply (clarsimp simp: valid_global_objs_def valid_vso_at_def obj_at_def valid_vspace_obj_pre)
+  apply (intro conjI impI; (drule (1) bspec)?;
+         clarsimp simp: valid_global_objs_upd_def aa_type_simps empty_table_def
+                 dest!: aa_type_eqD)
   done
 
 
@@ -673,11 +655,12 @@ lemmas pml4_shifting_at = pml4_shifting[OF is_aligned_pml4]
 lemma kernel_mapping_slots_empty_pml4eI:
   "\<lbrakk>equal_kernel_mappings s; valid_global_objs s; valid_arch_state s;
     kheap s p = Some (ArchObj (PageMapL4 pm)); x \<in> kernel_mapping_slots\<rbrakk> \<Longrightarrow>
-   (\<forall>r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> set (second_level_tables (arch_state s)))"
-  apply (clarsimp simp: invs_def valid_state_def equal_kernel_mappings_def valid_global_objs_def)
+   (\<forall>r. pml4e_ref (pm x) = Some r \<longrightarrow>
+        r \<in> global_table_refs (arch_state s) (second_level_tables (arch_state s)))"
+  apply (clarsimp simp: equal_kernel_mappings_def valid_global_objs_def obj_at_def)
   apply (erule_tac x=p in allE, erule_tac x="x64_global_pml4 (arch_state s)" in allE)
-  including unfold_objects
-  by clarsimp (simp add: empty_table_def valid_arch_state_def a_type_def)
+  apply (fastforce dest: bspec)
+  done
 
 
 lemma invs_valid_global_pts:
@@ -697,7 +680,7 @@ lemma is_aligned_global_pd:
             is_aligned_pd)
 
 lemma is_aligned_global_pdpt:
-  "\<lbrakk>x \<in> set (x64_global_pdpts (arch_state s)); pspace_aligned s; valid_arch_state s\<rbrakk>
+  "\<lbrakk>x \<in> set (second_level_tables (arch_state s)); pspace_aligned s; valid_arch_state s\<rbrakk>
    \<Longrightarrow> is_aligned x pdpt_bits"
   by (metis valid_arch_state_def valid_global_pdpts_def
             is_aligned_pdpt)
@@ -1153,11 +1136,7 @@ lemma set_aobj_valid_global_vspace_mappings[wp]:
   "\<lbrace>\<lambda>s. valid_global_vspace_mappings s \<and> valid_global_objs s \<and> (aa_type obj \<noteq> AASIDPool \<longrightarrow> p \<notin> global_refs s)\<rbrace>
       set_object p (ArchObj obj)
    \<lbrace>\<lambda>rv. valid_global_vspace_mappings\<rbrace>"
-  apply (wp set_object_global_vspace_mappings[THEN hoare_set_object_weaken_pre])
-  apply (clarsimp simp: obj_at_def a_type_def aa_type_def
-                 split: kernel_object.split_asm
-                        arch_kernel_obj.split_asm)
-  done
+  by (wpsimp simp: valid_global_vspace_mappings_def)
 
 lemma set_aobj_valid_ioc[wp]:
   "\<lbrace>valid_ioc\<rbrace> set_object p (ArchObj obj) \<lbrace>\<lambda>_. valid_ioc\<rbrace>"
@@ -2084,11 +2063,11 @@ lemma invs_valid_kernel_mappings:
 
 lemma valid_kernel_mappings_if_pm_pml4e:
   "\<lbrakk>valid_kernel_mappings s; kheap s p = Some (ArchObj (PageMapL4 pm));
-    \<forall>r. pml4e_ref pml4e = Some r \<longrightarrow> (r \<in> set (second_level_tables (arch_state s))) = (slot \<in> kernel_mapping_slots)\<rbrakk>
+    \<forall>r. pml4e_ref pml4e = Some r \<longrightarrow> r \<in> set (second_level_tables (arch_state s))
+        \<longrightarrow> slot \<in> kernel_mapping_slots\<rbrakk>
     \<Longrightarrow> valid_kernel_mappings_if_pm (set (second_level_tables (arch_state s)))
                  (ArchObj (PageMapL4 (pm(slot := pml4e))))"
   by (fastforce simp: pml4e_ref_def valid_kernel_mappings_if_pm_def valid_kernel_mappings_def
-                      second_level_tables_def
                dest!: bspec split: option.split_asm pml4e.split_asm)
 
 lemma valid_kernel_mappings_if_pm_pte:
@@ -2133,14 +2112,14 @@ lemma valid_global_objs_upd_invalid_pdpte:
 lemma valid_global_objs_upd_invalid_pml4e:
   "\<lbrakk>valid_global_objs s; kheap s p = Some (ArchObj (PageMapL4 pm)); pml4e_ref_pages pml4e = None \<or>  p\<notin> global_refs s\<rbrakk>
     \<Longrightarrow> valid_global_objs_upd p (PageMapL4 (pm(slot := pml4e))) (arch_state s)"
-  by (clarsimp simp: valid_global_objs_def valid_global_objs_upd_def obj_at_def valid_ao_at_def
-                    empty_table_def global_refs_def pml4e_ref_pages_def pml4e_ref_def
-             split: pml4e.split_asm)
+  by (fastforce simp: valid_global_objs_def valid_global_objs_upd_def obj_at_def valid_ao_at_def
+                      empty_table_def global_refs_def pml4e_ref_pages_def pml4e_ref_def
+               split: pml4e.split_asm)
 
 definition
 "valid_table_caps_entry cs as obj r \<equiv> \<forall>p cap. cs p = Some cap \<longrightarrow>
               (is_pd_cap cap \<or> is_pt_cap cap \<or> is_pdpt_cap cap \<or> is_pml4_cap cap) \<longrightarrow>
-              cap_asid cap = None \<longrightarrow> r \<in> obj_refs cap \<longrightarrow> empty_table (set (x64_global_pdpts as)) obj"
+              cap_asid cap = None \<longrightarrow> r \<in> obj_refs cap \<longrightarrow> empty_table (set (second_level_tables as)) obj"
 
 lemma valid_cap_typ_at:
   "\<lbrakk>is_pd_cap cap; p \<in> obj_refs cap;  s \<turnstile> cap\<rbrakk> \<Longrightarrow> typ_at (AArch APageDirectory) p s"
@@ -2246,19 +2225,13 @@ lemma valid_table_caps_aobj_upd_invalid_pml4e:
     pml4e_ref_pages pml4e = None \<or> (\<forall>slot cap. caps_of_state s slot = Some cap \<longrightarrow> is_pml4_cap cap \<longrightarrow> p \<in> obj_refs cap \<longrightarrow>
          cap_asid cap \<noteq> None); invs s\<rbrakk>
     \<Longrightarrow> valid_table_caps_aobj (caps_of_state s) (arch_state s) (ArchObj (PageMapL4 (pml4(slot := pml4e)))) p"
-  apply (clarsimp simp: valid_table_caps_def valid_table_caps_aobj_def all_comm
-                        empty_table_def
-                 split: option.splits
-              simp del: split_paired_All )
-  apply (drule_tac x = cap in spec)
-  apply (erule impE)
-   apply fastforce
-  apply (drule_tac x = p in spec)
-  apply (intro impI allI conjI)
-      apply ((clarsimp simp: obj_at_def dest!: invs_valid_objs caps_of_state_valid | drule(2) valid_cap_typ_at)+)[12]
-         apply (fastforce simp: obj_at_def dest!: ref_pages_Some)
-        apply (fastforce simp: obj_at_def dest!: ref_pages_Some)
-    apply (clarsimp simp: obj_at_def dest!: invs_valid_objs caps_of_state_valid | drule(2) valid_cap_typ_at)+
+  apply (clarsimp simp: valid_table_caps_aobj_def simp del: split_paired_All)
+  apply (frule caps_of_state_valid, erule invs_valid_objs)
+  apply (intro conjI impI)
+     apply ((drule (2) valid_cap_typ_at, clarsimp simp: obj_at_def)+)[3]
+  apply (prop_tac "obj_at (empty_table (set (second_level_tables (arch_state s)))) p s")
+   apply (fastforce simp: valid_table_caps_def)
+  apply (fastforce simp: obj_at_def empty_table_def pml4e_ref_pages_def split: pml4e.splits)
   done
 
 
@@ -2479,22 +2452,8 @@ lemma set_asid_pool_global_objs [wp]:
   "\<lbrace>valid_global_objs and valid_arch_state\<rbrace>
    set_asid_pool p ap
    \<lbrace>\<lambda>_. valid_global_objs\<rbrace>"
-  apply (simp add: set_asid_pool_def set_object_def)
-  apply (wp get_object_wp)
-  apply (clarsimp simp del: fun_upd_apply
-                  split: kernel_object.splits arch_kernel_obj.splits)
-  apply (clarsimp simp: valid_global_objs_def valid_vso_at_def simp del: fun_upd_apply)
-  apply (rule conjI)
-   apply (clarsimp simp: obj_at_def)
-   apply (rule conjI)
-    subgoal by (clarsimp simp: valid_arch_state_def obj_at_def a_type_def)
-   apply clarsimp
-   apply (erule (1) valid_vspace_obj_same_type[simplified])
-   subgoal by (simp add: a_type_def)
-  apply (rule conjI)
-   subgoal by (clarsimp simp: obj_at_def valid_arch_state_def a_type_def)
-  apply (clarsimp simp: obj_at_def)
-  by ((rule conjI)?, clarsimp, drule (1) bspec, clarsimp simp: aa_type_simps a_type_simps)+
+  unfolding set_asid_pool_def
+  by (wpsimp simp: valid_global_objs_upd_def)
 
 lemma set_asid_pool_aligned [wp]:
   "\<lbrace>pspace_aligned\<rbrace> set_asid_pool p ptr \<lbrace>\<lambda>_. pspace_aligned\<rbrace>"
@@ -2525,11 +2484,7 @@ lemma set_asid_pool_equal_mappings [wp]:
 lemma set_asid_pool_valid_global_vspace_mappings[wp]:
   "\<lbrace>valid_global_vspace_mappings\<rbrace>
       set_asid_pool p ap \<lbrace>\<lambda>rv. valid_global_vspace_mappings\<rbrace>"
-  apply (simp add: set_asid_pool_def)
-  including unfold_objects
-  apply (wp set_object_global_vspace_mappings[THEN hoare_set_object_weaken_pre])
-  apply (clarsimp simp: a_type_def)
-  done
+  by (wpsimp simp: valid_global_vspace_mappings_def)
 
 lemma set_asid_pool_kernel_window[wp]:
   "\<lbrace>pspace_in_kernel_window\<rbrace> set_asid_pool p ap \<lbrace>\<lambda>rv. pspace_in_kernel_window\<rbrace>"
