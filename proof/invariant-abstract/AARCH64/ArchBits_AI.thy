@@ -76,9 +76,11 @@ lemma invs_valid_global_arch_objs[elim!]:
 
 lemma global_refs_typ_at:
   "\<lbrakk> p \<in> global_refs s; valid_idle s; valid_irq_node s; valid_global_arch_objs s \<rbrakk> \<Longrightarrow>
-   typ_at ATCB p s \<or> typ_at (ACapTable 0) p s \<or> typ_at (AArch (APageTable VSRootPT_T)) p s"
+   typ_at ATCB p s \<or> typ_at (ASchedContext 0) p s \<or> typ_at (ACapTable 0) p s \<or>
+   typ_at (AArch (APageTable VSRootPT_T)) p s"
   by (auto simp: global_refs_def valid_idle_def valid_irq_node_def valid_global_arch_objs_def
-                 pred_tcb_at_def cap_table_at_typ obj_at_def a_type_def)
+                 pred_tcb_at_def cap_table_at_typ obj_at_def a_type_def
+                 valid_sched_context_size_def min_sched_context_bits_def untyped_max_bits_def)
 
 lemma data_at_not_global_refs:
   "\<lbrakk> data_at sz p s; valid_idle s; valid_irq_node s; valid_global_arch_objs s \<rbrakk> \<Longrightarrow>

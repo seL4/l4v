@@ -532,13 +532,6 @@ where
      (obj_at (\<lambda>ko. \<exists>sc n. ko= SchedContext sc n
       \<and> refills_sum (sc_refills sc) = sc_budget sc) scptr)"
 
-definition
-  no_overflow :: "refill list \<Rightarrow> bool"
-where
-  "no_overflow refills \<equiv>
-      \<forall>refill \<in> set refills. unat (r_time refill) + unat (r_amount refill)
-                            \<le> unat (max_word :: time)"
-
 lemma no_overflow_sublist:
   "\<lbrakk>no_overflow list; sublist new_list list\<rbrakk> \<Longrightarrow> no_overflow new_list"
   by (clarsimp simp: sublist_def no_overflow_def)
@@ -546,14 +539,6 @@ lemma no_overflow_sublist:
 lemma no_overflow_tail:
   "no_overflow (a # list) \<Longrightarrow> no_overflow list"
   by (force simp: no_overflow_def)
-
-definition
-  ordered_disjoint :: "refill list \<Rightarrow> bool"
-where
-  "ordered_disjoint refills \<equiv>
-      \<forall>n < (length refills - Suc 0).
-        unat (r_time (refills ! n)) + unat (r_amount (refills ! n))
-          \<le> unat (r_time (refills ! (Suc n)))"
 
 lemma ordered_disjoint_sublist:
   "\<lbrakk>ordered_disjoint list; sublist new_list list\<rbrakk> \<Longrightarrow> ordered_disjoint new_list"

@@ -646,8 +646,10 @@ lemma sched_context_donate_arch[wp]:
 lemma sched_context_donate_pspace_in_kernel_window[wp]:
       "\<lbrace>pspace_in_kernel_window\<rbrace> sched_context_donate scp tcbp
       \<lbrace>\<lambda>r. pspace_in_kernel_window\<rbrace>"
-  by (auto simp: pspace_in_kernel_window_atyp_lift sched_context_donate_typ_at
-                 sched_context_donate_arch)
+  by (rule pspace_in_kernel_window_atyp_lift;
+      wpsimp simp: sched_context_donate_def get_object_def get_sc_obj_ref_def
+                   get_sched_context_def test_reschedule_def
+               wp: hoare_drop_imp)
 
 lemma sched_context_donate_pspace_respects_device_region[wp]:
       "\<lbrace>pspace_respects_device_region\<rbrace> sched_context_donate scp tcbp
