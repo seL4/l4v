@@ -18,12 +18,29 @@ definition init_global_refs' :: "obj_ref set" where
   "init_global_refs' \<equiv>
      mask_range idle_thread_ptr tcbBlockSizeBits \<union>
      mask_range init_global_pd pdBits \<union>
+     mask_range init_global_pt ptBits \<union>
      mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
+
+(* Memory for the global variables of the C kernel. These have no counterpart in the design spec.
+   The region is outside the range for user objects below. *)
+definition init_kernel_globals_ptr :: obj_ref where
+  "init_kernel_globals_ptr = init_objs_base + 0x8000000"
+
+definition init_kernel_globals_bits :: nat where
+  "init_kernel_globals_bits \<equiv> 26"
 
 (* Example init state range of memory for user objects. Must not include the global objects. *)
 definition init_user_obj_range' :: "obj_ref set" where
   "init_user_obj_range' \<equiv>
      {init_objs_base .. init_objs_base + mask (pageBitsForSize ARMSection)} - init_global_refs'"
+
+lemma init_kernel_globals_user_obj_range':
+  "mask_range init_kernel_globals_ptr init_kernel_globals_bits \<inter> init_user_obj_range' = {}"
+  apply (clarsimp simp: init_user_obj_range'_def init_kernel_globals_ptr_def
+                        init_kernel_globals_bits_def init_objs_base_def
+                        mask_def disjoint_iff)
+  apply unat_arith
+  done
 
 end (* Arch *)
 
@@ -37,7 +54,13 @@ specification (ARM.kernel_data_refs)
     "ARM.init_global_refs' \<subseteq> ARM.kernel_data_refs"
   kernel_data_refs_init_user_obj_range':
     "ARM.kernel_data_refs \<inter> ARM.init_user_obj_range' = {}"
-  by (rule exI[of _ "ARM.init_global_refs'"])
+  init_kernel_globals_kernel_data_refs:
+    "mask_range ARM.init_kernel_globals_ptr ARM.init_kernel_globals_bits
+     \<subseteq> ARM.kernel_data_refs"
+  using ARM.init_kernel_globals_user_obj_range'
+  by (intro exI[of _ "ARM.init_global_refs' \<union>
+                      mask_range ARM.init_kernel_globals_ptr
+                                 ARM.init_kernel_globals_bits"])
      (auto simp: ARM.init_user_obj_range'_def)
 
 end_qualify
@@ -70,10 +93,15 @@ definition init_global_pde_H :: "pd_index \<Rightarrow> pde" where
 definition init_global_pd_slot :: "pd_index \<Rightarrow> obj_ref" where
   "init_global_pd_slot idx \<equiv> init_global_pd + (ucast idx << pdeBits)"
 
+definition init_global_pt_slot :: "pt_index \<Rightarrow> obj_ref" where
+  "init_global_pt_slot idx \<equiv> init_global_pt + (ucast idx << pteBits)"
+
 definition init_arch_objs_H :: "obj_ref \<rightharpoonup> kernel_object" where
   "init_arch_objs_H \<equiv>
      (\<lambda>p. if p \<in> range init_global_pd_slot
           then Some (KOArch (KOPDE (init_global_pde_H (inv init_global_pd_slot p))))
+          else if p \<in> range init_global_pt_slot
+          then Some (KOArch (KOPTE InvalidPTE))
           else None) ++
      [init_globals_frame \<mapsto> KOUserData]"
 
@@ -91,7 +119,7 @@ definition init_arch_state_H :: Arch.kernel_state where
        hwASIDMin                           \<comment> \<open>armKSNextASID\<close>
        Map.empty                           \<comment> \<open>armKSASIDMap\<close>
        init_global_pd                      \<comment> \<open>armKSGlobalPD\<close>
-       []                                  \<comment> \<open>armKSGlobalPTs\<close>
+       [init_global_pt]                    \<comment> \<open>armKSGlobalPTs\<close>
        (arm_kernel_vspace init_arch_state) \<comment> \<open>armKSKernelVSpace\<close>"
 
 end (* Arch *)
@@ -131,6 +159,32 @@ lemma init_global_pd_slot_neq_globals_frame:
         init_kheap_aligned[OF init_kheap_globals_frame, THEN is_aligned_no_overflow_mask]
   by (auto simp: pdBits_eq pd_bits_def pageBits_def)
 
+lemma init_global_pt_aligned:
+  "is_aligned init_global_pt ptBits"
+  using init_kheap_aligned[OF init_kheap_global_pt]
+  by (simp add: ptBits_eq pt_bits_def pageBits_def)
+
+lemma init_global_pt_slot_range:
+  "init_global_pt_slot idx \<in> mask_range init_global_pt ptBits"
+  unfolding init_global_pt_slot_def
+  using ucast_shiftl_le_mask[where x=idx and n=pteBits]
+  by (intro is_aligned_add_mask_range init_global_pt_aligned)
+     (simp add: ptBits_def)
+
+lemma init_global_pt_slot_neq_globals_frame:
+  "init_global_pt_slot idx \<noteq> init_globals_frame"
+  using init_kheap_distinct[OF init_kheap_globals_frame init_kheap_global_pt
+                               init_global_pt_neq(1)]
+        init_global_pt_slot_range[of idx]
+        init_kheap_aligned[OF init_kheap_globals_frame, THEN is_aligned_no_overflow_mask]
+  by (auto simp: ptBits_eq pt_bits_def pageBits_def)
+
+lemma init_global_pt_slot_neq_pd_slot:
+  "init_global_pt_slot idx \<noteq> init_global_pd_slot idx'"
+  using init_kheap_distinct[OF init_kheap_global_pd init_kheap_global_pt init_global_pt_neq(2)]
+        init_global_pt_slot_range[of idx] init_global_pd_slot_range[of idx']
+  by (auto simp: ptBits_eq pt_bits_def pdBits_eq pd_bits_def pageBits_def)
+
 lemma inj_init_global_pd_slot:
   "inj init_global_pd_slot"
   unfolding inj_def init_global_pd_slot_def
@@ -142,12 +196,18 @@ lemma init_arch_objs_H_slot:
   by (simp add: init_arch_objs_H_def inj_init_global_pd_slot
                 init_global_pd_slot_neq_globals_frame)
 
+lemma init_arch_objs_H_pt_slot:
+  "init_arch_objs_H (init_global_pt_slot idx) = Some (KOArch (KOPTE InvalidPTE))"
+  by (auto simp: init_arch_objs_H_def init_global_pt_slot_neq_globals_frame
+                 init_global_pt_slot_neq_pd_slot)
+
 lemma init_arch_objs_H_globals_frame:
   "init_arch_objs_H init_globals_frame = Some KOUserData"
   by (simp add: init_arch_objs_H_def)
 
 lemma dom_init_arch_objs_H:
-  "dom init_arch_objs_H = insert init_globals_frame (range init_global_pd_slot)"
+  "dom init_arch_objs_H =
+   insert init_globals_frame (range init_global_pd_slot \<union> range init_global_pt_slot)"
   by (auto simp: init_arch_objs_H_def split: if_splits)
 
 lemma init_global_pde_relation:
@@ -160,6 +220,15 @@ lemma init_global_pd_cuts:
    (\<lambda>idx. (init_global_pd_slot idx, pde_relation idx)) ` UNIV"
   by (simp add: init_global_pd_slot_def pdeBits_def)
 
+lemma init_global_pte_relation:
+  "pte_relation idx (ArchObj (PageTable (\<lambda>_. ARM_A.InvalidPTE))) (KOArch (KOPTE InvalidPTE))"
+  by (simp add: pte_relation_def pte_relation_aligned_def)
+
+lemma init_global_pt_cuts:
+  "obj_relation_cuts (ArchObj (PageTable (\<lambda>_. ARM_A.InvalidPTE))) init_global_pt =
+   (\<lambda>idx. (init_global_pt_slot idx, pte_relation idx)) ` UNIV"
+  by (simp add: init_global_pt_slot_def pteBits_def)
+
 lemma init_globals_frame_cuts:
   "obj_relation_cuts (ArchObj (DataPage False ARMSmallPage)) init_globals_frame =
    {(init_globals_frame, \<lambda>_ obj. obj = KOUserData)}"
@@ -170,7 +239,8 @@ lemma init_arch_pspace_relation[Arch_assms]:
   by (auto simp: init_arch_kheap_def pspace_relation_def pspace_dom_def dom_init_arch_objs_H
                  init_global_pd_cuts init_globals_frame_cuts init_arch_objs_H_slot
                  init_arch_objs_H_globals_frame init_global_pde_relation image_image
-                 init_globals_frame_neq_global_pd
+                 init_globals_frame_neq_global_pd init_global_pt_cuts init_arch_objs_H_pt_slot
+                 init_global_pte_relation init_global_pt_neq
            simp del: obj_relation_cuts.simps global_pd_def)
 
 lemma init_arch_objs_H_type[Arch_assms]:
@@ -231,15 +301,27 @@ lemma init_global_pd_slot_ucast:
   "y < 2 ^ (pdBits - pdeBits) \<Longrightarrow> init_global_pd + (y << pdeBits) = init_global_pd_slot (ucast y)"
   by (simp add: init_global_pd_slot_def ucast_ucast_mask less_mask_eq pdBits_def)
 
-(* page_directory_at' and page_directory_refs' use literals for the size of the page directory *)
+lemma init_global_pt_slot_ucast:
+  "y < 2 ^ (ptBits - pteBits) \<Longrightarrow> init_global_pt + (y << pteBits) = init_global_pt_slot (ucast y)"
+  by (simp add: init_global_pt_slot_def ucast_ucast_mask less_mask_eq ptBits_def)
+
 lemmas init_global_pd_slot_ucast_unfolded =
   init_global_pd_slot_ucast[unfolded pdBits_def pdeBits_def, simplified]
+
+lemmas init_global_pt_slot_ucast_unfolded =
+  init_global_pt_slot_ucast[unfolded ptBits_def pteBits_def, simplified]
 
 lemma init_global_page_directory_at':
   "page_directory_at' init_global_pd init_H_st"
   using init_ko_wp_at'I[OF init_pspace_H_arch[OF init_arch_objs_H_slot]]
   by (simp add: page_directory_at'_def typ_at'_def init_global_pd_aligned
                 init_global_pd_slot_ucast_unfolded)
+
+lemma init_global_page_table_at':
+  "page_table_at' init_global_pt init_H_st"
+  using init_ko_wp_at'I[OF init_pspace_H_arch[OF init_arch_objs_H_pt_slot]]
+  by (simp add: page_table_at'_def typ_at'_def init_global_pt_aligned
+                init_global_pt_slot_ucast_unfolded)
 
 lemma init_arch_objs_H_pde:
   "init_arch_objs_H p = Some (KOArch (KOPDE pde)) \<Longrightarrow>
@@ -263,14 +345,15 @@ lemma init_arch_state_H_simps[simp]:
   "armKSNextASID init_arch_state_H = hwASIDMin"
   "armKSASIDMap init_arch_state_H = Map.empty"
   "armKSGlobalPD init_arch_state_H = init_global_pd"
-  "armKSGlobalPTs init_arch_state_H = []"
+  "armKSGlobalPTs init_arch_state_H = [init_global_pt]"
   "armKSKernelVSpace init_arch_state_H = arm_kernel_vspace init_arch_state"
   by (simp_all add: init_arch_state_H_def)
 
 lemma init_valid_arch_state'[Arch_assms]:
   "valid_arch_state' init_H_st"
   by (simp add: valid_arch_state'_def init_global_page_directory_at' init_valid_pde_mappings'
-                valid_asid_table'_def valid_global_pts'_def is_inv_def valid_asid_map'_def)
+                valid_asid_table'_def valid_global_pts'_def is_inv_def valid_asid_map'_def
+                init_global_page_table_at')
 
 lemma init_pspace_canonical'[Arch_assms]:
   "pspace_canonical' init_H_st"
@@ -286,6 +369,10 @@ lemma init_H_st_global_refs'[Arch_assms]:
   apply (prop_tac "page_directory_refs' init_global_pd \<subseteq> mask_range init_global_pd pdBits")
    apply (clarsimp simp: page_directory_refs'_def init_global_pd_slot_ucast_unfolded
                          init_global_pd_slot_range
+                   simp del: atLeastAtMost_iff)
+  apply (prop_tac "page_table_refs' init_global_pt \<subseteq> mask_range init_global_pt ptBits")
+   apply (clarsimp simp: page_table_refs'_def init_global_pt_slot_ucast_unfolded
+                         init_global_pt_slot_range
                    simp del: atLeastAtMost_iff)
   apply (insert init_idle_thread_range init_irq_node_slot_range)
   apply (auto simp: global_refs'_def init_global_refs'_def word_size)

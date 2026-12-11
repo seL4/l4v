@@ -20,10 +20,26 @@ definition init_global_refs' :: "obj_ref set" where
      mask_range us_global_pd_ptr pdBits \<union>
      mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
 
+(* Memory for the global variables of the C kernel. These have no counterpart in the design spec.
+   The region is outside the range for user objects below. *)
+definition init_kernel_globals_ptr :: obj_ref where
+  "init_kernel_globals_ptr = kernel_base + 0x8000000"
+
+definition init_kernel_globals_bits :: nat where
+  "init_kernel_globals_bits \<equiv> 26"
+
 (* Example init state range of memory for user objects. Must not include the global objects. *)
 definition init_user_obj_range' :: "obj_ref set" where
   "init_user_obj_range' \<equiv>
      {kernel_base .. kernel_base + mask (pageBitsForSize ARMSection)} - init_global_refs'"
+
+lemma init_kernel_globals_user_obj_range':
+  "mask_range init_kernel_globals_ptr init_kernel_globals_bits \<inter> init_user_obj_range' = {}"
+  apply (clarsimp simp: init_user_obj_range'_def init_kernel_globals_ptr_def
+                        init_kernel_globals_bits_def kernel_base_def pptrBase_def
+                        mask_def disjoint_iff)
+  apply unat_arith
+  done
 
 end (* Arch *)
 
@@ -37,7 +53,13 @@ specification (ARM_HYP.kernel_data_refs)
     "ARM_HYP.init_global_refs' \<subseteq> ARM_HYP.kernel_data_refs"
   kernel_data_refs_init_user_obj_range':
     "ARM_HYP.kernel_data_refs \<inter> ARM_HYP.init_user_obj_range' = {}"
-  by (rule exI[of _ "ARM_HYP.init_global_refs'"])
+  init_kernel_globals_kernel_data_refs:
+    "mask_range ARM_HYP.init_kernel_globals_ptr ARM_HYP.init_kernel_globals_bits
+     \<subseteq> ARM_HYP.kernel_data_refs"
+  using ARM_HYP.init_kernel_globals_user_obj_range'
+  by (intro exI[of _ "ARM_HYP.init_global_refs' \<union>
+                      mask_range ARM_HYP.init_kernel_globals_ptr
+                                 ARM_HYP.init_kernel_globals_bits"])
      (auto simp: ARM_HYP.init_user_obj_range'_def)
 
 end_qualify

@@ -25,6 +25,12 @@ definition riscv_global_pt_ptr :: obj_ref
   where
   "riscv_global_pt_ptr = pptr_base + 0x2000"
 
+(* A second-level global page table. Necessary for correspondence to a C state in the end.
+   It only has to exist, it does not need to be linked into the top-level table. *)
+definition riscv_global_level1_pt_ptr :: obj_ref
+  where
+  "riscv_global_level1_pt_ptr = pptr_base + 0x3000"
+
 (* Sufficiently aligned for irq type + cte_level_bits. irq_len can be up to 10, depending on
    platform, so we need an alignment of at least 15 bits. *)
 definition init_irq_node_ptr :: obj_ref
@@ -68,7 +74,9 @@ definition init_arch_state :: arch_state
   where
   "init_arch_state \<equiv> \<lparr>
      riscv_asid_table = Map.empty,
-     riscv_global_pts = (\<lambda>level. if level = max_pt_level then {riscv_global_pt_ptr} else {}),
+     riscv_global_pts = (\<lambda>level. if level = max_pt_level then {riscv_global_pt_ptr}
+                                 else if level = max_pt_level - 1 then {riscv_global_level1_pt_ptr}
+                                 else {}),
      riscv_kernel_vspace = init_vspace_uses
    \<rparr>"
 
@@ -88,9 +96,10 @@ definition global_pte :: "pt_index \<Rightarrow> pte"
   "global_pte idx \<equiv>
      if idx = 0x100
      then PagePTE ((ucast (idx && mask (ptTranslationBits - 1)) << ptTranslationBits * size max_pt_level))
-                  {} vm_kernel_only
+                  {Execute} vm_kernel_only
      else if idx = elf_index
-     then PagePTE (ucast ((kernelELFPAddrBase && ~~mask toplevel_bits) >> pageBits)) {} vm_kernel_only
+     then PagePTE (ucast ((kernelELFPAddrBase && ~~mask toplevel_bits) >> pageBits)) {Execute}
+                  vm_kernel_only
      else InvalidPTE"
 
 definition init_global_pt :: kernel_object
@@ -99,9 +108,15 @@ definition init_global_pt :: kernel_object
                                                 then global_pte idx
                                                 else InvalidPTE)"
 
+definition init_global_level1_pt :: kernel_object
+  where
+  "init_global_level1_pt \<equiv> ArchObj $ PageTable (\<lambda>_. InvalidPTE)"
+
 (* The architecture-specific objects of the initial kernel heap *)
 definition init_arch_kheap :: kheap where
-  "init_arch_kheap \<equiv> [riscv_global_pt_ptr \<mapsto> init_global_pt]"
+  "init_arch_kheap \<equiv>
+     [riscv_global_pt_ptr \<mapsto> init_global_pt,
+      riscv_global_level1_pt_ptr \<mapsto> init_global_level1_pt]"
 
 end
 
