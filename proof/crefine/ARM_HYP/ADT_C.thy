@@ -53,9 +53,12 @@ definition
    if e = SyscallEvent syscall.SysCall \<or> e = SyscallEvent syscall.SysReplyRecv
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 definition
@@ -209,13 +212,7 @@ definition
 
 end
 
-(*Restrict our undefined initial state to only use the nondeterministic state*)
-consts
-  Init_C' :: "unit observable \<Rightarrow> cstate global_state set"
-
 context begin interpretation Arch . (*FIXME: arch-split*)
-
-definition "Init_C \<equiv> \<lambda>((tc,s),m,e). Init_C' ((tc, truncate_state s),m,e)"
 
 definition
   user_mem_C :: "globals \<Rightarrow> word32 \<Rightarrow> word8 option"
@@ -1722,9 +1719,12 @@ definition
    if e = SyscallEvent syscall.SysCall \<or> e = SyscallEvent syscall.SysReplyRecv
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 (* FIXME ARMHYP: why is this duplicated here, we've already seen setTCBContext_C before in this file!

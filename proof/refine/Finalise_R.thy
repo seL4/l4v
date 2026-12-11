@@ -1248,7 +1248,6 @@ crunch emptySlot
 
 crunch emptySlot
   for umm[wp]: "\<lambda>s. P (underlying_memory (ksMachineState s))"
-  and pspace_domain_valid[wp]: "pspace_domain_valid"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
   (wp: setIRQState_umm rule: arch_postCapDeletion_ksArchState_lift)
@@ -1774,7 +1773,6 @@ crunch replyRemove
   and valid_irq_states'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
   and irqs_masked'[wp]: irqs_masked'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and untyped_ranges_zero'[wp]: untyped_ranges_zero'
   and no_0_obj'[wp]: no_0_obj'
@@ -2168,7 +2166,6 @@ crunch schedContextUnbindTCB
   and valid_irq_states'[wp]: "valid_irq_states'"
   and valid_machine_state'[wp]: valid_machine_state'
   and irqs_masked'[wp]: irqs_masked'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"

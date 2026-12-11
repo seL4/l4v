@@ -54,6 +54,7 @@ arch_requalify_consts
   pageBits
   configureTimer
   setDeadline
+  init_machine_state
 
 (* HERE IS THE PLACE FOR GENERIC WORD LEMMAS FOR ALL ARCHITECTURES *)
 

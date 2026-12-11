@@ -377,14 +377,18 @@ fun init_function_info ctxt filename = let
      * never defined. In this case, we replace the body of the function with
      * what amounts to a "fail" command. Any C body is a valid refinement of
      * this, allowing our abstraction to succeed.
+     *
+     * We do the same for exit stubs (DONT_RETURN functions).
      *)
     val const = Utils.get_term ctxt (name ^ "_'proc");
     val myvars_typ = #state_type prog_info;
-    val (definition, invented) =
-        (Proof_Context.get_thm ctxt (name ^ "_body_def"), false)
-        handle ERROR _ =>
+    fun undefined_body () =
           (Thm.instantiate (TVars.make [((("'a", 0), ["HOL.type"]), Thm.ctyp_of ctxt myvars_typ)], Vars.empty)
                            @{thm undefined_function_body_def}, true);
+    val (definition, invented) =
+        if ProgramAnalysis.is_exit_stub csenv name then undefined_body ()
+        else (Proof_Context.get_thm ctxt (name ^ "_body_def"), false)
+             handle ERROR _ => undefined_body ();
     in {
          name = name,
          phase = CP,

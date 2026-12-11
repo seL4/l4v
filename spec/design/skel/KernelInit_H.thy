@@ -18,7 +18,6 @@ begin
 arch_requalify_consts
   getMemoryRegions
   addrFromPPtr
-  init_machine_state
 
 requalify_consts (in Arch)
   newKernelState

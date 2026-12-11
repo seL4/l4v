@@ -82,6 +82,33 @@ end;
 
 structure CrunchNoFail : CRUNCH = Crunch(CrunchNoFailInstance);
 
+structure CrunchEmptyFailInstance : CrunchInstance =
+struct
+  val name = "empty_fail";
+  val prefix_name_scheme = false;
+  type extra = unit;
+  val eq_extra = op =;
+  fun parse_extra ctxt extra
+        = case extra of
+            "" => (Syntax.parse_term ctxt "%_. True", ())
+          | _ => error "empty_fail does not need a precondition";
+  val has_preconds = false;
+  fun mk_term _ body _ =
+    (Syntax.parse_term @{context} "empty_fail") $ body;
+  fun dest_term (Const (@{const_name empty_fail}, _) $ b)
+        = SOME (Term.dummy, b, ())
+    | dest_term _ = NONE;
+  fun put_precond _ _ = error "crunch empty_fail should not be calling put_precond";
+  val pre_thms = [];
+  val wpc_tactic = wp_cases_tactic_weak;
+  fun wps_tactic _ _ _ = no_tac;
+  val magic = Syntax.parse_term @{context}
+    "\<lambda>mapp_lambda_ignore. empty_fail mapp_lambda_ignore";
+  val get_monad_state_type = get_trace_monad_state_type;
+end;
+
+structure CrunchEmptyFail : CRUNCH = Crunch(CrunchEmptyFailInstance);
+
 structure CrunchValidEInstance : CrunchInstance =
 struct
   val name = "valid_E";
@@ -148,6 +175,9 @@ setup \<open>
 \<close>
 setup \<open>
   add_crunch_instance "no_fail" (CrunchNoFail.crunch_x, CrunchNoFail.crunch_ignore_add_dels)
+\<close>
+setup \<open>
+  add_crunch_instance "empty_fail" (CrunchEmptyFail.crunch_x, CrunchEmptyFail.crunch_ignore_add_dels)
 \<close>
 setup \<open>
   add_crunch_instance "pfx_closed" (CrunchPrefixClosed.crunch_x, CrunchPrefixClosed.crunch_ignore_add_dels)

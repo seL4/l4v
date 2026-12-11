@@ -449,6 +449,10 @@ lemma unat_numDomains_to_H:
   "unat Kernel_C.numDomains = Kernel_Config.numDomains"
   by (clarsimp simp: Kernel_C.numDomains_def Kernel_Config.numDomains_def)
 
+lemma unat_domScheduleLength_to_H:
+  "unat domScheduleLength = numDomainSchedules"
+  by (simp add: domScheduleLength_def Kernel_Config.numDomainSchedules_def)
+
 lemma maxDom_to_H:
   "ucast maxDom = maxDomain"
   by (simp add: maxDomain_def Kernel_C.maxDom_def Kernel_Config.numDomains_def)

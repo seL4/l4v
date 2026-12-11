@@ -11,7 +11,7 @@ begin
 
 context Arch begin arch_global_naming
 
-named_theorems Scheduler_IF_assms
+clear_named_theorems Arch_assms (* accumulate assumptions for Scheduler_IF locale *)
 
 definition arch_globals_equiv_scheduler :: "kheap \<Rightarrow> kheap \<Rightarrow> arch_state \<Rightarrow> arch_state \<Rightarrow> bool" where
   "arch_globals_equiv_scheduler kh kh' as as' \<equiv>
@@ -20,98 +20,98 @@ definition arch_globals_equiv_scheduler :: "kheap \<Rightarrow> kheap \<Rightarr
 definition
   "arch_scheduler_affects_equiv s s' \<equiv> True"
 
-lemma arch_globals_equiv_from_scheduler[Scheduler_IF_assms]:
+lemma arch_globals_equiv_from_scheduler[Arch_assms]:
   "\<lbrakk> arch_globals_equiv_scheduler (kheap s) (kheap s') (arch_state s) (arch_state s');
      cur_thread s' \<noteq> idle_thread s \<longrightarrow> arch_scheduler_affects_equiv s s' \<rbrakk>
-     \<Longrightarrow> arch_globals_equiv (cur_thread s') (idle_thread s) (kheap s) (kheap s')
-                            (arch_state s) (arch_state s') (machine_state s) (machine_state s')"
+   \<Longrightarrow> arch_globals_equiv (cur_thread s') (idle_thread s) (kheap s) (kheap s')
+                          (arch_state s) (arch_state s') (machine_state s) (machine_state s')"
   by (clarsimp simp: arch_globals_equiv_scheduler_def arch_scheduler_affects_equiv_def)
 
-lemma arch_globals_equiv_scheduler_refl[Scheduler_IF_assms]:
+lemma arch_globals_equiv_scheduler_refl[Arch_assms]:
   "arch_globals_equiv_scheduler (kheap s) (kheap s) (arch_state s) (arch_state s)"
   by (simp add: idle_equiv_refl arch_globals_equiv_scheduler_def)
 
-lemma arch_globals_equiv_scheduler_sym[Scheduler_IF_assms]:
+lemma arch_globals_equiv_scheduler_sym[Arch_assms]:
   "arch_globals_equiv_scheduler (kheap s) (kheap s') (arch_state s) (arch_state s')
    \<Longrightarrow> arch_globals_equiv_scheduler (kheap s') (kheap s) (arch_state s') (arch_state s)"
   by (auto simp: arch_globals_equiv_scheduler_def)
 
-lemma arch_globals_equiv_scheduler_trans[Scheduler_IF_assms]:
+lemma arch_globals_equiv_scheduler_trans[Arch_assms]:
   "\<lbrakk> arch_globals_equiv_scheduler (kheap s) (kheap s') (arch_state s) (arch_state s');
      arch_globals_equiv_scheduler (kheap s') (kheap s'') (arch_state s') (arch_state s'') \<rbrakk>
-     \<Longrightarrow> arch_globals_equiv_scheduler (kheap s) (kheap s'') (arch_state s) (arch_state s'')"
+   \<Longrightarrow> arch_globals_equiv_scheduler (kheap s) (kheap s'') (arch_state s) (arch_state s'')"
   by (clarsimp simp: arch_globals_equiv_scheduler_def)
 
-lemma arch_scheduler_affects_equiv_trans[Scheduler_IF_assms, elim]:
+lemma arch_scheduler_affects_equiv_trans[Arch_assms, elim]:
   "\<lbrakk> arch_scheduler_affects_equiv s s'; arch_scheduler_affects_equiv s' s'' \<rbrakk>
-     \<Longrightarrow> arch_scheduler_affects_equiv s s''"
+   \<Longrightarrow> arch_scheduler_affects_equiv s s''"
   by (simp add: arch_scheduler_affects_equiv_def)
 
-lemma arch_scheduler_affects_equiv_sym[Scheduler_IF_assms, elim]:
+lemma arch_scheduler_affects_equiv_sym[Arch_assms, elim]:
   "arch_scheduler_affects_equiv s s' \<Longrightarrow> arch_scheduler_affects_equiv s' s"
   by (simp add: arch_scheduler_affects_equiv_def)
 
-lemma arch_scheduler_affects_equiv_sa_update[Scheduler_IF_assms, simp]:
+lemma arch_scheduler_affects_equiv_sa_update[Arch_assms, simp]:
   "arch_scheduler_affects_equiv (scheduler_action_update f s) s' =
    arch_scheduler_affects_equiv s s'"
   "arch_scheduler_affects_equiv s (scheduler_action_update f s') =
    arch_scheduler_affects_equiv s s'"
   by (auto simp: arch_scheduler_affects_equiv_def)
 
-lemma equiv_asid_cur_thread_update[Scheduler_IF_assms, simp]:
+lemma equiv_asid_cur_thread_update[Arch_assms, simp]:
   "equiv_asid asid (cur_thread_update f s) s' = equiv_asid asid s s'"
   "equiv_asid asid s (cur_thread_update f s') = equiv_asid asid s s'"
   by (auto simp: equiv_asid_def)
 
-lemma arch_scheduler_affects_equiv_ready_queues_update[Scheduler_IF_assms, simp]:
+lemma arch_scheduler_affects_equiv_ready_queues_update[Arch_assms, simp]:
   "arch_scheduler_affects_equiv (ready_queues_update f s) s' = arch_scheduler_affects_equiv s s'"
   "arch_scheduler_affects_equiv s (ready_queues_update f s') = arch_scheduler_affects_equiv s s'"
   by (auto simp: arch_scheduler_affects_equiv_def)
 
 crunch arch_switch_to_thread, arch_switch_to_idle_thread
-  for idle_thread[Scheduler_IF_assms, wp]: "\<lambda>s :: det_state. P (idle_thread s)"
+  for idle_thread[Arch_assms, wp]: "\<lambda>s :: det_state. P (idle_thread s)"
   (wp: crunch_wps simp: crunch_simps)
 
-declare arch_prepare_next_domain_idle_thread[Scheduler_IF_assms]
+declare arch_prepare_next_domain_idle_thread[Arch_assms]
 
 crunch arch_switch_to_thread, arch_switch_to_idle_thread
-  for cur_domain[Scheduler_IF_assms, wp]: "\<lambda>s. P (cur_domain s)"
-  and domain_fields[Scheduler_IF_assms, wp]: "domain_fields P"
+  for cur_domain[Arch_assms, wp]: "\<lambda>s. P (cur_domain s)"
+  and domain_fields[Arch_assms, wp]: "domain_fields P"
 
-lemma arch_switch_to_idle_thread_globals_equiv[Scheduler_IF_assms,wp]:
+lemma arch_switch_to_idle_thread_globals_equiv[Arch_assms,wp]:
   "\<lbrace>valid_arch_state and globals_equiv st\<rbrace> arch_switch_to_idle_thread \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
   unfolding arch_switch_to_idle_thread_def
   by wpsimp
 
-lemma arch_switch_to_idle_thread_work_units_completed[Scheduler_IF_assms,wp]:
+lemma arch_switch_to_idle_thread_work_units_completed[Arch_assms,wp]:
   "arch_switch_to_idle_thread \<lbrace>\<lambda>s. P (work_units_completed s)\<rbrace>"
   by wp
 
 crunch arch_activate_idle_thread
-  for cur_domain[Scheduler_IF_assms, wp]: "\<lambda>s. P (cur_domain s)"
-  and idle_thread[Scheduler_IF_assms, wp]: "\<lambda>s. P (idle_thread s)"
-  and irq_state_of_state[Scheduler_IF_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
-  and domain_fields[Scheduler_IF_assms, wp]: "domain_fields P"
+  for cur_domain[Arch_assms, wp]: "\<lambda>s. P (cur_domain s)"
+  and idle_thread[Arch_assms, wp]: "\<lambda>s. P (idle_thread s)"
+  and irq_state_of_state[Arch_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
+  and domain_fields[Arch_assms, wp]: "domain_fields P"
 
-lemma arch_scheduler_affects_equiv_cur_thread_update[Scheduler_IF_assms, simp]:
+lemma arch_scheduler_affects_equiv_cur_thread_update[Arch_assms, simp]:
   "arch_scheduler_affects_equiv (cur_thread_update f s) s' = arch_scheduler_affects_equiv s s'"
   "arch_scheduler_affects_equiv s (cur_thread_update f s') = arch_scheduler_affects_equiv s s'"
   by (auto simp: arch_scheduler_affects_equiv_def)
 
-lemma equiv_asid_domain_time_update[Scheduler_IF_assms, simp]:
+lemma equiv_asid_domain_time_update[Arch_assms, simp]:
   "equiv_asid asid (domain_time_update f s) s' = equiv_asid asid s s'"
   "equiv_asid asid s (domain_time_update f s') = equiv_asid asid s s'"
   by (auto simp: equiv_asid_def)
 
-lemma arch_scheduler_affects_equiv_domain_time_update[Scheduler_IF_assms, simp]:
+lemma arch_scheduler_affects_equiv_domain_time_update[Arch_assms, simp]:
   "arch_scheduler_affects_equiv (domain_time_update f s) s' = arch_scheduler_affects_equiv s s'"
   "arch_scheduler_affects_equiv s (domain_time_update f s') = arch_scheduler_affects_equiv s s'"
   by (auto simp: arch_scheduler_affects_equiv_def)
 
 crunch ackInterrupt
-  for irq_state[Scheduler_IF_assms, wp]: "\<lambda>s. P (irq_state s)"
+  for irq_state[Arch_assms, wp]: "\<lambda>s. P (irq_state s)"
 
-lemma thread_set_context_globals_equiv[Scheduler_IF_assms]:
+lemma thread_set_context_globals_equiv[Arch_assms]:
   "\<lbrace>(\<lambda>s. t = idle_thread s \<longrightarrow> tc = idle_context s) and invs and globals_equiv st\<rbrace>
    thread_set (tcb_arch_update (arch_tcb_context_set tc)) t
    \<lbrace>\<lambda>rv. globals_equiv st\<rbrace>"
@@ -124,35 +124,36 @@ lemma thread_set_context_globals_equiv[Scheduler_IF_assms]:
                    dest: valid_global_arch_objs_pt_at invs_arch_state)
   done
 
-lemma arch_scheduler_affects_equiv_update[Scheduler_IF_assms]:
+lemma arch_scheduler_affects_equiv_update[Arch_assms]:
   "arch_scheduler_affects_equiv st s
    \<Longrightarrow> arch_scheduler_affects_equiv st (s\<lparr>kheap := (kheap s)(x \<mapsto> TCB y')\<rparr>)"
   by (clarsimp simp: arch_scheduler_affects_equiv_def)
 
-lemma equiv_asid_equiv_update[Scheduler_IF_assms]:
+lemma equiv_asid_equiv_update[Arch_assms]:
   "\<lbrakk> get_tcb x s = Some y; equiv_asid asid st s \<rbrakk>
-     \<Longrightarrow> equiv_asid asid st (s\<lparr>kheap := (kheap s)(x \<mapsto> TCB y')\<rparr>)"
+   \<Longrightarrow> equiv_asid asid st (s\<lparr>kheap := (kheap s)(x \<mapsto> TCB y')\<rparr>)"
   by (clarsimp simp: equiv_asid_def obj_at_def get_tcb_def)
 
-declare arch_activate_idle_thread_domain_fields_invs[Scheduler_IF_assms]
+declare arch_activate_idle_thread_domain_fields_invs[Arch_assms]
 
-end
+lemmas Scheduler_IF_assms = Arch_assms (* extract accumulated assumptions *)
 
+end (* Arch *)
 
 arch_requalify_consts
   arch_globals_equiv_scheduler
   arch_scheduler_affects_equiv
 
-global_interpretation Scheduler_IF_1?:
-  Scheduler_IF_1 arch_globals_equiv_scheduler arch_scheduler_affects_equiv
+global_interpretation Scheduler_IF?:
+  Scheduler_IF arch_globals_equiv_scheduler arch_scheduler_affects_equiv
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Scheduler_IF_assms)?)
+    by (unfold_locales; (fact AARCH64.Scheduler_IF_assms)?)
 qed
 
-
 context Arch begin arch_global_naming
+
+clear_named_theorems Arch_assms (* accumulate assumptions for Scheduler_IF_2 locale *)
 
 (* scheduler_affects_equiv - states_equiv_for_labels *)
 definition scheduler_affects_inv where
@@ -228,16 +229,16 @@ lemma domain_fields_equiv_sym:
 
 lemma reads_respects_scheduler_from_labels:
   assumes ev: "\<And>L. states_equiv_valid aag L P f"
-    and inv: "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (cur_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_thread s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (scheduler_action s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (scheduler_action s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (work_units_completed s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (work_units_completed s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
-             "\<And>P st. \<lbrace>\<lambda>s. P (domain_fields_equiv st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (domain_fields_equiv st s)\<rbrace>"
-             "\<And>P st. \<lbrace>\<lambda>s. P (globals_equiv_scheduler st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (globals_equiv_scheduler st s)\<rbrace>"
-             "\<And>P st. \<lbrace>\<lambda>s. P (scheduler_globals_frame_equiv st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (scheduler_globals_frame_equiv st s)\<rbrace>"
-             "\<And>P st. \<lbrace>\<lambda>s. P (silc_dom_equiv aag st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (silc_dom_equiv aag st s)\<rbrace>"
+  assumes inv: "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (cur_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_thread s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (scheduler_action s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (scheduler_action s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (work_units_completed s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (work_units_completed s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
+               "\<And>P st. \<lbrace>\<lambda>s. P (domain_fields_equiv st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (domain_fields_equiv st s)\<rbrace>"
+               "\<And>P st. \<lbrace>\<lambda>s. P (globals_equiv_scheduler st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (globals_equiv_scheduler st s)\<rbrace>"
+               "\<And>P st. \<lbrace>\<lambda>s. P (scheduler_globals_frame_equiv st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (scheduler_globals_frame_equiv st s)\<rbrace>"
+               "\<And>P st. \<lbrace>\<lambda>s. P (silc_dom_equiv aag st s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (silc_dom_equiv aag st s)\<rbrace>"
   shows "reads_respects_scheduler aag l (P and Q) f"
   apply (simp add: reads_respects_scheduler_def2)
   apply (rule equiv_valid_inv_split_lr)
@@ -275,7 +276,7 @@ definition swap_things where
                           (machine_state t)\<rparr>
       \<lparr>cur_thread := cur_thread s\<rparr>"
 
-lemma globals_equiv_scheduler_inv'[Scheduler_IF_assms]:
+lemma globals_equiv_scheduler_inv'[Arch_assms]:
   "(\<And>st. \<lbrace>P and globals_equiv st\<rbrace> f \<lbrace>\<lambda>_. globals_equiv st\<rbrace>)
    \<Longrightarrow> \<lbrace>P and globals_equiv_scheduler s\<rbrace> f \<lbrace>\<lambda>_. globals_equiv_scheduler s\<rbrace>"
   apply atomize
@@ -297,7 +298,7 @@ crunch vcpu_switch
   for valid_global_arch_objs[wp]: "valid_global_arch_objs"
   (wp: valid_global_arch_objs_lift)
 
-lemma arch_switch_to_thread_globals_equiv_scheduler[Scheduler_IF_assms]:
+lemma arch_switch_to_thread_globals_equiv_scheduler[Arch_assms]:
   "\<lbrace>invs and globals_equiv_scheduler sta\<rbrace>
    arch_switch_to_thread thread
    \<lbrace>\<lambda>_. globals_equiv_scheduler sta\<rbrace>"
@@ -308,8 +309,8 @@ lemma arch_switch_to_thread_globals_equiv_scheduler[Scheduler_IF_assms]:
   done
 
 crunch arch_activate_idle_thread
-  for silc_dom_equiv[Scheduler_IF_assms, wp]: "silc_dom_equiv aag st"
-  and scheduler_affects_equiv[Scheduler_IF_assms, wp]: "scheduler_affects_equiv aag l st"
+  for silc_dom_equiv[Arch_assms, wp]: "silc_dom_equiv aag st"
+  and scheduler_affects_equiv[Arch_assms, wp]: "scheduler_affects_equiv aag l st"
 
 lemma set_vm_root_arch_scheduler_affects_equiv[wp]:
   "set_vm_root tcb \<lbrace>arch_scheduler_affects_equiv st\<rbrace>"
@@ -336,11 +337,11 @@ lemma store_cur_thread_fragment_midstrength_reads_respects:
   apply (rule equiv_valid_guard_imp)
    apply (rule equiv_valid_weaken_pre)
     apply (rule ev_asahi_ex_to_full_fragement)
-   apply  (auto simp: midstrength_scheduler_affects_equiv_def asahi_scheduler_affects_equiv_def
-                           asahi_ex_scheduler_affects_equiv_def states_equiv_for_def equiv_for_def
-                           arch_scheduler_affects_equiv_def equiv_asids_def equiv_asid_def
-                           scheduler_globals_frame_equiv_def
-                 simp del: split_paired_All)
+   apply (auto simp: midstrength_scheduler_affects_equiv_def asahi_scheduler_affects_equiv_def
+                     asahi_ex_scheduler_affects_equiv_def states_equiv_for_def equiv_for_def
+                     arch_scheduler_affects_equiv_def equiv_asids_def equiv_asid_def
+                     scheduler_globals_frame_equiv_def
+           simp del: split_paired_All)
   done
 
 lemma set_vm_root_globals_equiv_scheduler:
@@ -351,7 +352,7 @@ lemma set_vm_root_globals_equiv_scheduler:
 
 lemma equiv_valid_inv_A_conjI:
   "\<lbrakk> equiv_valid_inv I A P f; equiv_valid_rv_inv I A' \<top>\<top> P f \<rbrakk>
-     \<Longrightarrow> equiv_valid_inv I (\<lambda>s s'. A s s' \<and> A' s s') P f"
+   \<Longrightarrow> equiv_valid_inv I (\<lambda>s s'. A s s' \<and> A' s s') P f"
   apply (clarsimp simp: equiv_valid_def2 equiv_valid_2_def)
   apply (erule_tac x=s in allE, erule_tac x=s in allE)
   apply (erule_tac x=t in allE, erule_tac x=t in allE)
@@ -391,12 +392,12 @@ lemma midstrength_reads_respects_scheduler_from_labels:
 
 lemma weak_reads_respects_scheduler_from_labels:
   assumes ev: "\<And>L. states_equiv_valid aag L P f"
-    and inv: "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. domain_fields_equiv st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. domain_fields_equiv st s\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. globals_equiv_scheduler st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. globals_equiv_scheduler st s\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. silc_dom_equiv aag st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. silc_dom_equiv aag st s\<rbrace>"
+  assumes inv: "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. domain_fields_equiv st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. domain_fields_equiv st s\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. globals_equiv_scheduler st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. globals_equiv_scheduler st s\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. silc_dom_equiv aag st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. silc_dom_equiv aag st s\<rbrace>"
   shows "equiv_valid_inv (scheduler_equiv aag) (weak_scheduler_affects_equiv aag l) (P and Q) f"
   apply (rule equiv_valid_inv_split_lr)
    apply (rule equiv_valid_rv_inv_lift)
@@ -471,7 +472,7 @@ lemma next_domain_snippet_cur_fpu_in_cur_domain:
   unfolding arch_prepare_next_domain_def
   by wpsimp
 
-lemmas [Scheduler_IF_assms] =
+lemmas [Arch_assms] =
   arch_switch_to_thread_silc_dom_equiv
   arch_switch_to_idle_thread_silc_dom_equiv
   set_scheduler_action_cur_vcpu_in_cur_domain
@@ -513,13 +514,13 @@ lemma set_global_user_vspace_midstrength_reads_respects:
      apply (auto simp: scheduler_equiv_sym midstrength_scheduler_affects_equiv_sym)
   done
 
-lemma arch_switch_to_idle_thread_midstrength_reads_respects[Scheduler_IF_assms]:
+lemma arch_switch_to_idle_thread_midstrength_reads_respects[Arch_assms]:
   "equiv_valid_inv (scheduler_equiv aag) (midstrength_scheduler_affects_equiv aag l)
                    (valid_arch_state and valid_silc_label aag) arch_switch_to_idle_thread"
   unfolding arch_switch_to_idle_thread_def
   by (wp set_global_user_vspace_midstrength_reads_respects vcpu_switch_midstrength_reads_respects_scheduler)
 
-lemma arch_switch_to_idle_thread_globals_equiv_scheduler[Scheduler_IF_assms, wp]:
+lemma arch_switch_to_idle_thread_globals_equiv_scheduler[Arch_assms, wp]:
   "\<lbrace>valid_arch_state and globals_equiv_scheduler sta\<rbrace>
    arch_switch_to_idle_thread
    \<lbrace>\<lambda>_. globals_equiv_scheduler sta\<rbrace>"
@@ -577,7 +578,7 @@ lemma vcpu_switch_None_equiv_but_for_labels:
 
 lemma tcb_invisible:
   "\<lbrakk> \<not> reads_scheduler_cur_domain aag l s; pas_refined aag s; in_cur_domain t s; tcb_at t s \<rbrakk>
-    \<Longrightarrow> pasObjectAbs aag t \<notin> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag t \<notin> reads_scheduler aag l"
   apply (drule tcb_at_ko_at, clarsimp)
   apply (drule ko_at_etcbD)
   apply (frule (1) tcb_domain_wellformed)
@@ -589,7 +590,7 @@ lemma tcb_invisible:
 
 lemma vcpu_controls_associated_tcb:
   "\<lbrakk> pas_refined aag s; vcpus_of s v = Some vcpu; vcpu_tcb vcpu = Some t \<rbrakk>
-     \<Longrightarrow> (v, Control, t) \<in> state_objs_to_policy s"
+   \<Longrightarrow> (v, Control, t) \<in> state_objs_to_policy s"
   by (fastforce simp: sbta_href state_objs_to_policy_def state_hyp_refs_of_def opt_map_def
                 dest: pas_refined_mem is_subject_trans split: option.splits)+
 
@@ -600,11 +601,11 @@ lemma invs_cur_vcpu:
 
 lemma vcpu_invisible:
   assumes nrs: "\<not> reads_scheduler_cur_domain aag l s"
-  and pwn: "pas_wellformed_noninterference aag"
+  assumes pwn: "pas_wellformed_noninterference aag"
   shows
   "\<lbrakk> pas_refined aag s; valid_silc_label aag s;
      invs s; current_vcpu s = Some (vr,b); cur_vcpu_in_cur_domain s \<rbrakk>
-     \<Longrightarrow> pasObjectAbs aag vr \<notin> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag vr \<notin> reads_scheduler aag l"
   apply (prop_tac "cur_vcpu s")
    apply (erule invs_cur_vcpu)
   apply (clarsimp simp: cur_vcpu_def opt_pred_def split: option.splits)
@@ -627,7 +628,7 @@ lemma vcpu_invisible:
   apply simp
   done
 
-lemma arch_switch_to_idle_thread_unobservable[Scheduler_IF_assms]:
+lemma arch_switch_to_idle_thread_unobservable[Arch_assms]:
   assumes wellformed: "pas_wellformed_noninterference aag"
   notes domains_distinct = pas_wellformed_noninterference_domains_distinct[OF wellformed]
   shows
@@ -667,7 +668,7 @@ lemma lazy_fpu_restore_equiv_but_for_labels:
 lemma cur_fpu_invisible:
   "\<lbrakk> pas_refined aag s; \<not> reads_scheduler_cur_domain aag l s; cur_fpu_in_cur_domain s;
      valid_cur_fpu s; current_fpu s = Some t \<rbrakk>
-    \<Longrightarrow> pasObjectAbs aag t \<notin> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag t \<notin> reads_scheduler aag l"
   apply (clarsimp simp: cur_fpu_in_cur_domain_def)
   apply (frule current_fpu_owner_Some_tcb_at, fastforce)
   apply (drule tcb_at_ko_at, clarsimp)
@@ -753,7 +754,7 @@ lemma vcpu_switch_scheduler_affects_equiv:
 
 lemma tcb_controls_associated_vcpu:
   "\<lbrakk> pas_refined aag s; get_tcb t s = Some tcb; tcb_vcpu (tcb_arch tcb) = Some v \<rbrakk>
-     \<Longrightarrow> (t, Control, v) \<in> state_objs_to_policy s"
+   \<Longrightarrow> (t, Control, v) \<in> state_objs_to_policy s"
   by (fastforce simp: sbta_href state_objs_to_policy_def state_hyp_refs_of_def get_tcb_def
                 dest: pas_refined_mem is_subject_trans split: option.splits kernel_object.splits)+
 
@@ -761,7 +762,7 @@ lemma associated_vcpu_invisible:
   "\<lbrakk> pas_wellformed_noninterference aag; pasObjectAbs aag t \<notin> reads_scheduler aag l;
      pas_refined aag s; valid_silc_label aag s; invs s;
      get_tcb t s = Some tcb; tcb_vcpu (tcb_arch tcb) = Some vr \<rbrakk>
-     \<Longrightarrow> pasObjectAbs aag vr \<notin> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag vr \<notin> reads_scheduler aag l"
   apply (frule (2) tcb_controls_associated_vcpu)
   apply (prop_tac "pasObjectAbs aag t \<noteq> SilcLabel")
    apply (fastforce simp: valid_silc_label_def obj_at_def is_cap_table_def get_tcb_Some)
@@ -771,7 +772,7 @@ lemma associated_vcpu_invisible:
   apply simp
   done
 
-lemma arch_switch_to_thread_unobservable[Scheduler_IF_assms]:
+lemma arch_switch_to_thread_unobservable[Arch_assms]:
   assumes wellformed[wp]: "pas_wellformed_noninterference aag"
   notes domains_distinct[wp] = pas_wellformed_noninterference_domains_distinct[OF wellformed]
   shows
@@ -792,7 +793,7 @@ lemma arch_switch_to_thread_unobservable[Scheduler_IF_assms]:
   using wellformed by (clarsimp simp: associated_vcpu_invisible)
 
 (* Can split, but probably more effort to generalise *)
-lemma next_domain_midstrength_equiv_scheduler[Scheduler_IF_assms]:
+lemma next_domain_midstrength_equiv_scheduler[Arch_assms]:
   "equiv_valid (scheduler_equiv aag) (weak_scheduler_affects_equiv aag l)
                (midstrength_scheduler_affects_equiv aag l) \<top> next_domain"
   apply (simp add: next_domain_def)
@@ -833,11 +834,11 @@ lemma dmo_resetTimer_tcb_cur_fpu_of[wp]:
   "do_machine_op resetTimer \<lbrace>\<lambda>s. P (tcb_cur_fpu_of s)\<rbrace>"
   by (wpsimp wp: dmo_wp simp: comp_def)
 
-lemma dmo_resetTimer_reads_respects_scheduler[Scheduler_IF_assms]:
+lemma dmo_resetTimer_reads_respects_scheduler[Arch_assms]:
   "reads_respects_scheduler aag l \<top> (do_machine_op resetTimer)"
   apply (rule reads_respects_scheduler_unobservable)
    apply (rule scheduler_equiv_lift)
-        apply (simp add: globals_equiv_scheduler_def[abs_def]  idle_equiv_def)
+        apply (simp add: globals_equiv_scheduler_def[abs_def] idle_equiv_def)
         apply (wpsimp wp: dmo_wp)
        apply ((wp silc_dom_lift dmo_wp | simp)+)[5]
   apply (rule scheduler_affects_equiv_unobservable)
@@ -846,14 +847,14 @@ lemma dmo_resetTimer_reads_respects_scheduler[Scheduler_IF_assms]:
   apply (wpsimp wp: dmo_wp simp: arch_scheduler_affects_equiv_def)
   done
 
-lemma ackInterrupt_reads_respects_scheduler[Scheduler_IF_assms]:
+lemma ackInterrupt_reads_respects_scheduler[Arch_assms]:
   "reads_respects_scheduler aag l \<top> (do_machine_op (ackInterrupt irq))"
   apply (rule reads_respects_scheduler_unobservable)
    apply (rule scheduler_equiv_lift)
-        apply (simp add:  globals_equiv_scheduler_def[abs_def] idle_equiv_def)
+        apply (simp add: globals_equiv_scheduler_def[abs_def] idle_equiv_def)
         apply (rule hoare_pre)
          apply wps
-         apply (wp dmo_wp ackInterrupt_irq_masks | simp add:no_irq_def)+
+         apply (wp dmo_wp ackInterrupt_irq_masks | simp add: no_irq_def)+
         apply clarsimp
        apply ((wp silc_dom_lift dmo_wp | simp)+)[5]
   apply (rule scheduler_affects_equiv_unobservable)
@@ -863,7 +864,7 @@ lemma ackInterrupt_reads_respects_scheduler[Scheduler_IF_assms]:
          apply (wp dmo_wp | simp add: arch_scheduler_affects_equiv_def ackInterrupt_def)+
   done
 
-lemma thread_set_scheduler_affects_equiv[Scheduler_IF_assms, wp]:
+lemma thread_set_scheduler_affects_equiv[Arch_assms, wp]:
   "\<lbrace>(\<lambda>s. x \<noteq> idle_thread s \<longrightarrow> pasObjectAbs aag x \<notin> reads_scheduler aag l) and
     (\<lambda>s. x = idle_thread s \<longrightarrow> tc = idle_context s) and scheduler_affects_equiv aag l st\<rbrace>
    thread_set (tcb_arch_update (arch_tcb_context_set tc)) x
@@ -890,7 +891,7 @@ lemma thread_set_scheduler_affects_equiv[Scheduler_IF_assms, wp]:
   done
 
 
-lemma thread_set_reads_respects_scheduler[Scheduler_IF_assms]:
+lemma thread_set_reads_respects_scheduler[Arch_assms]:
   "reads_respects_scheduler aag l (valid_arch_state and K (valid_tcb_context_update f))
                                   (thread_set f t)"
   apply (rule gen_asm_ev)
@@ -918,14 +919,14 @@ lemma thread_set_reads_respects_scheduler[Scheduler_IF_assms]:
   apply (clarsimp simp: scheduler_globals_frame_equiv_def arch_scheduler_affects_equiv_def)
   done
 
-lemma arch_activate_idle_thread_reads_respects_scheduler[Scheduler_IF_assms, wp]:
+lemma arch_activate_idle_thread_reads_respects_scheduler[Arch_assms, wp]:
   "reads_respects_scheduler aag l \<top> (arch_activate_idle_thread rv)"
   unfolding arch_activate_idle_thread_def by wpsimp
 
 lemma tcb_visible:
   "\<lbrakk> reads_scheduler_cur_domain aag l s; pas_refined aag s;
      pas_domains_distinct aag; in_cur_domain t s; tcb_at t s \<rbrakk>
-     \<Longrightarrow> pasObjectAbs aag t \<in> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag t \<in> reads_scheduler aag l"
   apply (drule tcb_at_ko_at, clarsimp)
   apply (drule ko_at_etcbD)
   apply (frule (1) tcb_domain_wellformed)
@@ -939,12 +940,12 @@ lemma tcb_visible:
 
 lemma associated_vcpu_visible:
   assumes nrs: "reads_scheduler_cur_domain aag l s"
-  and pwn: "pas_wellformed_noninterference aag"
+  assumes pwn: "pas_wellformed_noninterference aag"
   shows
   "\<lbrakk> pasObjectAbs aag t \<in> reads_scheduler aag l;
      pas_refined aag s; valid_silc_label aag s; invs s;
      get_tcb t s = Some tcb; tcb_vcpu (tcb_arch tcb) = Some vr \<rbrakk>
-     \<Longrightarrow> pasObjectAbs aag vr \<in> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag vr \<in> reads_scheduler aag l"
   apply (frule (2) tcb_controls_associated_vcpu)
   apply (prop_tac "pasObjectAbs aag t \<noteq> SilcLabel")
    apply (fastforce simp: valid_silc_label_def obj_at_def is_cap_table_def get_tcb_Some)
@@ -956,12 +957,12 @@ lemma associated_vcpu_visible:
 
 lemma vcpu_visible:
   assumes rs: "reads_scheduler_cur_domain aag l s"
-  and wellformed: "pas_wellformed_noninterference aag"
+  assumes wellformed: "pas_wellformed_noninterference aag"
   notes domains_distinct[wp] = pas_wellformed_noninterference_domains_distinct[OF wellformed]
   shows
   "\<lbrakk> pas_refined aag s; valid_silc_label aag s;
      invs s; current_vcpu s = Some (vr,b); cur_vcpu_in_cur_domain s \<rbrakk>
-     \<Longrightarrow> pasObjectAbs aag vr \<in> reads_scheduler aag l"
+   \<Longrightarrow> pasObjectAbs aag vr \<in> reads_scheduler aag l"
   apply (prop_tac "cur_vcpu s")
    apply (erule invs_cur_vcpu)
   apply (clarsimp simp: cur_vcpu_def opt_pred_def split: option.splits)
@@ -1279,7 +1280,7 @@ lemma vcpu_flush_globals_equiv_scheduler[wp]:
   "\<lbrace>valid_arch_state and globals_equiv_scheduler s\<rbrace> vcpu_flush \<lbrace>\<lambda>_. globals_equiv_scheduler s\<rbrace>"
   by (wp globals_equiv_scheduler_inv' vcpu_flush_globals_equiv | fastforce)+
 
-lemma arch_prepare_next_domain_globals_equiv_scheduler[Scheduler_IF_assms]:
+lemma arch_prepare_next_domain_globals_equiv_scheduler[Arch_assms]:
   "\<lbrace>invs and globals_equiv_scheduler st\<rbrace> arch_prepare_next_domain \<lbrace>\<lambda>_. globals_equiv_scheduler st\<rbrace>"
   unfolding arch_prepare_next_domain_def
   by wpsimp
@@ -1332,18 +1333,18 @@ lemma arch_prepare_next_domain_states_equiv_valid:
 crunch arch_prepare_next_domain
   for domain_time[wp]: "\<lambda>s. P (domain_time s)"
   and domain_index[wp]: "\<lambda>s. P (domain_index s)"
-  (simp : crunch_simps wp: crunch_wps)
+  (simp: crunch_simps wp: crunch_wps)
 
 crunch arch_prepare_next_domain
   for globals_equiv[wp]: "globals_equiv st"
   (wp: valid_silc_label_lift)
 
-lemma arch_prepare_next_domain_weak_scheduler_reads_respects[Scheduler_IF_assms]:
+lemma arch_prepare_next_domain_weak_scheduler_reads_respects[Arch_assms]:
   "weak_reads_respects_scheduler aag l (invs and valid_silc_label aag) arch_prepare_next_domain"
   apply (rule equiv_valid_guard_imp)
    apply (rule_tac Q="invs and valid_silc_label aag" in weak_reads_respects_scheduler_from_labels)
          apply (rule arch_prepare_next_domain_states_equiv_valid)
-        apply (wpsimp wp: domain_fields_equiv_lift  globals_equiv_scheduler_inv'[where P="invs"])+
+        apply (wpsimp wp: domain_fields_equiv_lift globals_equiv_scheduler_inv'[where P="invs"])+
   done
 
 lemma gets_cur_fpu_of_states_equiv_valid:
@@ -1379,7 +1380,7 @@ lemma set_vm_root_states_equiv_valid[wp]:
   done
 
 lemma arch_switch_to_thread_states_equiv_valid:
-  "states_equiv_valid aag L (invs and  K (L (pasObjectAbs aag t))) (arch_switch_to_thread t)"
+  "states_equiv_valid aag L (invs and K (L (pasObjectAbs aag t))) (arch_switch_to_thread t)"
   unfolding arch_switch_to_thread_def
   apply (wpsimp wp: vcpu_switch_states_equiv_valid)
   apply (auto simp: states_equiv_for_def get_tcb_def equiv_for_def)
@@ -1387,13 +1388,13 @@ lemma arch_switch_to_thread_states_equiv_valid:
 
 lemma midstrength_reads_respects_scheduler_from_labels':
   assumes ev: "\<And>L. states_equiv_valid aag L (P (L o pasObjectAbs aag)) f"
-    and inv: "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (work_units_completed s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (work_units_completed s)\<rbrace>"
-             "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. domain_fields_equiv st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. domain_fields_equiv st s\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. globals_equiv_scheduler st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. globals_equiv_scheduler st s\<rbrace>"
-             "\<And>st. \<lbrace>\<lambda>s. silc_dom_equiv aag st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. silc_dom_equiv aag st s\<rbrace>"
+  assumes inv: "\<And>P. \<lbrace>\<lambda>s. P (idle_thread s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (idle_thread s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (irq_state_of_state s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (irq_state_of_state s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (work_units_completed s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (work_units_completed s)\<rbrace>"
+               "\<And>P. \<lbrace>\<lambda>s. P (cur_domain s) \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. P (cur_domain s)\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. domain_fields_equiv st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. domain_fields_equiv st s\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. globals_equiv_scheduler st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. globals_equiv_scheduler st s\<rbrace>"
+               "\<And>st. \<lbrace>\<lambda>s. silc_dom_equiv aag st s \<and> Q s\<rbrace> f \<lbrace>\<lambda>_ s. silc_dom_equiv aag st s\<rbrace>"
   shows "equiv_valid_inv (scheduler_equiv aag) (midstrength_scheduler_affects_equiv aag l)
                          (P (\<lambda>x. pasObjectAbs aag x \<in> reads_scheduler aag l) and Q) f"
   apply (rule equiv_valid_inv_split_lr)
@@ -1431,7 +1432,7 @@ lemma midstrength_cur_domain_unobservable':
    \<Longrightarrow> equiv_valid_inv (scheduler_equiv aag) (midstrength_scheduler_affects_equiv aag l)
          ((\<lambda>s. \<not> reads_scheduler_cur_domain aag l s) and P) f"
   apply (clarsimp simp: scheduler_equiv_def domain_fields_equiv_def scheduler_affects_equiv_def
-                        equiv_valid_def2 equiv_valid_2_def  midstrength_scheduler_affects_equiv_def)
+                        equiv_valid_def2 equiv_valid_2_def midstrength_scheduler_affects_equiv_def)
   apply (drule_tac x=s in spec)
   apply (drule_tac x=t in spec)
   apply clarsimp
@@ -1514,7 +1515,7 @@ lemma arch_switch_to_thread_midstrength_reads_respects_scheduler':
   apply (erule_tac x="cur_domain s" in allE, clarsimp)
   done
 
-lemma arch_switch_to_thread_midstrength_reads_respects_scheduler[Scheduler_IF_assms, wp]:
+lemma arch_switch_to_thread_midstrength_reads_respects_scheduler[Arch_assms, wp]:
   assumes wellformed[wp]: "pas_wellformed_noninterference aag"
   notes domains_distinct[wp] = pas_wellformed_noninterference_domains_distinct[OF wellformed]
     shows "midstrength_reads_respects_scheduler aag l
@@ -1536,21 +1537,22 @@ lemma arch_switch_to_thread_midstrength_reads_respects_scheduler[Scheduler_IF_as
 definition cur_hyp_in_cur_domain where
   "cur_hyp_in_cur_domain \<equiv> cur_vcpu_in_cur_domain"
 
-end
+lemmas Scheduler_IF_2_assms = Arch_assms[folded cur_hyp_in_cur_domain_def] (* extract accumulated assumptions *)
+
+end (* Arch *)
 
 arch_requalify_consts cur_hyp_in_cur_domain cur_fpu_in_cur_domain
-
 
 global_interpretation Scheduler_IF_2?:
   Scheduler_IF_2 arch_globals_equiv_scheduler arch_scheduler_affects_equiv _ cur_hyp_in_cur_domain cur_fpu_in_cur_domain
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Scheduler_IF_assms[folded cur_hyp_in_cur_domain_def])?)
+    by (unfold_locales; (fact AARCH64.Scheduler_IF_2_assms)?)
 qed
 
+(* The locale assumption for globals_equiv_scheduler_inv' requires a fixed type for f.
+   We replace this assumption with its polymorphic variant. *)
 
-(* FIXME AARCH64 IF: add comment *)
 hide_fact Scheduler_IF_2.globals_equiv_scheduler_inv'
 arch_requalify_facts globals_equiv_scheduler_inv'
 

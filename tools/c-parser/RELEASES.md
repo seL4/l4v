@@ -199,3 +199,22 @@
   translation replaces them as before with an `asm_semantics_ok_to_ignore`
   guard. Use `--unhandled_asm` in the standalone parser to list these
   statements.
+- Fix the value of SCHAR_MAX to 8 bit. This affects signed char only.
+- On X64, plain `char` is now signed, matching the x86-64 System V ABI.
+- Allow `t_hrs` in `MODIFIES` annotations to specify that the heap changes.
+- New annotation `DONT_RETURN` for functions that end the execution of the C
+  program. Must be used with `DONT_TRANSLATE`, must be declared `noreturn`, and
+  must have a `MODIFIES` annotation. The body of such a function is the standard
+  spec body followed by THROW.
+  Functions that transitively call `DONT_RETURN` functions are called "exiting"
+  functions and must be declared with compiler attribute `noreturn`. Exiting
+  functions have no `TRY`/`CATCH` around their function body. Exiting functions
+  that use `return` or call exiting functions inside loop bodies or switch
+  statements are rejected, to make sure the exit exception can travel to the top.
+  See `testfiles/noreturn_exit.c` and `.thy` for examples. Functions without
+  noreturn or annotations are unchanged.
+- Signed `a % b` now has the same `SignedArithmetic` guard as `a / b`.
+  This guards against `INT_MIN % -1`, which is undefined behaviour.
+- Fix constant folding for signed `/` and `%`. Negative operands now truncate
+  towards zero (e.g. `-7 / 2` is now `-3`) instead of rounding down as div/mod
+  in SML.

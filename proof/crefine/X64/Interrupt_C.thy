@@ -376,6 +376,11 @@ lemma Platform_maxIRQ:
   "maxIRQ = scast Kernel_C.maxIRQ"
    by (simp add: maxIRQ_def Kernel_C.maxIRQ_def)
 
+(* sync check for ioapicIRQLines constant with C *)
+lemma Platform_ioapicIRQLines:
+  "Kernel_Config.ioapicIRQLines = scast Kernel_C.ioapicIRQLines"
+  by (simp add: ioapicIRQLines_def Kernel_C.ioapicIRQLines_def)
+
 lemma le_maxirq_ucast_explicit:
   "irq \<le> 0x7D \<Longrightarrow> UCAST(8 \<rightarrow> 64) irq < 0x7E"
   apply (subgoal_tac "UCAST(8 \<rightarrow> 64) irq \<le> UCAST(8 \<rightarrow> 64) 0x7D \<and> LENGTH(8) \<le> LENGTH(64)")
@@ -412,7 +417,7 @@ lemma updateIRQState_ccorres:
   done
 
 lemma Arch_invokeIRQControl_ccorres:
-  "x64_irq_state_relation (X64IRQIOAPIC ioapic pin level polarity True) irq_state_c \<Longrightarrow>
+  "x64_irq_state_relation (X64IRQIOAPIC ioapic pin level polarity) irq_state_c \<Longrightarrow>
    ccorres (K (K \<bottom>) \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
       (invs' and cte_at' parent and (\<lambda>_. ucast irq \<le> (scast Kernel_C.maxIRQ :: machine_word)))
       (UNIV \<inter> {s. irq_' s = ucast irq}
@@ -420,7 +425,7 @@ lemma Arch_invokeIRQControl_ccorres:
             \<inter> {s. controlSlot_' s = cte_Ptr parent}
             \<inter> {s. irqState___struct_x86_irq_state_C_' s = irq_state_c})
       hs
-      (do y <- updateIRQState irq (X64IRQIOAPIC ioapic pin level polarity True);
+      (do y <- updateIRQState irq (X64IRQIOAPIC ioapic pin level polarity);
           y <- setIRQState irqstate.IRQSignal irq;
           liftE (cteInsert (capability.IRQHandlerCap irq) parent slot)
        od)
@@ -497,8 +502,10 @@ lemma invokeIssueIRQHandlerIOAPIC_ccorres:
    apply (ctac (no_vcg) add: ioapicMapPinToVector_ccorres)
     apply clarsimp
     apply (rule ccorres_add_returnOk)
-    apply (subgoal_tac "x64_irq_state_relation (X64IRQIOAPIC (ioapic && mask 5) (pin && mask 5) (level && 1) (polarity && 1) True)
-                                               irqState___struct_x86_irq_state_C")
+    apply (subgoal_tac "x64_irq_state_relation
+                          (X64IRQIOAPIC (ioapic && mask 5) (pin && mask 8) (level && 1)
+                                        (polarity && 1))
+                          irqState___struct_x86_irq_state_C")
      prefer 2
      apply (fastforce simp: x64_irq_state_relation_def x86_irq_state_irq_ioapic_lift x64_irq_state_relation_helpers)
     apply (ctac add: Arch_invokeIRQControl_ccorres)
@@ -558,7 +565,7 @@ lemma rf_sr_x64KSIOAPICnIRQs:
   "\<lbrakk> (s,s') \<in> rf_sr; i < of_nat maxNumIOAPIC \<rbrakk> \<Longrightarrow>
    ioapic_nirqs_' (globals s').[unat i] = x64KSIOAPICnIRQs (ksArchState s) i"
   by (clarsimp simp: rf_sr_def cstate_relation_def carch_state_relation_def Let_def
-                     array_relation_def)
+                     array_relation_def word_le_minus_one_leq)
 
 lemma ioapic_decode_map_pin_to_vector_ccorres:
   "ccorres (intr_and_se_rel \<currency> dc)
@@ -624,7 +631,8 @@ lemma ioapic_decode_map_pin_to_vector_ccorres:
       apply (rule_tac P="\<lambda>s. ioapic_nirqs = x64KSIOAPICnIRQs (ksArchState s) \<and>
                              numIOAPICs \<le> of_nat maxNumIOAPIC \<and>
                              0 < x64KSIOAPICnIRQs (ksArchState s) ioapic \<and>
-                             x64KSIOAPICnIRQs (ksArchState s) ioapic \<le> ucast ioapicIRQLines"
+                             x64KSIOAPICnIRQs (ksArchState s) ioapic \<le>
+                               ucast Kernel_Config.ioapicIRQLines"
                   and P'="UNIV" in ccorres_from_vcg_throws)
       apply (rule allI, rule conseqPre, vcg)
       apply (clarsimp simp: fst_throwError_returnOk syscall_error_to_H_cases

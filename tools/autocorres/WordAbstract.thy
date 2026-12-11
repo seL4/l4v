@@ -236,8 +236,16 @@ lemma snat_abstract_binops:
   "abstract_binop (\<lambda>a b. WORD_MIN TYPE('a) \<le> a * b \<and> a * b \<le> WORD_MAX TYPE('a)) (sint :: 'a signed word \<Rightarrow> int) (*) (*)"
   "abstract_binop (\<lambda>a b. WORD_MIN TYPE('a) \<le> a - b \<and> a - b \<le> WORD_MAX TYPE('a)) (sint :: 'a signed word \<Rightarrow> int) (-) (-)"
   "abstract_binop (\<lambda>a b. WORD_MIN TYPE('a) \<le> a sdiv b \<and> a sdiv b \<le> WORD_MAX TYPE('a)) (sint :: 'a signed word \<Rightarrow> int) (sdiv) (sdiv)"
-  "abstract_binop (\<lambda>a b. WORD_MIN TYPE('a) \<le> a smod b \<and> a smod b \<le> WORD_MAX TYPE('a)) (sint :: 'a signed word \<Rightarrow> int) (smod) (smod)"
   by (auto simp: signed_arith_sint word_size WORD_MIN_def WORD_MAX_def)
+
+lemma sint_smod:
+  "sint (a smod b) = sint a smod sint b"
+  using smod_word_min[of a b] smod_word_max[of a b]
+  by (simp add: signed_mod_arith signed_take_bit_int_eq_self_iff)
+
+lemma snat_abstract_smod:
+  "abstract_binop (\<lambda>a b. True) (sint :: 'a::len signed word \<Rightarrow> int) (smod) (smod)"
+  by (simp add: sint_smod)
 
 lemma sint_bitwise_abstract_binops:
   "abstract_binop (\<lambda>a b. True) (sint :: 'a::len signed word \<Rightarrow> int) (AND) (AND)"
@@ -409,7 +417,7 @@ lemmas abstract_val_signed_ops [simplified simp_thms] =
   abstract_expr_binop [OF snat_abstract_binops(2)]
   abstract_expr_binop [OF snat_abstract_binops(3)]
   abstract_expr_binop [OF snat_abstract_binops(4)]
-  abstract_expr_binop [OF snat_abstract_binops(5)]
+  abstract_expr_binop [OF snat_abstract_smod]
   abstract_expr_binop [OF sint_bitwise_abstract_binops(1)]
   abstract_expr_binop [OF sint_bitwise_abstract_binops(2)]
   abstract_expr_binop [OF sint_bitwise_abstract_binops(3)]

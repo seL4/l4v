@@ -395,7 +395,6 @@ crunch tcbEPAppend, tcbEPDequeue, tcbNTFNAppend, tcbNTFNDequeue
   and irq_node'[wp]: "\<lambda>s. P (irq_node' s)"
   and valid_irq_states'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and is_reply_linked[wp]: "\<lambda>s. P (is_reply_linked replyPtr s)"
   (wp: crunch_wps is_reply_linked_lift)
 
@@ -1704,7 +1703,6 @@ crunch cancelIPC
   and valid_arch'[wp]: "valid_arch_state'"
   and typ_at'[wp]: "\<lambda>s. P (typ_at' T p s)"
   and vms'[wp]: "valid_machine_state'"
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ntfn_at'[wp]: "ntfn_at' t"
   (wp: hoare_vcg_all_lift crunch_wps simp: crunch_simps)
 
@@ -3423,7 +3421,6 @@ crunch removeAndRestartEPQueuedThread, removeAndRestartNTFNQueuedThread,
   and valid_irq_states'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
   and ksInterruptState[wp]: "\<lambda>s. P (ksInterruptState s)"
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"

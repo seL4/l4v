@@ -361,6 +361,11 @@ fun eval_binop (l, r) (binop, (n1,ty1), (n2,ty2)) = let
                | RShift => integer_promotions ty2
                | _ => arithmetic_conversion (ty1, ty2)
   val safeop = fn f => safeop (l,r) destty f (n1,n2)
+  fun divop f =
+      if n2 = 0 then
+        (Feedback.errorStr'(l, r, "Division by zero in constant expression");
+         (0, destty))
+      else f ()
 in
   case binop of
     Lt => bool (n1 < n2)
@@ -374,8 +379,9 @@ in
   | Plus => safeop op+
   | Times => safeop op*
   | Minus => safeop op-
-  | Divides => safeop (op div)
-  | Modulus => safeop (op mod)
+  (* use fn () so we are not getting an ML exception for division by 0, but an error message *)
+  | Divides => divop (fn () => safeop quot)
+  | Modulus => divop (fn () => (safeop quot; safeop rem))
   | BitwiseAnd => (andb(n1, n2), destty)
   | BitwiseOr => (orb(n1, n2), destty)
   | BitwiseXOr => (xorb(n1, n2), destty)

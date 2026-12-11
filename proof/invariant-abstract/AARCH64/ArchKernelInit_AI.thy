@@ -19,7 +19,7 @@ text \<open>
 \<close>
 
 lemmas ptr_defs = idle_thread_ptr_def idle_sc_ptr_def init_irq_node_ptr_def arm_global_pt_ptr_def
-lemmas state_defs = init_A_st_def init_kheap_def init_arch_state_def
+lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def
                     init_vspace_uses_def ptr_defs global_pt_obj_def
 
 lemma is_tcb_TCB[simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
@@ -55,33 +55,38 @@ lemma is_reply_cap_NullCap[simp]: "\<not>is_reply_cap NullCap"
 
 declare cap_range_NullCap [simp]
 
-lemma pptr_base_num:
-  "pptr_base = 0x8000000000"
+schematic_goal pptr_base_num:
+  "pptr_base = ?val"
   by (simp add: pptr_base_def pptrBase_def canonical_bit_def)
+
+schematic_goal kernel_elf_base_num:
+  "kernel_elf_base = ?val"
+  by (simp add: kernel_elf_base_def kernelELFBase_def)
+
+schematic_goal kdev_base_num:
+  "kdev_base = ?val"
+  by (simp add: kdev_base_def kdevBase_def)
 
 definition irq_node_bits :: nat where
   "irq_node_bits = cte_level_bits + LENGTH(irq_len)"
 
 lemmas irq_node_bits_num = irq_node_bits_def[unfolded cte_level_bits_def, simplified]
 
+lemma is_aligned_init_irq_node_ptr:
+  "is_aligned init_irq_node_ptr irq_node_bits"
+  by (simp add: is_aligned_def init_irq_node_ptr_def kernel_elf_base_num irq_node_bits_num)
+
+lemma irq_node_offset_less:
+  "(ucast (irq::irq) << cte_level_bits :: machine_word) < 2 ^ irq_node_bits"
+  by (simp add: irq_node_bits_def cte_level_bits_def)
+     word_bitwise
+
 (* Some other architectures need to prove more here, but if the init_irq_node is the last object
    in the init state, we only need info about  init_irq_node_ptr, and not about
    init_irq_node_ptr + mask irq_node bits *)
 lemma init_irq_ptrs_ineqs:
   "init_irq_node_ptr + (ucast (irq :: irq) << cte_level_bits) \<ge> init_irq_node_ptr"
-proof -
-  have P: "ucast irq < (2 ^ (irq_node_bits - cte_level_bits) :: machine_word)"
-    apply (rule order_le_less_trans[OF
-        ucast_le_ucast[where 'a=irq_len and 'b=machine_word_len, simplified, THEN iffD2, OF word_n1_ge]])
-    apply (simp add: cte_level_bits_def minus_one_norm irq_node_bits_def)
-    done
-  show "init_irq_node_ptr + (ucast (irq :: irq) << cte_level_bits) \<ge> init_irq_node_ptr"
-    apply (rule is_aligned_no_wrap'[where sz=irq_node_bits])
-     apply (simp add: is_aligned_def init_irq_node_ptr_def pptr_base_num irq_node_bits_num)
-    apply (rule shiftl_less_t2n[OF P])
-    apply (simp add: irq_node_bits_num)
-    done
-qed
+  by (rule is_aligned_no_wrap'[OF is_aligned_init_irq_node_ptr irq_node_offset_less])
 
 lemmas init_irq_ptrs_less_ineqs
    = init_irq_ptrs_ineqs(1)[THEN order_less_le_trans[rotated]]
@@ -100,14 +105,15 @@ lemma init_irq_ptrs_eq:
 lemma pspace_aligned_init_A:
   "pspace_aligned init_A_st"
   apply (clarsimp simp: pspace_aligned_def state_defs wf_obj_bits [OF wf_empty_bits]
-                        dom_if_Some cte_level_bits_def bit_simps pptr_base_num kernel_elf_base_def
+                        dom_if_Some cte_level_bits_def bit_simps kernel_elf_base_num
                         min_sched_context_bits_def)
   apply (safe intro!: aligned_add_aligned[OF _ is_aligned_shiftl_self order_refl],
            simp_all add: is_aligned_def word_bits_def)[1]
   done
 
 lemma pspace_distinct_init_A:
-  notes ineqs = pptr_base_num init_irq_ptrs_all_ineqs[simplified pptr_base_num mask_def, simplified]
+  notes ineqs = kernel_elf_base_num
+                init_irq_ptrs_all_ineqs[simplified kernel_elf_base_num mask_def, simplified]
   shows "pspace_distinct init_A_st"
   unfolding pspace_distinct_def
   apply (clarsimp simp: state_defs empty_cnode_bits cte_level_bits_def linorder_not_le
@@ -122,7 +128,7 @@ lemma pspace_distinct_init_A:
   apply (cut_tac x="init_irq_node_ptr + (ucast irq << cte_level_bits)"
              and y="init_irq_node_ptr + (ucast irqa << cte_level_bits)"
              and sz=cte_level_bits in aligned_neq_into_no_overlap;
-         simp add: init_irq_node_ptr_def pptr_base_num cte_level_bits_def)
+         simp add: init_irq_node_ptr_def kernel_elf_base_num cte_level_bits_def)
     apply (rule aligned_add_aligned[OF _ is_aligned_shiftl_self order_refl])
     apply (simp add: is_aligned_def)
    apply (rule aligned_add_aligned[OF _ is_aligned_shiftl_self order_refl])
@@ -179,7 +185,7 @@ lemma global_pt_init_A_st[simp]:
 
 lemma is_alignedarm_global_pt_ptr[simp]:
   "is_aligned arm_global_pt_ptr (pt_bits VSRootPT_T)"
-  by (simp add: arm_global_pt_ptr_def pptr_base_num bit_simps is_aligned_def)
+  by (simp add: arm_global_pt_ptr_def kernel_elf_base_num bit_simps is_aligned_def)
 
 lemma ptes_of_init_A_st_global:
   "ptes_of init_A_st =
@@ -197,32 +203,37 @@ lemma pt_walk_init_A_st[simp]:
   done
 
 lemma kernel_window_init_st:
-  "kernel_window init_A_st = { pptr_base ..< pptr_base + (1 << 30) }"
-  by (auto simp: state_defs kernel_window_def)
+  "kernel_window init_A_st = kernel_window_range"
+  by (auto simp: state_defs kernel_window_def kernel_window_range_def)
+
+lemma kernel_elf_window_init_st:
+  "kernel_elf_window init_A_st = kernel_elf_window_range"
+  using kernel_window_range_elf_window_range_disjoint
+  by (auto simp: state_defs kernel_elf_window_def kernel_window_range_def
+                 kernel_elf_window_range_def)
+
+lemma kheap_init_A_st:
+  "kheap init_A_st = init_kheap"
+  by (simp add: init_A_st_def)
+
+lemma global_refs_init_A_st:
+  "global_refs init_A_st = dom init_kheap"
+  by (auto simp: global_refs_def state_defs split: if_split_asm)
 
 lemma valid_global_vspace_mappings_init_A_st[simp]:
   "valid_global_vspace_mappings init_A_st"
   unfolding valid_global_vspace_mappings_def
   by simp
 
-lemma valid_uses_init_A_st[simp]: "valid_uses_2 init_vspace_uses"
-proof -
-  have [simp]: "pptr_base < pptr_base + 0x40000000"
-    by (simp add: pptr_base_def pptrBase_def)
-  have "\<And>p. p < pptr_base + 0x40000000 \<Longrightarrow> canonical_address p"
-    by (simp add: canonical_address_range canonical_bit_def mask_def pptr_base_def pptrBase_def
-                  word_le_nat_alt word_less_nat_alt)
-  moreover
-  have "pptr_base + 0x40000000 < pptrTop"
-    by (simp add: pptrTop_def pptr_base_def pptrBase_def)
-  moreover
-  have "pptr_base + 0x40000000 < kdev_base"
-    by (simp add: kdev_base_def kdevBase_def pptr_base_def pptrBase_def)
-  ultimately
-  show ?thesis
-    unfolding valid_uses_2_def init_vspace_uses_def window_defs
-    by (auto simp: kernel_window_range_def)
-qed
+lemma valid_uses_init_A_st[simp]:
+  "valid_uses_2 init_vspace_uses"
+  unfolding valid_uses_2_def init_vspace_uses_def window_defs
+            kernel_window_range_def[symmetric] kernel_elf_window_range_def[symmetric]
+  using kernel_window_range_elf_window_range_disjoint
+        kernel_window_ranges_not_kdev kernel_window_ranges_canonical
+  apply (clarsimp simp: pptr_base_in_kernel_window_range)
+  apply blast
+  done
 
 lemma valid_global_arch_objs_init_A_st[simp]:
   "valid_global_arch_objs init_A_st"
@@ -246,43 +257,31 @@ lemma valid_vspace_objs_init_A_st[simp]:
   "valid_vspace_objs init_A_st"
   by (clarsimp simp: valid_vspace_objs_def in_omonad vs_lookup_table_def)
 
-lemma idle_thread_in_kernel_window_init_arch_state[simp]:
-  "{idle_thread_ptr..0x3FF + idle_thread_ptr} \<subseteq>
-     kernel_window_2 (arm_kernel_vspace init_arch_state)"
-  apply (clarsimp simp: state_defs pptr_base_num bit_simps kernel_window_def kernel_elf_base_def)
-  apply (rule conjI; unat_arith)
-  done
+lemmas init_elf_window_simps =
+  kernel_elf_window_init_st kernel_elf_window_range_def kernel_elf_base_num kdev_base_num mask_def
+  atLeastAtMost_subseteq_atLeastLessThan_iff
 
-lemma irq_node_in_kernel_window_init_arch_state':
-  "\<lbrakk> init_irq_node_ptr + m \<le> x; x \<le> init_irq_node_ptr + m + mask cte_level_bits;
-     m \<le> mask (size (irq::irq)) << cte_level_bits\<rbrakk>
-   \<Longrightarrow> x \<in> kernel_window_2 (arm_kernel_vspace init_arch_state)"
-  apply (clarsimp simp: kernel_window_def init_vspace_uses_def init_arch_state_def)
-  apply (rule conjI)
-   apply (clarsimp simp: state_defs)
-   apply (rule ccontr, simp add:not_le)
-   apply (drule(1) le_less_trans)
-   (* We pick 30 for alignment of pptr_base, because pttr_base is set to 2^40-2^30 *)
-   apply (cut_tac is_aligned_no_wrap'[where ptr=pptr_base
-                                      and off="0xc000 + m"
-                                      and sz=30, simplified])
-     apply (simp add: add_ac)
-    apply (simp add: pptr_base_num canonical_bit_def is_aligned_def)
-   apply (simp add: pptr_base_num cte_level_bits_def canonical_bit_def mask_def word_size)
-   apply unat_arith
-  apply (simp add: cte_level_bits_def mask_def init_irq_node_ptr_def pptr_base_num word_size)
-  apply unat_arith
-  done
+lemma idle_thread_in_kernel_elf_window_init_st:
+  "mask_range idle_thread_ptr tcb_bits \<subseteq> kernel_elf_window init_A_st"
+  by (simp add: init_elf_window_simps idle_thread_ptr_def)
 
-lemma irq_node_in_kernel_window_init_arch_state[simp]:
-  "\<lbrakk> init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits) \<le> x;
-     x \<le> init_irq_node_ptr + (ucast irq << cte_level_bits) + 2 ^ cte_level_bits - 1 \<rbrakk>
-   \<Longrightarrow> x \<in> kernel_window_2 (arm_kernel_vspace init_arch_state)"
-  apply (erule irq_node_in_kernel_window_init_arch_state')
-   apply (simp add: mask_def add_diff_eq)
-  apply (simp add: word_size mask_def cte_level_bits_def)
-  apply (thin_tac P for P)
-  apply word_bitwise
+lemma idle_sc_in_kernel_elf_window_init_st:
+  "mask_range idle_sc_ptr min_sched_context_bits \<subseteq> kernel_elf_window init_A_st"
+  by (simp add: init_elf_window_simps idle_sc_ptr_def min_sched_context_bits_def)
+
+lemma global_pt_in_kernel_elf_window_init_st:
+  "mask_range arm_global_pt_ptr (pt_bits VSRootPT_T) \<subseteq> kernel_elf_window init_A_st"
+  by (simp add: init_elf_window_simps arm_global_pt_ptr_def bit_simps)
+
+lemma irq_node_in_kernel_elf_window_init_st:
+  "mask_range (init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits)) cte_level_bits \<subseteq>
+   kernel_elf_window init_A_st"
+  apply (rule order_trans)
+   apply (rule aligned_mask_range_offset_subset[OF is_aligned_init_irq_node_ptr
+                                                   is_aligned_shiftl_self _
+                                                   irq_node_offset_less])
+   apply (simp add: irq_node_bits_def)
+  apply (simp add: init_elf_window_simps init_irq_node_ptr_def irq_node_bits_num)
   done
 
 lemma tcb_vcpu_init_arch_tcb_None[simp]:
@@ -293,33 +292,23 @@ lemma tcb_cur_fpu_init_arch_tcb_False[simp]:
   "tcb_cur_fpu init_arch_tcb = False"
   by (simp add: init_arch_tcb_def)
 
-lemma pspace_in_kernel_window_init_A_st:
-  "pspace_in_kernel_window init_A_st"
-  apply (clarsimp simp: pspace_in_kernel_window_def init_A_st_def init_kheap_def)
-  apply (safe; clarsimp)
-           apply (clarsimp simp: ptr_defs pptr_base_num)
-          apply (clarsimp simp: ptr_defs pptr_base_num kernel_window_def init_arch_state_def
-                                init_vspace_uses_def)
-          apply unat_arith
-         apply (clarsimp simp: global_pt_obj_def bit_simps ptr_defs pptr_base_num kernel_window_def
-                               init_arch_state_def init_vspace_uses_def
-                     split: if_split_asm)
-        apply (clarsimp simp: ptr_defs min_sched_context_bits_def pptr_base_num kernel_window_def
-                              init_arch_state_def init_vspace_uses_def)
-        apply unat_arith
-       apply (clarsimp simp: global_pt_obj_def bit_simps ptr_defs pptr_base_num kernel_window_def
-                             init_arch_state_def init_vspace_uses_def)
-       apply unat_arith
-      apply (clarsimp simp: ptr_defs pptr_base_num kernel_window_def init_arch_state_def init_vspace_uses_def)
-     apply (clarsimp simp: ptr_defs pptr_base_num kernel_window_def init_arch_state_def init_vspace_uses_def)
-     apply unat_arith
-    apply (clarsimp simp: ptr_defs)
-   apply (clarsimp simp: ptr_defs min_sched_context_bits_def pptr_base_num kernel_window_def
-                         init_arch_state_def init_vspace_uses_def)
-   apply unat_arith
-  apply (clarsimp simp: global_pt_obj_def bit_simps ptr_defs pptr_base_num kernel_window_def
-                        init_arch_state_def init_vspace_uses_def)
-  apply unat_arith
+lemma init_kheap_obj_addrs_kernel_elf_window:
+  "init_kheap p = Some ko \<Longrightarrow> obj_addrs ko p \<subseteq> kernel_elf_window init_A_st"
+  using idle_thread_in_kernel_elf_window_init_st idle_sc_in_kernel_elf_window_init_st
+        global_pt_in_kernel_elf_window_init_st irq_node_in_kernel_elf_window_init_st
+  by (fastforce simp: init_kheap_defs global_pt_obj_def add_mask_fold pt_bits_def
+                simp del: atLeastAtMost_iff
+                split: if_split_asm)
+
+lemmas init_kheap_aligned =
+  pspace_alignedD[OF _ pspace_aligned_init_A, unfolded kheap_init_A_st]
+
+lemma dom_init_kheap_kernel_elf_window:
+  "dom init_kheap \<subseteq> kernel_elf_window init_A_st"
+  apply clarsimp
+  apply (frule init_kheap_obj_addrs_kernel_elf_window)
+  apply (drule init_kheap_aligned)
+  apply (fastforce dest: is_aligned_no_overflow)
   done
 
 lemma replies_with_sc_init_A_st:
@@ -340,11 +329,33 @@ lemma starting_cur_sc_not_live:
    \<Longrightarrow> live_sc sc = False"
   by (clarsimp simp: live_sc_def)
 
+lemma init_kheap_global_pt:
+  "init_kheap arm_global_pt_ptr = Some (ArchObj global_pt_obj)"
+  by (simp add: init_kheap_def init_arch_kheap_def)
+
+lemma arm_global_pt_ptr_kernel_elf_window:
+  "arm_global_pt_ptr \<in> kernel_elf_window_range"
+  using dom_init_kheap_kernel_elf_window init_kheap_global_pt
+  by (auto simp: kernel_elf_window_init_st)
+
+lemma pspace_in_kernel_window_init_A_st:
+  "pspace_in_kernel_window init_A_st"
+  unfolding pspace_in_kernel_window_def global_refs_init_A_st
+  using dom_init_kheap_kernel_elf_window
+  by (fastforce simp: kheap_init_A_st dest: init_kheap_obj_addrs_kernel_elf_window)
+
+(* interface lemma *)
+lemma ct_idle_init_A_st:
+  "ct_idle init_A_st"
+  unfolding init_A_st_def ct_in_state_def
+  by (clarsimp simp: pred_tcb_at_def obj_at_def state_defs)
+
+(* interface lemma *)
 lemma invs_A:
   "invs init_A_st"
   supply is_aligned_def[THEN iffD2, simp]
   supply image_cong_simp [cong del]
-  supply pptr_base_num[simp] kernel_elf_base_def[simp]
+  supply kernel_elf_base_num[simp]
   apply (simp add: invs_def)
   apply (rule conjI)
    prefer 2
@@ -416,7 +427,7 @@ lemma invs_A:
     apply (clarsimp simp: valid_replies_2_def replies_with_sc_init_A_st)
    apply (rule conjI)
     apply (clarsimp simp: fault_tcbs_valid_states_def pred_tcb_at_def obj_at_def
-                          init_A_st_def init_kheap_def)
+                          init_A_st_def init_kheap_defs)
    apply (rule conjI)
     apply (clarsimp simp: sym_refs_def state_refs_of_def state_defs default_sched_context_def)
    apply (clarsimp simp: sym_refs_def state_hyp_refs_of_def state_defs default_sched_context_def)
@@ -429,7 +440,7 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs
                          default_sched_context_def valid_arch_idle_def)
@@ -479,6 +490,21 @@ lemma invs_A:
                    caps_of_state_init_A_st_Null valid_refs_def[unfolded cte_wp_at_caps_of_state])
   done
 
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def arm_global_pt_ptr_def
+                        kernel_elf_base_num)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs)
+  apply (simp add: init_irq_node_ptr_def kernel_elf_base_num)
+  done
 
 end
 

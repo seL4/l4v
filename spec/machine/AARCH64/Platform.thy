@@ -9,7 +9,6 @@ chapter "Platform Definitions"
 theory Platform
   imports
     Lib.Lib
-    Word_Lib.WordSetup
     Lib.Defs
     Setup_Locale
     Kernel_Config
@@ -106,6 +105,12 @@ definition kernelELFBaseOffset :: machine_word where
 definition pptrBase :: machine_word where
   "pptrBase = 0x8000000000" (* 2^39 *)
 
+(* Number of bits in a physical address. *)
+definition pa_bits :: nat where
+  "pa_bits \<equiv> if config_ARM_PA_SIZE_BITS_40 then 40 else 44"
+
+(* Top of the user address space, which are intermdiate physical addresss. Currently the same as
+   pa_bits, but we don't want to always assume that. *)
 definition pptrUserTop :: machine_word where
   "pptrUserTop \<equiv> mask (if config_ARM_PA_SIZE_BITS_40 then 40 else 44)"
 

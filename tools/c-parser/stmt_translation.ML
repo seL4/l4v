@@ -831,6 +831,11 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty st
      If the last statement of the function is not a return, the flow of
      control will just fall through the bottom of the function, which is
      fine.
+
+     Exiting functions (see ProgramAnalysis) are an exception. These functions
+     have no catch, so that the exception of an exit stub can propagate to the
+     top. They are guaranteed to contain no return statements and to have
+     return type void.
   *)
   val body_stmts' =
       case ProgramAnalysis.get_rettype fname cse of
@@ -839,7 +844,8 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty st
       | _ => list_mk_seq [body_stmts,
                           mk_guard (mk_empty statetype) dont_reach_error
                                    (mk_skip_t styargs)]
-  val body = mk_catch_t styargs $ body_stmts' $ mk_skip_t styargs
+  val body = if ProgramAnalysis.is_exiting_fn cse fname then body_stmts'
+             else mk_catch_t styargs $ body_stmts' $ mk_skip_t styargs
 in
   (fname, body, strip_invs body statetype)
 end

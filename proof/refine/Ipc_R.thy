@@ -1031,9 +1031,6 @@ lemma transferCapsToSlots_irqs_masked'[wp]:
   "\<lbrace>irqs_masked'\<rbrace> transferCapsToSlots ep buffer n caps slots mi \<lbrace>\<lambda>rv. irqs_masked'\<rbrace>"
   by (wp transferCapsToSlots_pres1 irqs_masked_lift)
 
-crunch setExtraBadge, transferCapsToSlots
-  for pspace_domain_valid[wp]: "pspace_domain_valid"
-
 crunch setExtraBadge
   for gsUntypedZeroRanges[wp]: "\<lambda>s. P (gsUntypedZeroRanges s)"
   and ctes_of[wp]: "\<lambda>s. P (ctes_of s)"
@@ -2475,7 +2472,6 @@ crunch replyLinkCaller
   and valid_irq_handlers'[wp]: valid_irq_handlers'
   and valid_irq_states'[wp]: valid_irq_states'
   and valid_machine_state'[wp]: valid_machine_state'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
   and ksDomScheduleStart[wp]: "\<lambda>s. P (ksDomScheduleStart s)"
@@ -4406,10 +4402,6 @@ crunch possibleSwitchTo, asUser, doIPCTransfer
 crunch activateIdleThread, isFinalCapability
   for nosch[wp]:  "\<lambda>s. P (ksSchedulerAction s)"
   (ignore: setNextPC simp: Let_def)
-
-crunch asUser, setMRs, doIPCTransfer, possibleSwitchTo
-  for pspace_domain_valid[wp]: "pspace_domain_valid"
-  (wp: crunch_wps simp: zipWithM_x_mapM_x)
 
 crunch doIPCTransfer, possibleSwitchTo
   for ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"

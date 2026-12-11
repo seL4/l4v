@@ -1511,6 +1511,7 @@ lemma global_pt_in_global_refs[simp]:
 
 lemma kernel_regionsI:
   "p \<in> kernel_window s \<Longrightarrow> p \<in> kernel_regions s"
+  "p \<in> kernel_elf_window s \<Longrightarrow> p \<in> kernel_regions s"
   "p \<in> kernel_device_window s \<Longrightarrow> p \<in> kernel_regions s"
   unfolding kernel_regions_def
   by auto

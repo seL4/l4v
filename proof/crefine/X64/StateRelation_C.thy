@@ -139,8 +139,7 @@ where
        (ucast (id_CL irq_ioapic))
        (ucast (pin_CL irq_ioapic))
        (ucast (level_CL irq_ioapic))
-       (ucast (polarity_low_CL irq_ioapic))
-       (to_bool (masked_CL irq_ioapic))"
+       (ucast (polarity_low_CL irq_ioapic))"
 | "x86_irq_state_to_H (X86_irq_state_irq_msi irq_msi) =
      X64IRQMSI
        (ucast (bus_CL irq_msi))
@@ -198,7 +197,8 @@ where
     global_ioport_bitmap_relation (clift (t_hrs_' cstate)) (x64KSAllocatedIOPorts astate) \<and>
     fpu_null_state_relation (x86KSnullFpuState_' cstate) \<and>
     x64KSNumIOAPICs astate = UCAST (32 \<rightarrow> 64) (num_ioapics_' cstate) \<and>
-    array_relation (=) (of_nat Kernel_Config.maxNumIOAPIC) (x64KSIOAPICnIRQs astate) (ioapic_nirqs_' cstate) \<and>
+    array_relation (=) (of_nat Kernel_Config.maxNumIOAPIC - 1) (x64KSIOAPICnIRQs astate)
+                       (ioapic_nirqs_' cstate) \<and>
     array_relation x64_irq_state_relation maxIRQ (x64KSIRQState astate) (x86KSIRQState_' cstate) \<and>
     carch_globals astate \<and>
     cur_fpu_relation (x64KSCurFPUOwner astate) (ksCurFPUOwner_' cstate)"
@@ -800,11 +800,6 @@ definition cready_queues_relation ::
      \<forall>d p. d \<le> maxDomain \<and> p \<le> maxPriority
            \<longrightarrow> ctcb_queue_relation (aqueues (d, p)) (index cqueues (cready_queues_index_to_C d p))"
 
-abbreviation
-  "cte_array_relation astate cstate
-    \<equiv> cvariable_array_map_relation (gsCNodes astate) (\<lambda>n. 2 ^ n)
-        cte_Ptr (hrs_htd (t_hrs_' cstate))"
-
 (* There are 5 elements in the TCB CTE *)
 abbreviation
   "tcb_cte_array_relation astate cstate
@@ -933,6 +928,26 @@ abbreviation intStateIRQNode_array_Ptr :: "(cte_C[intState_array_size]) ptr" whe
     a pointer to a CTE.\<close>
 abbreviation intStateIRQNode_Ptr :: "cte_C ptr" where
   "intStateIRQNode_Ptr \<equiv> Ptr (symbol_table ''intStateIRQNode'')"
+
+definition intStateIRQNode_slots :: "machine_word set" where
+  "intStateIRQNode_slots \<equiv>
+     {ptr_val (intStateIRQNode_Ptr +\<^sub>p int i) |i. i < CARD(intState_array_size)}"
+
+text \<open>
+  In Haskell and ASpec the IRQ node consists of a collection of single-slot CNodes. In C it is a
+  single array. Since the guards the C parser produces are based on the C type, we need to exclude
+  the single-slot CNodes from the general CTE array relation, because they conflict with that single
+  large array. Instead we assert the C type of the IRQ node separately below in
+  @{term cstate_relation}. We add the size @{term "cns p = Some 0"} to the filter, because it is
+  convenient to get that property from just @{text rf_sr} without needing to appeal to invariants.\<close>
+definition non_irq_cnodes :: "(machine_word \<rightharpoonup> nat) \<Rightarrow> machine_word \<rightharpoonup> nat" where
+  "non_irq_cnodes cns \<equiv>
+     \<lambda>p. if p \<in> intStateIRQNode_slots \<and> cns p = Some 0 then None else cns p"
+
+abbreviation cte_array_relation :: "kernel_state \<Rightarrow> globals \<Rightarrow> bool" where
+  "cte_array_relation astate cstate \<equiv>
+     cvariable_array_map_relation (non_irq_cnodes (gsCNodes astate)) (\<lambda>n. 2 ^ n)
+                                  cte_Ptr (hrs_htd (t_hrs_' cstate))"
 
 definition
   cstate_relation :: "KernelStateData_H.kernel_state \<Rightarrow> globals \<Rightarrow> bool"

@@ -58,7 +58,6 @@ crunch refillUnblockCheck, refillBudgetCheck, ifCondRefillUnblockCheck, refillBu
   and valid_irq_handlers'[wp]: valid_irq_handlers'
   and valid_irq_states'[wp]: valid_irq_states'
   and irqs_masked'[wp]: irqs_masked'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksCurdomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
@@ -448,7 +447,7 @@ locale Schedule_R =
   assumes arch_switchToThread_corres_interface:
     "corres dc (valid_arch_state and valid_objs and valid_asid_map and valid_arch_caps
                 and pspace_aligned and pspace_distinct and valid_global_objs
-                and valid_vspace_objs and pspace_in_kernel_window and valid_cur_fpu and tcb_at t)
+                and valid_vspace_objs and cap_refs_in_kernel_window and valid_cur_fpu and tcb_at t)
                (no_0_obj')
                (arch_switch_to_thread t) (Arch.switchToThread t)"
   assumes arch_switchToIdleThread_corres_interface:
@@ -609,7 +608,7 @@ lemma switchToThread_corres:
      (ep_queues_blocked and ntfn_queues_blocked
       and valid_arch_state and valid_objs and valid_idle and valid_asid_map and valid_cur_fpu
       and valid_vspace_objs and pspace_aligned and pspace_distinct and valid_ready_qs
-      and valid_arch_caps and valid_global_objs and pspace_in_kernel_window
+      and valid_arch_caps and valid_global_objs and cap_refs_in_kernel_window
       and st_tcb_at runnable t and ready_or_release)
      (no_0_obj' and sym_heap_sched_pointers and valid_objs')
      (switch_to_thread t) (switchToThread t)"
@@ -749,10 +748,6 @@ lemma asUser_irq_masked'[wp]:
   apply (rule irqs_masked_lift)
   apply (rule asUser_irq_masked'_helper)
   done
-
-crunch asUser
-  for pspace_domain_valid[wp]: "pspace_domain_valid"
-(wp: crunch_wps simp: crunch_simps)
 
 crunch asUser
   for valid_dom_schedule'[wp]: "valid_dom_schedule'"
@@ -979,7 +974,7 @@ lemma (in Schedule_R) guarded_switch_to_corres:
      (ep_queues_blocked and ntfn_queues_blocked
       and valid_arch_state and valid_objs and valid_asid_map and valid_vspace_objs
       and pspace_aligned and pspace_distinct
-      and valid_arch_caps and valid_global_objs and pspace_in_kernel_window
+      and valid_arch_caps and valid_global_objs and cap_refs_in_kernel_window
       and schedulable t and valid_ready_qs and ready_or_release and valid_idle and valid_cur_fpu
       and in_cur_domain t)
      (no_0_obj' and sym_heap_sched_pointers and valid_objs')
@@ -1818,7 +1813,6 @@ crunch possibleSwitchTo
   and ctes_of[wp]: "\<lambda>s. P (ctes_of s)"
   and ksInterruptState[wp]: "\<lambda>s. P (ksInterruptState s)"
   and irq_states' [wp]: valid_irq_states'
-  and pspace_domain_valid[wp]: "pspace_domain_valid"
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
@@ -4509,7 +4503,6 @@ crunch schedContextDonate
   and valid_irq_node'[wp]: "\<lambda>s. valid_irq_node' (irq_node' s) s"
   and valid_irq_states'[wp]: "\<lambda>s. valid_irq_states' s"
   and valid_machine_state'[wp]: "\<lambda>s. valid_machine_state' s"
-  and pspace_domain_valid[wp]: "\<lambda>s. pspace_domain_valid s"
   and valid_dom_schedule'[wp]: valid_dom_schedule'
   and reply_projs[wp]: "\<lambda>s. P (replyNexts_of s) (replyPrevs_of s) (replyTCBs_of s) (replySCs_of s)"
   and valid_replies' [wp]: valid_replies'

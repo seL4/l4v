@@ -27,7 +27,7 @@ lemma retype_untyped_wp_no_children:
      base_ptr \<in> all_available_ids;
      free_cptr < 2 ^ si_cnode_size;
      untyped_cptr < 2 ^ si_cnode_size;
-     sz < 2 ^ word_bits;
+     sz < word_bits;
      type \<noteq> UntypedType;
      base_ptr = Min cover_ids \<rbrakk> \<Longrightarrow>
     \<lbrace>\<lambda>s. \<guillemotleft> (si_cnode_id, unat untyped_cptr) \<mapsto>c UntypedCap dev cover_ids cover_ids \<and>*
@@ -69,7 +69,7 @@ lemma retype_untyped_wp_no_children:
                             folded word_bits_num]])
                apply (fastforce)+
          apply (assumption
-                | simp add: unat_of_nat32
+                | simp add: unat_of_nat32 lt_word_bits_lt_pow
                 | rule offset_slot' [symmetric] guard_equal_si_cnode_cap)+
     apply (clarsimp)
     apply (clarsimp simp: offset_slot')
@@ -85,7 +85,7 @@ lemma retype_untyped_wp_has_children:
     alignUp next_ptr (obj_bits_cdl type sz) \<in> all_available_ids;
     free_cptr < 2 ^ si_cnode_size;
     untyped_cptr < 2 ^ si_cnode_size;
-    sz < 2 ^ word_bits;
+    sz < word_bits;
     type \<noteq> UntypedType;
     available_ids \<noteq> {};
     base_ptr = Min cover_ids;
@@ -131,13 +131,15 @@ lemma retype_untyped_wp_has_children:
                                                tcb = "obj_tcb root_tcb"],
                             folded word_bits_num])
              apply (fastforce)+
-         apply (simp add: unat_of_nat32 | rule offset_slot'[symmetric] guard_equal_si_cnode_cap)+
+         apply (simp add: unat_of_nat32 lt_word_bits_lt_pow
+                | rule offset_slot'[symmetric] guard_equal_si_cnode_cap)+
     apply (clarsimp)
     apply (clarsimp simp: offset_slot')
     apply (sep_erule_concl refl_imp)+
     apply (clarsimp)
     apply (assumption)
-   apply (simp add: unat_of_nat32 | rule offset_slot'[symmetric] guard_equal_si_cnode_cap)+
+   apply (simp add: unat_of_nat32 lt_word_bits_lt_pow
+          | rule offset_slot'[symmetric] guard_equal_si_cnode_cap)+
    apply (clarsimp simp: keep_if_cond offset_slot')
    apply sep_solve
   apply (clarsimp simp: si_cspace_cap_def si_cnode_cap_def)
@@ -155,9 +157,9 @@ lemma create_object_first:
      the (si_caps child) < 2 ^ si_cnode_size;
      parent < 2 ^ si_cnode_size;
      object_type child_obj \<noteq> UntypedType;
-     object_size_bits child_obj < 2 ^ word_bits;
+     object_size_bits child_obj < word_bits;
      obj_size = (obj_bits_cdl (object_type child_obj) (object_size_bits child_obj));
-     obj_size < word_size;
+     obj_size < word_bits;
      t child = Some (alignUp base_ptr obj_size);
      cover_ids \<noteq> {};
      base_ptr = Min cover_ids;
@@ -181,7 +183,7 @@ lemma create_object_first:
                                                       all_available_ids="{(the (t child))}" and
                                                       cover_ids=cover_ids]])
              apply (fastforce)+
-    apply (clarsimp simp: word_size_def alignUp_idem)
+    apply (clarsimp simp: word_bits_def alignUp_idem)
     apply (clarsimp simp: si_cap_at_def)
     apply (clarsimp simp: update_range_def si_objects_def)
     apply (sep_flatten)
@@ -194,14 +196,14 @@ lemma create_object_first:
                                                       all_available_ids="{(the (t child))}" and
                                                       cover_ids=cover_ids]])
           apply (fastforce)+
-    apply (clarsimp simp: word_size_def alignUp_idem)
+    apply (clarsimp simp: word_bits_def alignUp_idem)
    apply (clarsimp simp: si_cap_at_def)
    apply (clarsimp simp:  si_objects_def)
    apply (sep_flatten)
    apply (sep_cancel)+
   apply (clarsimp simp: si_objects_def si_null_cap_at_def)
   apply (sep_cancel)+
-  apply (clarsimp simp: alignUp_idem word_size_def)
+  apply (clarsimp simp: alignUp_idem word_bits_def)
   apply (clarsimp simp: update_range_def)
   done
 
@@ -213,9 +215,9 @@ lemma create_object_has_children:
      the (si_caps child) < 2 ^ si_cnode_size;
      parent < 2 ^ si_cnode_size;
      object_type child_obj \<noteq> UntypedType;
-     object_size_bits child_obj < 2 ^ word_bits;
+     object_size_bits child_obj < word_bits;
      obj_size = (obj_bits_cdl (object_type child_obj) (object_size_bits child_obj));
-     obj_size < word_size;
+     obj_size < word_bits;
      t child = Some (alignUp base_ptr obj_size);
      cover_ids \<noteq> {};
      available_ids \<noteq> {};
@@ -237,7 +239,7 @@ lemma create_object_has_children:
                                                         all_available_ids="{(the (t child))}" and
                                                         cover_ids=cover_ids]])
              apply (fastforce)+
-   apply (clarsimp simp: word_size_def alignUp_idem)
+   apply (clarsimp simp: word_bits_def alignUp_idem)
    apply (clarsimp simp: update_range_def si_objects_def)
    apply (sep_flatten)
    apply (clarsimp simp: si_objects_def si_null_cap_at_def)
@@ -248,7 +250,7 @@ lemma create_object_has_children:
                                                        all_available_ids="{(the (t child))}" and
                                                        cover_ids=cover_ids]])
           apply (fastforce)+
-    apply (clarsimp simp: word_size_def alignUp_idem)
+    apply (clarsimp simp: word_bits_def alignUp_idem)
    apply (clarsimp simp: si_cap_at_def)
   apply (clarsimp simp:  si_objects_def)
   apply (sep_flatten)
@@ -264,9 +266,9 @@ lemma create_object_rest:
      the (si_caps child) < 2 ^ si_cnode_size;
      parent < 2 ^ si_cnode_size;
      object_type child_obj \<noteq> UntypedType;
-     object_size_bits child_obj < 2 ^ word_bits;
+     object_size_bits child_obj < word_bits;
      obj_size = (obj_bits_cdl (object_type child_obj) (object_size_bits child_obj));
-     obj_size < word_size;
+     obj_size < word_bits;
      t child = Some (alignUp next_ptr obj_size);
      cover_ids \<noteq> {};
      available_ids \<noteq> {};
@@ -293,7 +295,7 @@ lemma create_object_rest:
                                                        all_available_ids="{(the (t child))}" and
                                                        cover_ids=cover_ids]])
             apply (fastforce)+
-   apply (clarsimp simp: word_size_def alignUp_idem)
+   apply (clarsimp simp: word_bits_def alignUp_idem)
    apply (clarsimp simp: si_cap_at_def)
    apply (clarsimp simp: si_objects_def)
    apply (sep_flatten)
@@ -466,9 +468,9 @@ lemma create_children_wp:
        list_all (\<lambda>child. is_aligned (Min cover_ids) (the_tbits child)) children;
        list_all (\<lambda>child. cdl_objects spec child \<noteq> None \<and>
                          object_type (the_obj child) \<noteq> UntypedType \<and>
-                         the_obits child < 2 ^ word_bits \<and>
+                         the_obits child < word_bits \<and>
                          Min cover_ids \<le> Min cover_ids + 2 ^ the_tbits child \<and>
-                         the_tbits child < word_size) children \<rbrakk> \<Longrightarrow>
+                         the_tbits child < word_bits) children \<rbrakk> \<Longrightarrow>
      \<lbrace>\<guillemotleft>(si_null_caps_at t si_caps spec  (set children) \<and>*
        (si_cnode_id, unat parent_cptr) \<mapsto>c UntypedCap dev cover_ids cover_ids \<and>*
        sep_map_set_conj (\<lambda>child. (the (t child)) \<mapsto>o Untyped) (set children) \<and>*
@@ -596,35 +598,35 @@ lemma create_children_wp:
        apply (rename_tac cdl_obj')
        apply (clarsimp simp: aligned_allocate_previous allocate_previous next_allocation_def
                             spec_object_size_def)
-       apply (subst alignUp_idem, assumption, simp add: word_size_def)
+       apply (subst alignUp_idem, assumption, simp add: word_bits_def)
        apply sep_cancel
        apply (clarsimp simp: sep_fold_def)
        apply sep_flatten
        apply (sep_erule si_null_cap_at_cong[THEN fun_congD1, rotated])
         apply (erule trans)
-        apply (clarsimp simp: alignUp_idem word_size_def)
+        apply (clarsimp simp: alignUp_idem word_bits_def)
         apply (simp add: aligned_allocate_previous next_allocation_def spec_object_size_def
-                         alignUp_idem word_size_def)
-       apply (clarsimp simp: alignUp_idem word_size_def)
+                         alignUp_idem word_bits_def)
+       apply (clarsimp simp: alignUp_idem word_bits_def)
        apply (simp add: aligned_allocate_previous next_allocation_def spec_object_size_def
-                        alignUp_idem word_size_def)
+                        alignUp_idem word_bits_def)
        apply sep_cancel+
        apply (clarsimp simp: si_caps_at_def)
        apply (sep_flatten, sep_erule si_cap_at_cong[THEN fun_congD1, rotated])
         apply (erule trans[symmetric])
         apply (simp add: aligned_allocations_def)
-        apply (subst alignUp_idem, assumption, simp add: word_size_def, rule refl)
+        apply (subst alignUp_idem, assumption, simp add: word_bits_def, rule refl)
        apply (sep_erule si_cap_at_cong[THEN fun_congD1, rotated])
         apply (erule trans[symmetric])
         apply (simp add: aligned_allocations_def)
         apply (subst mapp_app; clarsimp)
          apply (clarsimp simp: allocate.simps)
         apply (simp add: allocate.simps aligned_allocate_previous next_allocation_def
-                         spec_object_size_def alignUp_idem word_size_def Let_unfold)
+                         spec_object_size_def alignUp_idem word_bits_def Let_unfold)
        apply (rule exI, sep_cancel)
        apply (clarsimp simp: objects_empty_def object_empty_def object_initialised_general_def)
        apply (simp add: aligned_allocate_previous next_allocation_def spec_object_size_def
-                        alignUp_idem word_size_def Let_unfold default_object_in_def
+                        alignUp_idem word_bits_def Let_unfold default_object_in_def
                         object_default_state_def)
        apply (frule_tac x=cdl_obj in bspec)
         apply (fastforce simp: ran_def, clarsimp)
@@ -632,10 +634,10 @@ lemma create_children_wp:
         apply (fastforce simp: ran_def, clarsimp)
        apply sep_solve
       apply (simp add: allocate_previous spec_object_size_def Let_unfold)
-      apply (simp add: next_allocation_def alignUp_idem word_size_def spec_object_size_def Let_unfold)
+      apply (simp add: next_allocation_def alignUp_idem word_bits_def spec_object_size_def Let_unfold)
       apply sep_cancel
       apply (rule sep_map_sep_foldI, clarsimp, sep_flatten)
-      apply (simp add: aligned_allocate_previous allocate_previous alignUp_idem word_size_def
+      apply (simp add: aligned_allocate_previous allocate_previous alignUp_idem word_bits_def
                        next_allocation_def spec_object_size_def  Let_unfold)
       apply sep_cancel
       apply (clarsimp simp: sep_list_conj_sep_map_set_conj)
@@ -655,26 +657,26 @@ lemma create_children_wp:
       apply (clarsimp simp: si_caps_at_def)
       apply (sep_erule si_null_cap_at_cong[THEN fun_congD1, rotated])
        apply (erule trans)
-       apply (simp add: aligned_allocations_def aligned_allocate_previous alignUp_idem word_size_def
+       apply (simp add: aligned_allocations_def aligned_allocate_previous alignUp_idem word_bits_def
                         next_allocation_def spec_object_size_def Let_unfold)
        apply (subst mapp_app; clarsimp)
         apply (clarsimp simp: allocate.simps)
        apply (simp add: allocate.simps aligned_allocate_previous next_allocation_def
-                        spec_object_size_def alignUp_idem word_size_def Let_unfold)
+                        spec_object_size_def alignUp_idem word_bits_def Let_unfold)
       apply (sep_erule sep_map_set_conj_subst[THEN fun_congD1, OF si_null_cap_at_cong, rotated])
        apply (drule (1) bspec, erule trans)
        apply (rule allocate_alignUp[symmetric]; clarsimp?)
       apply sep_cancel+
       apply (sep_erule si_cap_at_cong[THEN fun_congD1, rotated])
-       apply (simp add: aligned_allocate_previous alignUp_idem word_size_def next_allocation_def
+       apply (simp add: aligned_allocate_previous alignUp_idem word_bits_def next_allocation_def
                         spec_object_size_def Let_unfold)
       apply (sep_erule si_cap_at_cong[THEN fun_congD1, rotated])
        apply (erule trans[symmetric])
-       apply (simp add: aligned_allocate_previous alignUp_idem word_size_def next_allocation_def
+       apply (simp add: aligned_allocate_previous alignUp_idem word_bits_def next_allocation_def
                         spec_object_size_def Let_unfold)
       apply (sep_erule sep_map_set_conj_subst[THEN fun_congD1, OF si_cap_at_cong, rotated ])
        apply (drule (1) bspec, erule trans[symmetric])
-       apply (simp add: aligned_allocate_previous alignUp_idem word_size_def next_allocation_def
+       apply (simp add: aligned_allocate_previous alignUp_idem word_bits_def next_allocation_def
                         spec_object_size_def Let_unfold)
        apply (rule allocate_alignUp[symmetric]; clarsimp?)
       apply (rule exI, sep_cancel+)
@@ -682,7 +684,7 @@ lemma create_children_wp:
       apply (sep_erule default_object_is_object_empty)
          apply fastforce
         apply (fastforce simp: ran_def)
-       apply (simp add: aligned_allocations_def aligned_allocate_previous alignUp_idem word_size_def
+       apply (simp add: aligned_allocations_def aligned_allocate_previous alignUp_idem word_bits_def
                         next_allocation_def spec_object_size_def Let_unfold)
       apply (sep_erule default_object_is_object_empty)
          apply fastforce
@@ -761,11 +763,9 @@ lemma is_in_rangeD:
   by (clarsimp simp: sep_conj_def plus_fun_def plus_option_def)
 
 lemma is_in_sep_list_conjD:
-  "\<lbrakk> sep_list_conj (map (\<lambda>x. (=) (s' x)) xs) s; x \<in> set xs; v \<in> dom (s' x) \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> (sep_list_conj (map (\<lambda>x. (=) (s' x)) xs) \<and>* R) s; x \<in> set xs; v \<in> dom (s' x) \<rbrakk> \<Longrightarrow>
    s v = (s' x v :: 'b option)"
-  apply (subst (asm) sep_list_conj_map_remove1, assumption)
-  apply (erule (1) is_in_rangeD)
-  done
+  by (fastforce dest: is_in_rangeD simp: sep_list_conj_map_remove1 sep_conj_assoc)
 
 definition disjoint_sets :: "'a set set \<Rightarrow> bool" where
   "disjoint_sets S \<equiv> \<forall>x\<in>S. \<forall>y\<in>S. x \<noteq> y \<longrightarrow> x \<inter> y = {}"
@@ -824,8 +824,8 @@ lemma distinct_map_comp':
   by (clarsimp simp: comp_def distinct_map_comp)
 
 lemma map_allocates:
-  "\<lbrakk> (parent, children) \<in> set utds; child \<in> set children;
-     (\<And>* (map (\<lambda>(p, c). (=) (aligned_allocations spec (f p) c)) utds)) s \<rbrakk>
+  "\<lbrakk> (\<And>* (map (\<lambda>(p, c). (=) (aligned_allocations spec (f p) c)) utds) \<and>* R) s;
+     (parent, children) \<in> set utds; child \<in> set children \<rbrakk>
    \<Longrightarrow> s child = aligned_allocations spec (f parent) children child"
   apply (subst (asm) split_beta')
   apply (drule_tac is_in_sep_list_conjD[where x = "(parent, children)"
@@ -1099,7 +1099,7 @@ lemma retype_untypeds_wp_helper:
            untyped_derivations"
   shows
     "\<lbrakk>well_formed spec;
-      sep_list_conj (allocation_map spec untyped_map untyped_derivations) t;
+      (sep_list_conj (allocation_map spec untyped_map untyped_derivations) \<and>* R') t;
       map_of (zip_region (collect_children untyped_derivations) free_cptrs) = si_caps;
       map (fst) untyped_list = untyped_slots;
       untyped_map = make_untyped_map (map fst untyped_derivations) (map fst untyped_list)
@@ -1110,13 +1110,13 @@ lemma retype_untypeds_wp_helper:
         (\<lambda>x. \<forall>child\<in>set (snd x).
                 (\<exists>y. cdl_objects spec child = Some y) \<and>
                 object_type (the (cdl_objects spec child)) \<noteq> UntypedType \<and>
-                object_size_bits (the (cdl_objects spec child)) < 2 ^ word_bits \<and>
+                object_size_bits (the (cdl_objects spec child)) < word_bits \<and>
                 Min (available_range (cap_of (untyped_map (fst x))))
                 \<le> Min (available_range (cap_of (untyped_map (fst x)))) +
                    2 ^ obj_bits_cdl (object_type (the (cdl_objects spec child)))
                                     (object_size_bits (the (cdl_objects spec child))) \<and>
                 obj_bits_cdl (object_type (the (cdl_objects spec child)))
-                             (object_size_bits (the (cdl_objects spec child))) < word_size)
+                             (object_size_bits (the (cdl_objects spec child))) < word_bits)
         untyped_derivations;
       list_all (\<lambda>n. n < 2 ^ si_cnode_size) untyped_slots;
       list_all (\<lambda>n. n < 2 ^ si_cnode_size) (list_region free_cptrs);
@@ -1261,9 +1261,11 @@ lemma create_objects_sep:
         map (unat \<circ> fst) untyped_list = untyped_slots \<and>
         (\<forall>obj\<in>ran (cdl_objects spec). object_domain obj = minBound) \<and>
         (\<And>* map (\<lambda>(parent, children).
-                   (=) (aligned_allocations spec ((Min \<circ> available_range \<circ> cap_of \<circ> untyped_map) parent)
+                   (=) (aligned_allocations spec
+                                            ((Min \<circ> available_range \<circ> cap_of \<circ> untyped_map) parent)
                                             children))
-                untyped_derivations) t \<and>
+                untyped_derivations
+         \<and>* R') t \<and>
         length (collect_children untyped_derivations) \<le> length_region free_cptrs \<and>
         valid_slot_region free_cptrs) \<rbrace>
    create_objects spec untyped_list free_cptrs (untyped_derivations :: (machine_word \<times> (machine_word list)) list)
@@ -1357,8 +1359,8 @@ lemma distinct_collection:
   done
 
 lemma is_in_sep_list_conjD':
-  "\<lbrakk> sep_list_conj (map (\<lambda>x. (=) (g x)) xs) s; \<exists>x. x \<in> set xs \<and> v \<in> dom (g x) \<rbrakk> \<Longrightarrow> s v \<noteq> None "
-  by (fastforce dest: is_in_rangeD simp: sep_list_conj_map_remove1)
+  "\<lbrakk> (sep_list_conj (map (\<lambda>x. (=) (g x)) xs) \<and>* R) s; \<exists>x. x \<in> set xs \<and> v \<in> dom (g x) \<rbrakk> \<Longrightarrow> s v \<noteq> None"
+  by (fastforce dest: is_in_rangeD simp: sep_list_conj_map_remove1 sep_conj_assoc)
 
 lemma in_collection_in_derivations:
   "x \<in> set (collect_children untyped_derivations) \<Longrightarrow>
@@ -1370,7 +1372,8 @@ lemma in_collection_in_derivations:
 lemma create_objects_sep':
   "\<lbrace> \<guillemotleft>\<And>* map (\<lambda>(slot, cap). (sep_map_c (si_cnode_id, unat slot)) cap)
              (zip untyped_slots untyped_caps) \<and>*
-      (\<And>* cptr\<in>set_region free_cptrs. (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
+      (\<And>* cptr\<in>set_region (take_region (length (collect_children untyped_derivations)) free_cptrs).
+         (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
       (\<And>* obj_id\<in>(set (collect_children untyped_derivations)). the (t obj_id) \<mapsto>o Untyped) \<and>*
       si_objects \<and>* R\<guillemotright> and
      K (well_formed spec \<and>
@@ -1389,7 +1392,8 @@ lemma create_objects_sep':
                    (=) (aligned_allocations spec
                                             ((Min \<circ> available_range \<circ> cap_of \<circ> untyped_map) parent)
                                             children))
-                untyped_derivations) t \<and>
+                untyped_derivations
+         \<and>* R') t \<and>
         length (collect_children untyped_derivations) \<le> length_region free_cptrs \<and>
         valid_slot_region free_cptrs)\<rbrace>
    create_objects spec untyped_list free_cptrs
@@ -1400,22 +1404,20 @@ lemma create_objects_sep':
       objects_empty spec t (set (collect_children untyped_derivations)) \<and>*
       si_caps_at t (map_of (zip_region (collect_children untyped_derivations) free_cptrs)) spec dev
                    (set (collect_children untyped_derivations)) \<and>*
-      (\<And>* cptr\<in>set_region (drop_region (length (collect_children untyped_derivations)) free_cptrs).
-            (si_cnode_id, unat cptr) \<mapsto>c NullCap) \<and>*
-      si_objects  \<and>* R\<guillemotright> s\<rbrace>"
+      si_objects \<and>* R\<guillemotright> s\<rbrace>"
    apply (rule create_objects_sep[where untyped_caps=untyped_caps and
                                         untyped_slots="(map (unat \<circ> fst) untyped_list)" and
                                         untyped_map=untyped_map,
                                   THEN hoare_chain];
           clarsimp simp: pred_conj_def)
-  apply (intro conjI)
-       defer (* schematic *)
-       apply (fastforce)
-      apply (clarsimp simp: list_all_iff)
-      apply (auto simp: unat_less_2_si_cnode_size')[1]
-     apply (fastforce)
-    apply (fastforce simp: valid_untypeds_def)
-   apply (clarsimp simp: valid_untypeds_def, sep_cancel+)
+   apply (intro conjI)
+        defer (* schematic *)
+        apply (fastforce)
+       apply (clarsimp simp: list_all_iff)
+       apply (auto simp: unat_less_2_si_cnode_size')[1]
+      apply (fastforce)
+     apply (fastforce simp: valid_untypeds_def)
+    apply (clarsimp simp: valid_untypeds_def, sep_cancel+)
   apply (erule sep_conj_impl)
    apply (subst (asm) map2_map_left[where g=unat])
    apply (clarsimp)
@@ -1437,20 +1439,52 @@ lemma create_objects_sep':
      apply (rule the_map_of_zip_inR; clarsimp)
     apply (simp add: set_take_subset)
    defer
-   apply (rule_tac is_in_sep_list_conjD'[where
+   apply (rule is_in_sep_list_conjD'[where
                      xs = untyped_derivations and
                      g = "\<lambda>(p, cs). aligned_allocations
                                       spec
                                       ((Min o available_range \<circ> cap_of \<circ> untyped_map) p)
                                       cs" and
-                     s = t])
+                     s = t and R = R'])
     apply (clarsimp simp: split_def)
    apply (fastforce intro: mapp_app
                     dest: in_collection_in_derivations
                     simp: in_list_allocate aligned_allocations_def)
-  apply (clarsimp)
   apply (drule (1) set_rev_mp)
-  apply (clarsimp)
+  apply clarsimp
   done
+
+(* The bootinfo entries that are actually used. The sys-init assumptions only have to
+   hold for these entries, not for all entries. *)
+definition used_untypeds ::
+  "(cdl_cptr \<times> bi_untyped_desc) list \<Rightarrow> (cdl_object_id \<times> 'a) list \<Rightarrow>
+   (cdl_cptr \<times> bi_untyped_desc) list"
+  where
+  "used_untypeds untyped_list untyped_derivations \<equiv>
+     [ut \<leftarrow> untyped_list. bi_ut_paddr (snd ut) \<in> fst ` set untyped_derivations]"
+
+lemma list_all_fst_used_untypeds_zip:
+  "list_all P cptrs \<Longrightarrow>
+   list_all P (map fst (used_untypeds (zip cptrs info) untyped_derivations))"
+  by (auto simp: used_untypeds_def list_all_iff dest: set_zip_leftD)
+
+lemma find_filter_weaken: (* FIXME: move to Lib *)
+  "(\<And>x. \<lbrakk> x \<in> set xs; P x \<rbrakk> \<Longrightarrow> Q x) \<Longrightarrow> find P (filter Q xs) = find P xs"
+  by (induct xs) auto
+
+lemma lookup_cptr_used_untypeds:
+  "parent \<in> fst ` set untyped_derivations \<Longrightarrow>
+   lookup_cptr (used_untypeds untyped_list untyped_derivations) parent =
+   lookup_cptr untyped_list parent"
+  unfolding lookup_cptr_def used_untypeds_def opt_map_def
+  by (subst find_filter_weaken)
+     (auto intro: rev_image_eqI)
+
+lemma create_objects_used_untypeds:
+  "create_objects spec (used_untypeds untyped_list untyped_derivations) free_cptrs
+                  untyped_derivations =
+   create_objects spec untyped_list free_cptrs untyped_derivations"
+  unfolding create_objects_def mapM_x_def
+  by (simp add: lookup_cptr_used_untypeds split_def cong: map_cong)
 
 end

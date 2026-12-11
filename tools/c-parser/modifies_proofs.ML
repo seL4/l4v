@@ -21,11 +21,14 @@ sig
   *)
 
 
-  val gen_modify_goal : theory -> typ list -> term -> string ->
+  val gen_modify_goal : theory -> typ list -> term -> bool -> string ->
                         ProgramAnalysis.modify_var list -> term
-  (* [gen_modify_goal thy tys tm fname vs]
+  (* [gen_modify_goal thy tys tm exiting fname vs]
      tys is the three types that are parameters to all HoarePackage constants
      tm is the \<Gamma> that houses the lookup table from fn names to bodies
+     exiting says whether the function is an exiting function, as determined by
+       ProgramAnalysis.is_exiting_fn. Exiting functions terminate abruptly instead of
+       returning, so the modifies goal then also has an abrupt postcondition.
      fname is the name of the function being called
      vs is the list of variables allowed to be modified.
 
@@ -88,11 +91,13 @@ fun gen_modify_goalstring csenv fname modstrings = let
         NONE => Binaryset.add(vset, vname)
       | SOME _ => Binaryset.add(vset, NameGeneration.global_heap)
   val vset = List.foldl foldthis (Binaryset.empty String.compare) modstrings
+  val post = "{t. t may_only_modify_globals \<sigma> in [" ^
+             commas (Binaryset.listItems vset) ^ "]}"
 in
     "\<forall>\<sigma>. \<Gamma> \<turnstile>\<^bsub>/UNIV\<^esub> {\<sigma>} Call "^
-    fname ^ "_'proc " ^
-    "{t. t may_only_modify_globals \<sigma> in [" ^
-    commas (Binaryset.listItems vset) ^ "]}"
+    fname ^ "_'proc " ^ post ^
+    (* exiting functions terminate abruptly *)
+    (if ProgramAnalysis.is_exiting_fn csenv fname then "," ^ post else "")
 end
 
 fun mvar_to_string mv = let
@@ -152,7 +157,7 @@ in
   List.foldl mk_mex meq_t vartypes
 end
 
-fun gen_modify_goal_pair thy tyargs gamma fname mvars = let
+fun gen_modify_goal_pair thy tyargs gamma exiting fname mvars = let
   val state_ty = hd tyargs
   val name_ty = List.nth(tyargs, 1)
   val com_ty = mk_com_ty tyargs
@@ -189,14 +194,15 @@ fun gen_modify_goal_pair thy tyargs gamma fname mvars = let
   in
     mk_collect_t state_ty $ mk_abs(t, mexxed_t)
   end
-  val abr_t = mk_empty state_ty
+  (* exiting functions terminate abruptly *)
+  val abr_t = if exiting then post_t else mk_empty state_ty
   val goal_t = hoarep_t $ gamma $ theta_t $ faults_t $ pre_t $ prog_t $ post_t $ abr_t
 in
   (mk_abs(sigma, post_t), mk_forall(sigma, goal_t))
 end
 
-fun gen_modify_goal thy tyargs gamma fname mvars = let
-  val (_, goal) = gen_modify_goal_pair thy tyargs gamma fname mvars
+fun gen_modify_goal thy tyargs gamma exiting fname mvars = let
+  val (_, goal) = gen_modify_goal_pair thy tyargs gamma exiting fname mvars
 in
   goal
 end
@@ -331,7 +337,9 @@ fun prove_all_modifies_goals_local csenv includeP tyargs lthy = let
         in
           if Binaryset.isEmpty i then let
               val thy = Proof_Context.theory_of lthy
-              val (post_abs, goal) = gen_modify_goal_pair thy tyargs gamma_t fname mvlist
+              val (post_abs, goal) =
+                  gen_modify_goal_pair thy tyargs gamma_t (is_exiting_fn csenv fname)
+                                       fname mvlist
               val (mod_inv_prop, mod_inv_props') = get_mod_inv_prop lthy post_abs mod_inv_props
               val th = munge_tactic lthy goal (modifies_msg "completed") (modifies_tactic mod_inv_prop)
               val (_, lthy) = Local_Theory.note ((Binding.name (fname ^ "_modifies"), []), [th]) lthy
@@ -365,7 +373,7 @@ fun prove_all_modifies_goals_local csenv includeP tyargs lthy = let
     in
       if Binaryset.isEmpty i then
         gen_modify_goal (Proof_Context.theory_of lthy) tyargs
-                        gamma_t fname mvlist
+                        gamma_t (is_exiting_fn csenv fname) fname mvlist
       else let
           val example = valOf (Binaryset.find (fn _ => true) i)
           val _ = Feedback.informStr (0, "Not attempting modifies proof for "^fname^

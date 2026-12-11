@@ -32,6 +32,7 @@ arch_requalify_consts
   pspace_in_kernel_mappings'
   kernel_data_refs
   kernel_mappings
+  vs_valid_duplicates'
 
 arch_requalify_facts (H)
   wordsOfTime_def
@@ -1233,10 +1234,6 @@ definition valid_global_refs' :: "kernel_state \<Rightarrow> bool" where
     \<and> global_refs' s \<subseteq> kernel_data_refs
     \<and> valid_cap_sizes' (gsMaxObjectSize s) (ctes_of s)"
 
-definition pspace_domain_valid :: "kernel_state \<Rightarrow> bool" where
-  "pspace_domain_valid \<equiv> \<lambda>s.
-     \<forall>x ko. ksPSpace s x = Some ko \<longrightarrow> mask_range x (objBitsKO ko) \<inter> kernel_data_refs = {}"
-
 definition irq_issued' :: "irq \<Rightarrow> kernel_state \<Rightarrow> bool" where
   "irq_issued' irq \<equiv> \<lambda>s. intStateIRQTable (ksInterruptState s) irq = IRQSignal"
 
@@ -1307,7 +1304,6 @@ definition invs' :: "kernel_state \<Rightarrow> bool" where
                       \<and> valid_irq_states' s
                       \<and> valid_machine_state' s
                       \<and> irqs_masked' s
-                      \<and> pspace_domain_valid s
                       \<and> ksCurDomain s \<le> maxDomain
                       \<and> valid_dom_schedule' s
                       \<and> untyped_ranges_zero' s"
@@ -1378,6 +1374,9 @@ abbreviation
 
 abbreviation
   "ct_running' \<equiv> ct_in_state' (\<lambda>st. st = Structures_H.Running)"
+
+abbreviation
+  "ct_idle' \<equiv> ct_in_state' idle'"
 
 defs ct_active'_asrt_def:
   "ct_active'_asrt \<equiv> ct_active'"
@@ -2976,10 +2975,6 @@ lemma pointerInUserData_update[iff]:
 lemma pointerInDeviceData_update[iff]:
   "pointerInDeviceData p (f s) = pointerInDeviceData p s"
   by (simp add: pointerInDeviceData_def)
-
-lemma pspace_domain_valid_update [iff]:
-  "pspace_domain_valid (f s) = pspace_domain_valid s"
-  by (simp add: pspace_domain_valid_def pspace)
 
 end
 

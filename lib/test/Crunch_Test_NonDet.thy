@@ -8,7 +8,7 @@ theory Crunch_Test_NonDet
 imports
   Lib.Crunch_Instances_NonDet
   Crunch_Test_Qualified_NonDet
-  Lib.GenericLib
+  Monads.WPEx
   Lib.Defs
 begin
 
@@ -86,8 +86,8 @@ class foo_class =
 begin
 
 fun crunch_foo4 :: "nat => nat => 'a => (nat,unit) nondet_monad" where
-  "crunch_foo4 0 x _ s = crunch_foo1 x s"
-| "crunch_foo4 (Suc n) x y s = crunch_foo4 n x y s"
+  "crunch_foo4 0 x _ = crunch_foo1 x"
+| "crunch_foo4 (Suc n) x y = crunch_foo4 n x y"
 
 definition
   "crunch_foo5 x (y::'a) \<equiv> crunch_foo1 x"
@@ -97,7 +97,7 @@ end
 lemma crunch_foo4_alt:
   "crunch_foo4 n x y \<equiv> crunch_foo1 x"
   apply (induct n)
-   apply (simp add: fun_eq_iff)+
+   apply simp+
   done
 
 (* prove rules about crunch_foo4 with and without the alternative definition *)

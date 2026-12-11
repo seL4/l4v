@@ -410,7 +410,6 @@ method invs'_independent_method
                    valid_global_refs'_def valid_irq_node'_def
                    valid_irq_handlers'_def valid_irq_states'_def
                    irqs_masked'_def valid_bitmaps_def bitmapQ_defs
-                   pspace_domain_valid_def
                    valid_machine_state'_def ex_cte_cap_wp_to'_def
                    valid_mdb'_def
              cong: if_cong option.case_cong

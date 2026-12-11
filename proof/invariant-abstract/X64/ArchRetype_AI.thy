@@ -347,26 +347,19 @@ lemma valid_arch_caps_table_caps:
   by (simp add: valid_arch_caps_def)
 
 lemma valid_table_caps_aobj_upd_invalid_pml4e2:
-  "\<lbrakk>valid_table_caps s; kheap s p = Some (ArchObj (PageMapL4 pml4)); valid_objs s;
-    pml4e_ref_pages pml4e = None \<or> (\<forall>slot cap. caps_of_state s slot = Some cap \<longrightarrow> is_pml4_cap cap \<longrightarrow> p \<in> obj_refs cap \<longrightarrow>
-         (entry \<in> kernel_mapping_slots \<and> the (pml4e_ref_pages pml4e) \<in> set (second_level_tables (arch_state s))))\<rbrakk>
-    \<Longrightarrow> valid_table_caps_aobj (caps_of_state s) (arch_state s) (ArchObj (PageMapL4 (pml4(entry := pml4e)))) p"
-  apply (clarsimp simp: valid_table_caps_def valid_table_caps_aobj_def all_comm
-                        empty_table_def
-                 split: option.splits
-              simp del: split_paired_All )
-  apply (drule_tac x = cap in spec)
-  apply (erule impE)
-   apply fastforce
-  apply (drule_tac x = p in spec)
-  apply (intro impI allI conjI)
-      apply ((clarsimp simp: obj_at_def dest!: invs_valid_objs caps_of_state_valid | drule(2) valid_cap_typ_at)+)[12]
-     apply (clarsimp simp: obj_at_def dest!: ref_pages_Some pml4e_ref_pages_SomeD ref_pages_NoneD)
-     apply (fastforce simp: pml4e_ref_pages_def)
-     apply (clarsimp simp: pml4e_ref_pages_def pml4e_ref_def[split_simps pml4e.split])
-    apply (fastforce simp: obj_at_def dest!: ref_pages_Some pml4e_ref_pages_SomeD ref_pages_NoneD split: pml4e.split_asm)
-   apply (fastforce simp: obj_at_def)
-  apply (clarsimp simp: obj_at_def dest!: invs_valid_objs caps_of_state_valid | drule(2) valid_cap_typ_at)+
+  "\<lbrakk> valid_table_caps s; kheap s p = Some (ArchObj (PageMapL4 pml4)); valid_objs s;
+     pml4e_ref_pages pml4e = None \<or>
+     (\<forall>slot cap. caps_of_state s slot = Some cap \<longrightarrow> is_pml4_cap cap \<longrightarrow> p \<in> obj_refs cap \<longrightarrow>
+                 entry \<in> kernel_mapping_slots) \<rbrakk>
+   \<Longrightarrow> valid_table_caps_aobj (caps_of_state s) (arch_state s)
+                             (ArchObj (PageMapL4 (pml4(entry := pml4e)))) p"
+  apply (clarsimp simp: valid_table_caps_aobj_def simp del: split_paired_All)
+  apply (frule (1) caps_of_state_valid)
+  apply (intro conjI impI)
+     apply ((drule (2) valid_cap_typ_at, clarsimp simp: obj_at_def)+)[3]
+  apply (prop_tac "obj_at (empty_table (set (second_level_tables (arch_state s)))) p s")
+   apply (fastforce simp: valid_table_caps_def)
+  apply (fastforce simp: obj_at_def empty_table_def pml4e_ref_pages_def split: pml4e.splits)
   done
 
 lemmas pml4e_ref_simps[simp] = pml4e_ref_def[split_simps pml4e.split]
@@ -1021,9 +1014,10 @@ lemma valid_global_objs:
   "valid_global_objs s \<Longrightarrow> valid_global_objs s'"
   apply (simp add: valid_global_objs_def valid_vso_at_def)
   apply (elim conjE, intro conjI ballI)
-    apply (erule exEI)
-    apply (simp add: obj_at_pres valid_vspace_obj_pres)
-   apply (simp add: obj_at_pres)
+     apply (erule exEI)
+     apply (simp add: obj_at_pres valid_vspace_obj_pres)
+    apply (simp add: obj_at_pres)
+   apply (erule exEI, simp add: obj_at_pres)
   apply (rule exEI, erule(1) bspec, simp add: obj_at_pres)+
   done
 
@@ -1057,11 +1051,8 @@ lemma equal_kernel_mappings:
   done
 
 lemma valid_global_vspace_mappings:
-  "valid_global_vspace_mappings s
-         \<Longrightarrow> valid_global_vspace_mappings s'"
-  apply (erule valid_global_vspace_mappings_pres)
-     apply (simp | erule obj_at_pres)+
-  done
+  "valid_global_vspace_mappings s \<Longrightarrow> valid_global_vspace_mappings s'"
+  by (simp add: valid_global_vspace_mappings_def)
 
 lemma pspace_in_kernel_window:
   "\<lbrakk> pspace_in_kernel_window (s :: 'state_ext state);

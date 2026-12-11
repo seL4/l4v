@@ -15,7 +15,7 @@ qualify X64 (in Arch)
 
 (* FIXME: move to spec level *)
 (* global data and code of the kernel, not covered by any cap *)
-axiomatization
+consts
   kernel_data_refs :: "word64 set"
 
 end_qualify
@@ -603,7 +603,8 @@ definition
 where
   "vs_lookup \<equiv> \<lambda>s. vs_lookup_trans s `` vs_asid_refs (x64_asid_table (arch_state s))"
 
-definition "second_level_tables \<equiv> arch_state.x64_global_pdpts"
+abbreviation second_level_tables :: "arch_state \<Rightarrow> obj_ref list" where
+  "second_level_tables \<equiv> x64_global_pdpts"
 
 end
 
@@ -729,152 +730,12 @@ definition
 lemmas vspace_obj_fun_lift_expand[simp]
   = arch_obj_fun_lift_expand[folded vspace_obj_fun_lift_def]
 
-definition
-  pde_mapping_bits :: "nat"
-where
- "pde_mapping_bits \<equiv> pageBitsForSize X64LargePage"
-
-definition
-  pte_mapping_bits :: "nat"
-where
- "pte_mapping_bits \<equiv> pageBitsForSize X64SmallPage"
-
-definition
-  pdpte_mapping_bits :: "nat"
-where
- "pdpte_mapping_bits \<equiv> pageBitsForSize X64HugePage"
-
-definition
-  pml4e_mapping_bits :: "nat"
-where
-  "pml4e_mapping_bits \<equiv> pageBitsForSize X64HugePage + ptTranslationBits"
-
-
-(* FIXME x64: do we need all these things? *)
-definition
-  valid_pte_kernel_mappings :: "pte \<Rightarrow> vspace_ref
-                                   \<Rightarrow> x64_vspace_region_uses \<Rightarrow> bool"
-where
- "valid_pte_kernel_mappings pte vref uses \<equiv> case pte of
-    InvalidPTE \<Rightarrow>
-        \<forall>x \<in> {vref .. vref + 2 ^ pte_mapping_bits - 1}.
-                    uses x \<noteq> X64VSpaceKernelWindow
-  | SmallPagePTE ptr atts rghts \<Rightarrow>
-        ptrFromPAddr ptr = vref
-        \<and> (\<exists>use. (\<forall>x \<in> {vref .. vref + 2 ^ pte_mapping_bits - 1}. uses x = use)
-             \<and> (use \<in> {X64VSpaceKernelWindow, X64VSpaceDeviceWindow}))
-        \<and> rghts = {}"
-
-definition
-  valid_pt_kernel_mappings_arch :: "vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> arch_kernel_obj \<Rightarrow> bool"
-where
- "valid_pt_kernel_mappings_arch vref uses \<equiv> \<lambda> obj. case obj of
-    PageTable pt \<Rightarrow>
-        \<forall>x. valid_pte_kernel_mappings
-             (pt x) (vref + (ucast x << pte_mapping_bits)) uses
-  | _ \<Rightarrow> False"
-
-declare valid_pt_kernel_mappings_arch_def[simp]
-
-definition
-  "valid_pt_kernel_mappings vref uses = vspace_obj_fun_lift (valid_pt_kernel_mappings_arch vref uses) False"
-
-definition
-  valid_pde_kernel_mappings :: "pde \<Rightarrow> vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> 'z::state_ext state \<Rightarrow> bool"
-where
- "valid_pde_kernel_mappings pde vref uses \<equiv> case pde of
-    InvalidPDE \<Rightarrow>
-        (\<lambda>s. \<forall>x \<in> {vref .. vref + 2 ^ pde_mapping_bits - 1}.
-                    uses x \<noteq> X64VSpaceKernelWindow)
-  | PageTablePDE ptr _ _ \<Rightarrow>
-        obj_at (valid_pt_kernel_mappings vref uses)
-                    (ptrFromPAddr ptr)
-  | LargePagePDE ptr atts rghts \<Rightarrow>
-        (\<lambda>s. ptrFromPAddr ptr = vref
-             \<and> (\<exists>use. (\<forall>x \<in> {vref .. vref + 2 ^ pde_mapping_bits - 1}. uses x = use)
-                   \<and> (use \<in> {X64VSpaceKernelWindow, X64VSpaceDeviceWindow}))
-             \<and> rghts = {})"
-
-definition
-  valid_pd_kernel_mappings_arch :: "vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> 'z::state_ext state
-                                    \<Rightarrow> arch_kernel_obj \<Rightarrow> bool"
-where
- "valid_pd_kernel_mappings_arch vref uses \<equiv> \<lambda>s obj.
-  case obj of
-    PageDirectory pd \<Rightarrow>
-      (\<forall>x. valid_pde_kernel_mappings
-             (pd x) (vref + (ucast x << pde_mapping_bits)) uses s)
-  | _ \<Rightarrow> False"
-
-declare valid_pd_kernel_mappings_arch_def[simp]
-
-definition
-  "valid_pd_kernel_mappings vref uses = (\<lambda>s. vspace_obj_fun_lift (valid_pd_kernel_mappings_arch vref uses s) False)"
-
-definition
-  valid_pdpte_kernel_mappings :: "pdpte \<Rightarrow> vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> 'z::state_ext state \<Rightarrow> bool"
-where
- "valid_pdpte_kernel_mappings pdpte vref uses \<equiv> case pdpte of
-    InvalidPDPTE \<Rightarrow>
-        (\<lambda>s. \<forall>x \<in> {vref .. vref + 2 ^ pdpte_mapping_bits - 1}.
-                    uses x \<noteq> X64VSpaceKernelWindow)
-  | PageDirectoryPDPTE ptr _ _ \<Rightarrow>
-        (\<lambda>s. obj_at (valid_pd_kernel_mappings vref uses s)
-                    (ptrFromPAddr ptr) s)
-  | HugePagePDPTE ptr atts rghts \<Rightarrow>
-        (\<lambda>s. ptrFromPAddr ptr = vref
-             \<and> (\<exists>use. (\<forall>x \<in> {vref .. vref + 2 ^ pdpte_mapping_bits - 1}. uses x = use)
-                   \<and> (use \<in> {X64VSpaceKernelWindow, X64VSpaceDeviceWindow}))
-             \<and> rghts = {})"
-
-definition
-  valid_pdpt_kernel_mappings_arch :: "vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> 'z::state_ext state
-                                    \<Rightarrow> arch_kernel_obj \<Rightarrow> bool"
-where
- "valid_pdpt_kernel_mappings_arch vref uses \<equiv> \<lambda>s obj.
-  case obj of
-    PDPointerTable pdpt \<Rightarrow>
-      (\<forall>x. valid_pdpte_kernel_mappings
-             (pdpt x) (vref + (ucast x << pdpte_mapping_bits)) uses s)
-  | _ \<Rightarrow> False"
-
-declare valid_pdpt_kernel_mappings_arch_def[simp]
-
-definition
-  "valid_pdpt_kernel_mappings vref uses = (\<lambda>s. vspace_obj_fun_lift (valid_pdpt_kernel_mappings_arch vref uses s) False)"
-
-definition
-  valid_pml4e_kernel_mappings :: "pml4e \<Rightarrow> vspace_ref \<Rightarrow> x64_vspace_region_uses \<Rightarrow> 'z::state_ext state \<Rightarrow> bool"
-where
- "valid_pml4e_kernel_mappings pml4e vref uses \<equiv> case pml4e of
-    InvalidPML4E \<Rightarrow>
-        (\<lambda>s. \<forall>x \<in> {vref .. vref + 2 ^ pml4e_mapping_bits - 1}. uses x \<noteq> X64VSpaceKernelWindow)
-  | PDPointerTablePML4E ptr _ _ \<Rightarrow>
-        (\<lambda>s. obj_at (valid_pdpt_kernel_mappings vref uses s)
-                    (ptrFromPAddr ptr) s)"
-
-definition
-  valid_pml4_kernel_mappings_arch :: "x64_vspace_region_uses \<Rightarrow> 'z::state_ext state
-                                    \<Rightarrow> arch_kernel_obj \<Rightarrow> bool"
-where
- "valid_pml4_kernel_mappings_arch uses \<equiv> \<lambda>s obj.
-  case obj of
-    PageMapL4 pm \<Rightarrow>
-      (\<forall>x. valid_pml4e_kernel_mappings
-             (pm x) (canonical_address_of (ucast x << pml4e_mapping_bits)) uses s)
-  | _ \<Rightarrow> False"
-
-declare valid_pml4_kernel_mappings_arch_def[simp]
-
-definition
-  "valid_pml4_kernel_mappings uses = (\<lambda>s. vspace_obj_fun_lift (valid_pml4_kernel_mappings_arch uses s) False)"
-
+(* The invariants do not prescribe how the kernel window is mapped. What the proofs need to know
+  about kernel mappings is in valid_global_objs below. *)
 definition
   valid_global_vspace_mappings :: "'z::state_ext state \<Rightarrow> bool"
 where
- "valid_global_vspace_mappings \<equiv> \<lambda>s.
-  obj_at (valid_pml4_kernel_mappings (x64_kernel_vspace (arch_state s)) s)
-    (x64_global_pml4 (arch_state s)) s"
+  "valid_global_vspace_mappings \<equiv> \<top>"
 
 fun
   is_vspace_typ :: "a_type \<Rightarrow> bool"
@@ -892,12 +753,13 @@ definition
 where
   "valid_ao_at p \<equiv> \<lambda>s. \<exists>ao. ko_at (ArchObj ao) p s \<and> valid_vspace_obj ao s"
 
+(* The set S is not used on this architecture. *)
 definition
+  empty_table_arch :: "obj_ref set \<Rightarrow> arch_kernel_obj \<Rightarrow> bool"
+where
   "empty_table_arch S \<equiv> \<lambda> ko.
    case ko of
-     PageMapL4 pm \<Rightarrow>
-       \<forall>x. (\<forall>r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> S) \<and>
-            (x \<notin> kernel_mapping_slots \<longrightarrow> pm x = InvalidPML4E)
+     PageMapL4 pm \<Rightarrow> \<forall>x. x \<notin> kernel_mapping_slots \<longrightarrow> pm x = InvalidPML4E
    | PDPointerTable pdpt \<Rightarrow> \<forall>x. pdpt x = InvalidPDPTE
    | PageDirectory pd \<Rightarrow> \<forall>x. pd x = InvalidPDE
    | PageTable pt \<Rightarrow> \<forall>x. pt x = InvalidPTE
@@ -908,53 +770,56 @@ declare empty_table_arch_def[simp]
 definition
   "empty_table S \<equiv> arch_obj_fun_lift (empty_table_arch S) False"
 
-definition
-  "valid_kernel_mappings_if_pm_arch S \<equiv> \<lambda> ko. case ko of
-     (PageMapL4 pm) \<Rightarrow>
-        \<forall>x r. pml4e_ref (pm x) = Some r
-                  \<longrightarrow> ((r \<in> S) = (x \<in> kernel_mapping_slots))
-  | _ \<Rightarrow> True"
+(* Only kernel mapping slots are allowed to refer to elements of S.
+   valid_kernel_mappings below instantiates S with second_level_tables. *)
+definition valid_kernel_mappings_if_pm_arch :: "obj_ref set \<Rightarrow> arch_kernel_obj \<Rightarrow> bool" where
+  "valid_kernel_mappings_if_pm_arch S \<equiv> \<lambda>ko.
+     case ko of
+         PageMapL4 pm \<Rightarrow>
+           \<forall>x r. pml4e_ref (pm x) = Some r \<longrightarrow> r \<in> S \<longrightarrow> x \<in> kernel_mapping_slots
+       | _ \<Rightarrow> True"
 
 declare valid_kernel_mappings_if_pm_arch_def[simp]
 
 definition
   "valid_kernel_mappings_if_pm S \<equiv> arch_obj_fun_lift (valid_kernel_mappings_if_pm_arch S) True"
 
+(* Kernel mappings must not be accessible to the user. *)
 definition
-  "aligned_pte pte \<equiv>
+  "kernel_only_pte pte \<equiv>
      case pte of
-     SmallPagePTE p _ _ \<Rightarrow> vmsz_aligned p X64SmallPage
+       SmallPagePTE _ _ rights \<Rightarrow> rights = {}
      | _ \<Rightarrow> True"
 
-lemmas aligned_pte_simps[simp] =
-       aligned_pte_def[split_simps pte.split]
+lemmas kernel_only_pte_simps[simp] = kernel_only_pte_def[split_simps pte.split]
 
 definition
-  "aligned_pde pde \<equiv>
+  "kernel_only_pde pde \<equiv>
      case pde of
-     LargePagePDE p _ _ \<Rightarrow> vmsz_aligned p X64LargePage
+       LargePagePDE _ _ rights \<Rightarrow> rights = {}
      | _ \<Rightarrow> True"
 
-lemmas aligned_pde_simps[simp] =
-       aligned_pde_def[split_simps pde.split]
+lemmas kernel_only_pde_simps[simp] = kernel_only_pde_def[split_simps pde.split]
 
 definition
-  "aligned_pdpte pdpte \<equiv>
+  "kernel_only_pdpte pdpte \<equiv>
      case pdpte of
-     HugePagePDPTE p _ _ \<Rightarrow> vmsz_aligned p X64HugePage
+       HugePagePDPTE _ _ rights \<Rightarrow> rights = {}
      | _ \<Rightarrow> True"
 
-lemmas aligned_pdpte_simps[simp] =
-       aligned_pdpte_def[split_simps pdpte.split]
+lemmas kernel_only_pdpte_simps[simp] = kernel_only_pdpte_def[split_simps pdpte.split]
 
-(* FIXME x64: this is correct, but do we need the final bit? *)
+(* For kenel mappings we allow references to second-level tables, and references
+   that go outside the kernel window (e.g. kernel ELF window). *)
 definition
-  valid_global_pdpt :: "(9 word \<Rightarrow> pdpte) \<comment> \<open>*\<Rightarrow> 'z::state_ext state\<close> \<Rightarrow> bool"
+  global_table_refs :: "arch_state \<Rightarrow> obj_ref list \<Rightarrow> obj_ref set"
 where
-  "valid_global_pdpt m \<equiv> (\<forall>x\<in>{0 .. 0x1FE}. \<exists>ptr attr R. m x =  HugePagePDPTE ptr attr R)
-                             \<and> (\<exists>t attr R. m 0x1FF = PageDirectoryPDPTE t attr R
-                                 \<comment> \<open>\<and> t \<in> set (x64_global_pds (arch_state s))\<close>)"
+  "global_table_refs as tables \<equiv>
+     set tables \<union> {r. x64_kernel_vspace as r \<noteq> X64VSpaceKernelWindow}"
 
+(* The global tables say nothing about how the kernel window is mapped. They only ensure that
+  no kernel mapping is accessible to the user, and that all tables that can be reached from the
+  global top-level table are global tables. *)
 definition
   valid_global_objs :: "'z::state_ext state \<Rightarrow> bool"
 where
@@ -962,20 +827,25 @@ where
   \<lambda>s. valid_vso_at (x64_global_pml4 (arch_state s)) s \<and>
            obj_at (empty_table (set (second_level_tables (arch_state s))))
                   (x64_global_pml4 (arch_state s)) s \<and>
-      (\<forall>p\<in>set (x64_global_pdpts (arch_state s)).
+      (\<exists>pm. ko_at (ArchObj (PageMapL4 pm)) (x64_global_pml4 (arch_state s)) s \<and>
+            (\<forall>x r. pml4e_ref (pm x) = Some r
+                   \<longrightarrow> r \<in> global_table_refs (arch_state s)
+                                              (second_level_tables (arch_state s)))) \<and>
+      (\<forall>p\<in>set (second_level_tables (arch_state s)).
           \<exists>pdpt. ko_at (ArchObj (PDPointerTable pdpt)) p s \<and>
-                  (\<forall>x. aligned_pdpte (pdpt x) \<and>
+                  (\<forall>x. kernel_only_pdpte (pdpt x) \<and>
                        (\<forall>r. pdpte_ref (pdpt x) = Some r
-                            \<longrightarrow> r \<in> set (x64_global_pds (arch_state s))))
-                  \<and> valid_global_pdpt pdpt) \<and>
+                            \<longrightarrow> r \<in> global_table_refs (arch_state s)
+                                                       (x64_global_pds (arch_state s))))) \<and>
       (\<forall>p\<in>set (x64_global_pds (arch_state s)).
           \<exists>pd. ko_at (ArchObj (PageDirectory pd)) p s \<and>
-                  (\<forall>x. aligned_pde (pd x) \<and>
+                  (\<forall>x. kernel_only_pde (pd x) \<and>
                        (\<forall>r. pde_ref (pd x) = Some r
-                            \<longrightarrow> r \<in> set (x64_global_pts (arch_state s))))) \<and>
+                            \<longrightarrow> r \<in> global_table_refs (arch_state s)
+                                                       (x64_global_pts (arch_state s))))) \<and>
       (\<forall>p\<in>set (x64_global_pts (arch_state s)).
           \<exists>pt. ko_at (ArchObj (PageTable pt)) p s \<and>
-                  (\<forall>x. aligned_pte (pt x)))"
+                  (\<forall>x. kernel_only_pte (pt x)))"
 
 definition
   valid_asid_table :: "(3 word \<rightharpoonup> obj_ref) \<Rightarrow> 'z::state_ext state \<Rightarrow> bool"
@@ -999,7 +869,7 @@ definition
   valid_global_pdpts :: "'z :: state_ext state \<Rightarrow> bool"
 where
   "valid_global_pdpts \<equiv> \<lambda>s.
-   \<forall>p \<in> set (x64_global_pdpts (arch_state s)). typ_at (AArch APDPointerTable) p s"
+   \<forall>p \<in> set (second_level_tables (arch_state s)). typ_at (AArch APDPointerTable) p s"
 
 definition
   valid_cr3 :: "cr3 \<Rightarrow> bool"
@@ -1212,7 +1082,7 @@ definition
 where
   "global_refs \<equiv> \<lambda>s.
   {idle_thread s, x64_global_pml4 (arch_state s)} \<union>
-   range (interrupt_irq_node s) \<union> set (x64_global_pdpts (arch_state s)) \<union>
+   range (interrupt_irq_node s) \<union> set (second_level_tables (arch_state s)) \<union>
    set (x64_global_pds (arch_state s)) \<union> set (x64_global_pts (arch_state s))"
 
 definition
@@ -1662,7 +1532,7 @@ lemma valid_global_pds_update [iff]:
   by (simp add: valid_global_pds_def)
 
 lemma valid_global_pdpts_update [iff]:
-  "x64_global_pdpts (arch_state (f s)) = x64_global_pdpts (arch_state s) \<Longrightarrow>
+  "second_level_tables (arch_state (f s)) = second_level_tables (arch_state s) \<Longrightarrow>
    valid_global_pdpts (f s) = valid_global_pdpts s"
   by (simp add: valid_global_pdpts_def)
 
@@ -1697,36 +1567,6 @@ lemma valid_ao_at_update [iff]:
 lemma equal_kernel_mappings_update [iff]:
   "equal_kernel_mappings (f s) = equal_kernel_mappings s"
   by (simp add: equal_kernel_mappings_def)
-
-lemma valid_pt_kernel_mappings [iff]:
-  "valid_pde_kernel_mappings pde vref uses (f s)
-      = valid_pde_kernel_mappings pde vref uses s"
-  by (cases pde, simp_all add: valid_pde_kernel_mappings_def)
-
-lemma valid_pd_kernel_mappings [iff]:
-  "valid_pd_kernel_mappings uses vref (f s)
-      = valid_pd_kernel_mappings uses vref s"
-  by (rule ext, simp add: valid_pd_kernel_mappings_def)
-
-lemma valid_pdpte_kernel_mappings [iff]:
-  "valid_pdpte_kernel_mappings pde vref uses (f s)
-      = valid_pdpte_kernel_mappings pde vref uses s"
-  by (cases pde, simp_all add: valid_pdpte_kernel_mappings_def)
-
-lemma valid_pdpt_kernel_mappings [iff]:
-  "valid_pdpt_kernel_mappings uses vref (f s)
-      = valid_pdpt_kernel_mappings uses vref s"
-  by (rule ext, simp add: valid_pdpt_kernel_mappings_def)
-
-lemma valid_pml4e_kernel_mappings [iff]:
-  "valid_pml4e_kernel_mappings pde vref uses (f s)
-      = valid_pml4e_kernel_mappings pde vref uses s"
-  by (cases pde, simp_all add: valid_pml4e_kernel_mappings_def)
-
-lemma valid_pml4_kernel_mappings [iff]:
-  "valid_pml4_kernel_mappings uses (f s)
-      = valid_pml4_kernel_mappings uses s"
-  by (rule ext, simp add: valid_pml4_kernel_mappings_def)
 
 (* FIXME: Clagged *)
 lemma get_cap_update [iff]:
@@ -1800,7 +1640,7 @@ end
 context Arch_p_arch_update_eq begin
 
 sublocale Arch_p_asid_table_update_eq
-  by unfold_locales (simp add: arch second_level_tables_def)+
+  by unfold_locales (simp add: arch)+
 
 lemma vs_lookup1_update [iff]:
   "vs_lookup1 (f s) = vs_lookup1 s"
@@ -2894,21 +2734,6 @@ lemma empty_table_is_valid:
    \<Longrightarrow> valid_vspace_obj ao s"
   by (cases ao, simp_all add: empty_table_def)
 
-lemma empty_table_pml4e_refD:
-  "\<lbrakk> pml4e_ref (pm x) = Some r; empty_table S (ArchObj (PageMapL4 pm)) \<rbrakk> \<Longrightarrow>
-  r \<in> S"
-  by (simp add: empty_table_def)
-
-lemma valid_global_pdptsD:
-  "\<lbrakk>r \<in> set (x64_global_pdpts (arch_state s)); valid_global_objs s;  ko_at (ArchObj (PDPointerTable pdpt)) r s\<rbrakk>
-    \<Longrightarrow>  (\<forall>x. aligned_pdpte (pdpt x))
-             \<and> (\<forall>r. pdpte_ref (pdpt x) = Some r
-                     \<longrightarrow> r \<in> set (x64_global_pds (arch_state s)))
-             \<and> valid_global_pdpt pdpt"
-  apply (clarsimp simp: valid_global_objs_def)
-  apply (drule_tac x=r in bspec, assumption)
-  by (auto simp: obj_at_def)
-
 lemma valid_table_caps_pdD:
   "\<lbrakk> caps_of_state s p = Some (ArchObjectCap (PageDirectoryCap pd None));
      valid_table_caps s \<rbrakk> \<Longrightarrow>
@@ -3129,7 +2954,7 @@ lemma valid_arch_state_updates[simp]:
 (* FIXME: pspace_update_eq is interpreted for arch_state_update later, in Invariants_AI *)
 lemma valid_global_objs_updates[simp]:
   "\<And>f. valid_global_objs (s\<lparr>arch_state := x64_current_fpu_owner_update f (arch_state s)\<rparr>) = valid_global_objs s"
-  by (auto simp: valid_global_objs_def second_level_tables_def
+  by (auto simp: valid_global_objs_def global_table_refs_def
                  Arch_pspace_update_eq.valid_vso_at_update Arch_pspace_update_eq_def pspace_update_eq_def
                  obj_at_def a_type_simps)
 
@@ -3471,6 +3296,12 @@ qed
 (* unused on this architecture *)
 declare is_irq_control_descendant_def[simp]
 declare should_be_arch_parent_of_def[simp]
+
+lemma above_pptr_base_canonical:
+  "pptr_base \<le> p \<Longrightarrow> canonical_address p"
+  unfolding canonical_address_def canonical_address_of_def scast_ucast_mask_compare
+  by (rule disjI2, erule order_trans[rotated])
+     (simp add: pptr_base_def pptrBase_def mask_def)
 
 end
 

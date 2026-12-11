@@ -25,16 +25,21 @@ definition
     crunch_foo1 13
   od"
 
+crunch_ignore (valid, empty_fail, no_fail) (add: Trace_Monad.bind)
+
+crunch crunch_foo2
+  for (empty_fail) empty_fail
+
 crunch_ignore (add: crunch_foo1)
 
 crunch crunch_foo2
   for gt: "\<lambda>x. x > y"
-  (ignore: modify bind ignore_del: crunch_foo1)
+  (ignore_del: crunch_foo1)
 
 crunch_ignore (del: crunch_foo1)
 
 definition
-  "crunch_always_true (x :: nat) \<equiv> \<lambda>y :: nat. True"
+  "crunch_always_true (x :: nat) \<equiv> \<lambda>_. True"
 
 lemma crunch_foo1_at_2:
   "True \<Longrightarrow> \<lbrace>crunch_always_true 3 and crunch_always_true 2\<rbrace>
@@ -54,11 +59,11 @@ lemma no_fail_crunch_foo1:
 
 crunch crunch_foo2
   for (no_fail) no_fail
-  (ignore: modify bind wp: crunch_foo1_at_2[simplified])
+  (wp: crunch_foo1_at_2[simplified])
 
 crunch crunch_foo2
   for (valid) at_2: "crunch_always_true 2"
-  (ignore: modify bind wp: crunch_foo1_at_2[simplified])
+  (wp: crunch_foo1_at_2[simplified])
 
 fun crunch_foo3 :: "nat => nat => 'a => (nat,unit) tmonad" where
   "crunch_foo3 0 x _ = crunch_foo1 x"
@@ -66,7 +71,14 @@ fun crunch_foo3 :: "nat => nat => 'a => (nat,unit) tmonad" where
 
 crunch crunch_foo3
   for gt2: "\<lambda>x. x > y"
-  (ignore: modify bind)
+
+crunch crunch_foo3
+  for (empty_fail) empty_fail2
+
+(* check that simp rules can be used to solve a goal without crunching *)
+crunch crunch_foo3
+  for (empty_fail) empty_fail
+  (ignore: crunch_foo1 simp: crunch_foo3_empty_fail2)
 
 class foo_class =
   fixes stuff :: 'a
@@ -87,26 +99,27 @@ lemma crunch_foo4_alt:
    apply simp+
   done
 
+(* prove rules about crunch_foo4 with and without the alternative definition *)
 crunch crunch_foo4
   for gt3: "\<lambda>x. x > y"
-  (ignore: modify bind)
 
 crunch crunch_foo4
   for (no_fail) no_fail2
-  (rule: crunch_foo4_alt ignore: modify bind)
+  (rule: crunch_foo4_alt)
 
 crunch crunch_foo4
   for gt3': "\<lambda>x. x > y"
-  (rule: crunch_foo4_alt ignore: modify bind)
+  (rule: crunch_foo4_alt)
 
 crunch crunch_foo5
   for gt4: "\<lambda>x. x > y"
-  (ignore: modify bind)
 
 (* Test cases for crunch in locales *)
 
 definition
   "crunch_foo6 \<equiv> return () >>= (\<lambda>_. return ())"
+
+crunch_ignore (del: bind)
 
 locale test_locale =
 fixes fixed_return_unit :: "(unit, unit) tmonad"
@@ -197,6 +210,101 @@ crunch foo_const
 crunch crunch_foo3, crunch_foo4, crunch_foo5
   for silly: "\<lambda>s. True \<noteq> False"
   and (no_fail) nf
-  (ignore: modify bind rule: crunch_foo4_alt wp_del: hoare_vcg_prop)
+  and (empty_fail) ef
+  (rule: crunch_foo4_alt wp_del: hoare_vcg_prop)
+
+(* FIXME: The following tests taken from Crunch_Test_Nondet currently do not work.
+          They need wps and select_f, which do not exist yet for the trace monad.
+
+(* check that crunch can use wps to lift sub-predicates
+   (and also that top-level constants can be ignored) *)
+consts crunch_foo11 :: "(nat, unit) tmonad"
+consts Q :: "bool \<Rightarrow> nat \<Rightarrow> bool"
+consts R :: "nat \<Rightarrow> bool"
+axiomatization
+  where test1: "\<lbrace>Q x\<rbrace> crunch_foo11 \<lbrace>\<lambda>_. Q x\<rbrace>"
+  and test2: "\<lbrace>\<lambda>s. P (R s)\<rbrace> crunch_foo11 \<lbrace>\<lambda>_ s. P (R s)\<rbrace>"
+
+crunch crunch_foo11
+  for test3: "\<lambda>s. Q (R s) s"
+  (wp: test1 wps: test2 ignore: crunch_foo11)
+
+(* check that crunch can handle functions lifted between different state spaces *)
+record 'a state =
+  state' :: nat
+  ext :: 'a
+
+definition do_nat_op :: "(nat, unit) tmonad \<Rightarrow> ('a state,unit) tmonad" where
+  "do_nat_op f \<equiv>
+     do
+       s \<leftarrow> get;
+       (_,s') \<leftarrow> select_f (mk_ef (f (state' s)));
+       modify (\<lambda>state. state\<lparr>state' := s'\<rparr>)
+     od"
+
+lemma do_nat_op_ef:
+  "empty_fail f \<Longrightarrow> empty_fail (do_nat_op f)"
+  unfolding do_nat_op_def
+  apply (wpsimp wp: empty_fail_bind empty_fail_get empty_fail_select_f
+              simp: mk_ef_def)
+  done
+
+lemma nf_do_nat_op:
+  "no_fail P f \<Longrightarrow> empty_fail f \<Longrightarrow> no_fail (P \<circ> state') (do_nat_op f)"
+  unfolding do_nat_op_def
+  apply wpsimp
+  apply (fastforce simp: mk_ef_def no_fail_def empty_fail_def)
+  done
+
+definition
+  "crunch_foo12_nat (x :: nat) = modify ((+) x)"
+
+consts wrap_ext_op :: "(nat state, unit) tmonad \<Rightarrow> ('a state,unit) tmonad"
+consts unwrap_ext :: "'a state \<Rightarrow> nat state"
+
+definition do_extended_op :: "(nat state, unit) tmonad \<Rightarrow> ('a state,unit) tmonad" where
+  "do_extended_op eop \<equiv> do
+                         ex \<leftarrow> get;
+                         (_,es') \<leftarrow> select_f (mk_ef ((wrap_ext_op eop) ex));
+                         modify (\<lambda>state. state\<lparr>ext := (ext es')\<rparr>)
+                        od"
+
+axiomatization
+  where do_extended_op_ef[wp]: "empty_fail f \<Longrightarrow> empty_fail (do_extended_op f)"
+  and nf_do_extended_op[wp]: "no_fail P f \<Longrightarrow> empty_fail f \<Longrightarrow> no_fail (P \<circ> unwrap_ext) (do_extended_op f)"
+
+definition
+  "crunch_foo12_ext (x :: nat) = modify (ext_update ((+) x))"
+
+definition
+  "crunch_foo12 x \<equiv>
+     do
+       do_extended_op (crunch_foo12_ext x);
+       do_nat_op (crunch_foo12_nat x)
+     od"
+
+crunch crunch_foo12
+  for (empty_fail) ef[wp]
+  and (no_fail) nf
+  (wp: empty_fail_bind)
+
+(* check that other side conditions can still be collected when mixed with lifted functions*)
+definition crunch_foo13_pre :: "('a state,unit) tmonad" where
+  "crunch_foo13_pre \<equiv> return ()"
+
+axiomatization
+  where nf_crunch_foo13_pre[wp]: "no_fail (crunch_always_true 0) crunch_foo13_pre"
+
+definition
+  "crunch_foo13 x \<equiv>
+     do
+       crunch_foo13_pre;
+       do_extended_op (crunch_foo12_ext x);
+       do_nat_op (crunch_foo12_nat x)
+     od"
+
+crunch crunch_foo13
+  for (no_fail) nf
+*)
 
 end

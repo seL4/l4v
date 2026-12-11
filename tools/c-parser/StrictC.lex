@@ -520,6 +520,10 @@ attr_start = "__attribute__"{ws}*"((";
   (YYBEGIN SPECIAL_COMMENT;
    tok(Tokens.DONT_TRANSLATE,source,yypos,yypos+size yytext-1));
 
+<SPECIAL_COMMENT,SPEC_COMM0>DONT_RETURN =>
+  (YYBEGIN SPECIAL_COMMENT;
+   tok(Tokens.DONT_RETURN,source,yypos,yypos+size yytext-1));
+
 <SPECIAL_COMMENT,SPEC_COMM0>CALLS =>
   (YYBEGIN SPECIAL_COMMENT;
    tok (Tokens.CALLS,source,yypos,yypos + size yytext - 1));

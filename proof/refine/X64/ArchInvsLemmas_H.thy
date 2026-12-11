@@ -356,6 +356,11 @@ lemma invs_valid_ioapic[elim!]:
   "invs' s \<Longrightarrow> valid_ioapic s"
   by (simp add: invs'_def valid_state'_def valid_arch_state'_def)
 
+(* sanity check that ioapicIRQLines fits into x64KSIOAPICnIRQs without truncating *)
+lemma ioapicIRQLines_fits_x64KSIOAPICnIRQs:
+  "ioapicIRQLines \<le> mask (size (x64KSIOAPICnIRQs (ksArchState s) ioapic))"
+  by (simp add: ioapicIRQLines_def word_size mask_def)
+
 lemma page_directory_pde_atI':
   "\<lbrakk> page_directory_at' p s; x < 2 ^ ptTranslationBits \<rbrakk> \<Longrightarrow> pde_at' (p + (x << word_size_bits)) s"
   by (simp add: page_directory_at'_def pageBits_def)
@@ -552,6 +557,21 @@ lemma objBitsT_koTypeOf:
   apply (cases ko; simp add: objBits_simps objBitsT_simps)
   apply (rename_tac arch_kernel_object)
   apply (case_tac arch_kernel_object; simp add: archObjSize_def objBitsT_simps bit_simps')
+  done
+
+lemma ptrFromPAddr_pml4_shift_neq_0:
+  "p \<le> mask pml4_shift_bits \<Longrightarrow> ptrFromPAddr p \<noteq> 0"
+  by (clarsimp simp: ptrFromPAddr_def pptrBase_def add_eq_0_iff2 bit_simps mask_def)
+
+lemma table_refs'_mask_range:
+  "is_aligned p table_size \<Longrightarrow> table_refs' p \<subseteq> mask_range p table_size"
+  apply (clarsimp simp: table_refs'_def)
+  apply (rename_tac y)
+  apply (prop_tac "y << word_size_bits \<le> mask table_size")
+   apply (rule le_mask_shiftl_le_mask[where n=ptTranslationBits])
+    apply (simp add: table_size_def)
+   apply (simp add: mask_2pm1 word_le_minus_one_leq)
+  apply (auto intro: word_plus_mono_right word_plus_mono_right2 dest: is_aligned_no_overflow_mask)
   done
 
 end

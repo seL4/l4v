@@ -172,10 +172,22 @@ text \<open>
   we record their size.
 \<close>
 
+type_synonym pt_index_len = 9
+type_synonym pt_index = "pt_index_len word"
+
+type_synonym pd_index_len = 11
+type_synonym pd_index = "pd_index_len word"
+
+(* Sanity check *)
+lemma
+  "pd_bits = LENGTH(pd_index_len) + pde_bits"
+  "pt_bits = LENGTH(pt_index_len) + pte_bits"
+  by (simp_all add: pd_bits_def pt_bits_def)
+
 datatype arch_kernel_obj =
    ASIDPool "10 word \<rightharpoonup> obj_ref"
- | PageTable "9 word \<Rightarrow> pte"  (* ARMHYP *)
- | PageDirectory "11 word \<Rightarrow> pde"  (* ARMHYP *)
+ | PageTable "pt_index \<Rightarrow> pte"  (* ARMHYP *)
+ | PageDirectory "pd_index \<Rightarrow> pde"  (* ARMHYP *)
  | DataPage bool vmpage_size
  | VCPU vcpu
 

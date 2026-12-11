@@ -2113,12 +2113,6 @@ crunch sched_context_donate
   for simple[wp]: simple_sched_action
   (simp: crunch_simps)
 
-(* FIXME RT: this naming is inconsistent *)
-abbreviation cur_sc_offset_sufficient :: "time \<Rightarrow> 'z state \<Rightarrow> bool"
-where
-  "cur_sc_offset_sufficient usage s \<equiv>
-      cur_sc s \<noteq> idle_sc_ptr \<longrightarrow> is_refill_sufficient usage (cur_sc s) s"
-
 abbreviation cur_sc_budget_sufficient :: "'z state \<Rightarrow> bool"
 where
   "cur_sc_budget_sufficient s \<equiv>
@@ -15104,7 +15098,7 @@ lemma sched_context_resume_cond_released_sc_tcb_at:
    \<lbrace>\<lambda>rv s. active_sc_tcb_at tcbptr s \<longrightarrow> not_in_release_q tcbptr s \<longrightarrow> released_sc_tcb_at tcbptr s\<rbrace>"
   unfolding sched_context_resume_def
   apply wpsimp
-              apply (rule_tac Q'="\<lambda>r. DetSchedInvs_AI.in_release_q tcbptr" in hoare_strengthen_post[rotated])
+              apply (rule_tac Q'="\<lambda>r. DetSchedDefs_AI.in_release_q tcbptr" in hoare_strengthen_post[rotated])
                apply (clarsimp simp: pred_neg_def not_in_release_q_def in_release_q_def)
               apply (wpsimp wp: postpone_in_release_q
                           simp: thread_get_def)+

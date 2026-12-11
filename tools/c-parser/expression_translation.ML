@@ -600,7 +600,7 @@ in
       end
     in
       if is_result_signed (ei1, ei2) then
-        add_guard div_zero_check (check_signed_binop(@{const_name "signed_modulo"}, mk_smod, ei1, ei2))
+        add_guard div_zero_check (check_signed_binop(@{const_name "signed_modulo"}, mk_sdiv, ei1, ei2))
       else
         add_guard div_zero_check (mk_arithop(@{const_name "modulo"}, ei1, ei2))
     end

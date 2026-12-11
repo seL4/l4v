@@ -110,6 +110,21 @@ end
 
 context kernel_m begin
 
+(* restore_user_context does not return, so the normal post condition is empty. *)
+lemma restore_user_context_spec:
+  "\<Gamma> \<turnstile>\<^bsub>/UNIV\<^esub> UNIV Call restore_user_context_'proc {},UNIV"
+  apply (rule conseqPre, vcg)
+  apply (clarsimp simp: meq_def mex_def)
+  apply (rule_tac x="s\<lparr>globals := g\<rparr>" for s g in exI)
+  apply fastforce
+  done
+
+(* slowpath also does not return, because it uses restore_user_context. *)
+lemma slowpath_noreturn_spec:
+  "\<Gamma> \<turnstile>\<^bsub>/UNIV\<^esub> UNIV Call slowpath_'proc {},UNIV"
+  by (vcg exspec=handleSyscall_modifies exspec=handleUnknownSyscall_modifies)
+     simp
+
 lemma getCTE_h_val_ccorres_split:
   assumes var: "\<And>s f s'. var (var_update f s) = f (var s)
                   \<and> ((s', var_update f s) \<in> rf_sr) = ((s', s) \<in> rf_sr)"
@@ -1829,7 +1844,7 @@ lemma fastpath_call_ccorres:
           \<and> obj_at' (\<lambda>tcb. (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.capRegister = cptr
           \<and>  (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.msgInfoRegister = msginfo)
                 (ksCurThread s) s)
-     ({s. cptr_' s = cptr} \<inter> {s. msgInfo_' s = msginfo}) []
+     ({s. cptr_' s = cptr} \<inter> {s. msgInfo_' s = msginfo}) [SKIP]
      (fastpaths SysCall) (Call fastpath_call_'proc)"
 proof -
     have [simp]: "scast Kernel_C.tcbCaller = tcbCallerSlot"
@@ -2714,7 +2729,7 @@ lemma fastpath_reply_recv_ccorres:
             \<and> obj_at' (\<lambda>tcb.  (user_regs o atcbContextGet o tcbArch) tcb capRegister = cptr
                               \<and>  (user_regs o atcbContextGet o tcbArch) tcb msgInfoRegister = msginfo)
                       (ksCurThread s) s)
-       ({s. cptr_' s = cptr} \<inter> {s. msgInfo_' s = msginfo}) []
+       ({s. cptr_' s = cptr} \<inter> {s. msgInfo_' s = msginfo}) [SKIP]
        (fastpaths SysReplyRecv) (Call fastpath_reply_recv_'proc)"
 proof -
   have [simp]: "Kernel_C.tcbCaller = scast tcbCallerSlot"

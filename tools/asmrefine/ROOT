@@ -27,3 +27,4 @@ session AsmRefineTest in "testfiles" = AsmRefine +
     "global_asm_stmt_gref"
     "inf_loop_gref"
     "global_array_swap_gref"
+    "noreturn_exit_gref"

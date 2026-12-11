@@ -1531,9 +1531,9 @@ lemma decode_fr_inv_flush_wf[wp]:
    \<lbrace>valid_arch_inv\<rbrace>, -"
   unfolding decode_fr_inv_flush_def valid_arch_inv_def Let_def
   apply (wpsimp simp: valid_page_inv_def)
-  apply (clarsimp simp: valid_cap_def obj_at_def paddrBase_def)
+  apply (clarsimp simp: valid_cap_def paddrBase_def)
   apply (prop_tac "word \<in> kernel_window_range")
-   apply (fastforce intro: pspace_in_kw_bounded simp: obj_at_def split: if_split_asm)
+   apply (fastforce intro: data_at_kernel_window_range simp: data_at_def split: if_split_asm)
   apply (drule kernel_window_range_addrFromPPtr)
   apply (prop_tac "addrFromPPtr word + args ! 0 \<le> addrFromPPtr word + args ! 0 + (args ! 1 - args ! 0)")
    apply (simp add: not_le not_less)
@@ -1732,8 +1732,8 @@ lemma lookup_frame_kernel_window:
   apply (clarsimp simp: lookup_frame_def in_omonad)
   apply (frule (1) pt_lookup_slot_vs_lookup_slotI, clarsimp)
   apply (drule valid_vspace_objs_strong_slotD; clarsimp)
-  apply (clarsimp simp: is_PagePTE_def pte_base_addr_def data_at_def obj_at_def split: if_split_asm)
-  apply (fastforce intro: pspace_in_kw_bounded)
+  apply (clarsimp simp: is_PagePTE_def pte_base_addr_def split: if_split_asm)
+  apply (erule (1) data_at_kernel_window_range)
   done
 
 lemma arch_decode_vspace_invocation_wf[wp]:

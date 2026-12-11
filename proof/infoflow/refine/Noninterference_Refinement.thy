@@ -22,7 +22,7 @@ lemma internal_R_ADT_A_if:
 
 lemma LI_trans:
   "\<lbrakk>LI A H R (Ia \<times> Ih); LI H C S (Ih \<times> Ic); H \<Turnstile> Ih\<rbrakk>
-    \<Longrightarrow> LI A C (R O (S \<inter> {(h, c). h \<in> Ih})) (Ia \<times> Ic)"
+   \<Longrightarrow> LI A C (R O (S \<inter> {(h, c). h \<in> Ih})) (Ia \<times> Ic)"
   apply (clarsimp simp: LI_def)
   apply safe
     apply (clarsimp simp: Image_def)
@@ -51,7 +51,7 @@ definition big_step_ADT_C_if where
 
 (*Note: Might be able to generalise big_step_adt_refines for fw_sim*)
 lemma big_step_ADT_C_if_big_step_ADT_A_if_refines:
-  "uop_nonempty utf \<Longrightarrow> refines (big_step_ADT_C_if utf) (big_step_ADT_A_if utf) "
+  "uop_nonempty utf \<Longrightarrow> refines (big_step_ADT_C_if utf) (big_step_ADT_A_if utf)"
   apply (simp add: big_step_ADT_A_if_def big_step_ADT_C_if_def)
   apply (rule big_step_adt_refines[where A="ADT_A_if utf", simplified internal_R_ADT_A_if])
     apply (rule LI_trans)
@@ -62,13 +62,13 @@ lemma big_step_ADT_C_if_big_step_ADT_A_if_refines:
   apply simp
   done
 
-end
+end (* kernel_m *)
 
 lemma LI_sub_big_steps':
   "\<lbrakk>(s',as) \<in> sub_big_steps C (internal_R C R) s;
     LI A C S (Ia \<times> Ic); A [> Ia; C [> Ic;
     (t, s) \<in> S; s \<in> Ic; t \<in> Ia\<rbrakk>
-  \<Longrightarrow> \<exists>t'. (t',as) \<in> sub_big_steps A (internal_R A R) t \<and> (t', s') \<in> S \<and> t' \<in> Ia"
+   \<Longrightarrow> \<exists>t'. (t',as) \<in> sub_big_steps A (internal_R A R) t \<and> (t', s') \<in> S \<and> t' \<in> Ia"
   apply (induct rule: sub_big_steps.induct)
    apply(clarsimp simp: LI_def)
    apply (rule_tac x=t in exI)
@@ -379,7 +379,7 @@ lemma big_step_ADT_C_if_enabled_system:
   apply (rule ADT_C_if_big_step_R_terminate[OF i])
   done
 
-end
+end (* valid_initial_state_C *)
 
 sublocale valid_initial_state_C \<subseteq>
      abstract_to_C: noninterference_refinement
@@ -413,6 +413,6 @@ theorem C_reachable_Init0:
   "abstract_to_C.conc.reachable s \<Longrightarrow> s \<in> Init0"
   by (rule abstract_to_C.reachable_Init0_refinement) (simp_all add: ni.reachable_Init0_iff)
 
-end
+end (* valid_initial_state_C *)
 
 end

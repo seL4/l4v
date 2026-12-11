@@ -8,7 +8,7 @@
    and positive test cases for supported operand forms. *)
 
 theory asm_errors
-imports "CParser.CTranslation"
+imports Expect_Errors
 begin
 
 external_file "asm_errors_signed_output.c"
@@ -19,34 +19,24 @@ external_file "asm_errors_wide_input.c"
 external_file "asm_errors_struct_input.c"
 external_file "asm_ok.c"
 
-ML \<open>
-fun install fname thy = IsarInstall.interactive_install fname thy
-
-fun expect_error fname substr =
-  case Exn.capture (install fname) @{theory} of
-    Exn.Res _ => error ("expected " ^ fname ^ " to be rejected")
-  | Exn.Exn (ERROR msg) =>
-      if String.isSubstring substr msg then writeln ("OK (" ^ fname ^ "): " ^ msg)
-      else error ("unexpected error for " ^ fname ^ ": " ^ msg)
-  | Exn.Exn exn => Exn.reraise exn
-
-val output_msg = "asm output operand"
-val input_msg = "asm input operand"
-\<close>
-
-ML \<open>
-expect_error "asm_errors_signed_output.c" (output_msg ^ " \"=r\"(v) has type int. Only unsigned");
-expect_error "asm_errors_narrow_output.c" (output_msg ^ " \"=r\"(v) has type unsigned_short. Its width (16)");
-expect_error "asm_errors_ptr_output.c" (output_msg ^ " \"=r\"(p) has type ptr_to_unsigned_long");
-expect_error "asm_errors_nonlval_output.c" (output_msg ^ " \"=r\"(...) is not an lvalue");
-expect_error "asm_errors_struct_input.c" (input_msg ^ " \"r\"(x) has type struct_s_C, which is not a scalar");
-\<close>
+setup \<open>expect_C_errors [
+  ("asm_errors_signed_output.c",
+   "asm output operand \"=r\"(v) has type int. Only unsigned"),
+  ("asm_errors_narrow_output.c",
+   "asm output operand \"=r\"(v) has type unsigned_short. Its width (16)"),
+  ("asm_errors_ptr_output.c",
+   "asm output operand \"=r\"(p) has type ptr_to_unsigned_long"),
+  ("asm_errors_nonlval_output.c",
+   "asm output operand \"=r\"(...) is not an lvalue"),
+  ("asm_errors_struct_input.c",
+   "asm input operand \"r\"(x) has type struct_s_C, which is not a scalar")]\<close>
 
 (* Test for 32-bit targets only, where unsigned long long is wider than the machine word *)
-ML \<open>
-if ImplementationNumbers.llongWidth > ImplementationNumbers.ptrWidth
-then expect_error "asm_errors_wide_input.c" (input_msg ^ " \"r\"(x) has type unsigned_longlong, which is wider")
-else ()
+setup \<open>
+  if ImplementationNumbers.llongWidth > ImplementationNumbers.ptrWidth
+  then expect_C_error ("asm_errors_wide_input.c",
+                       "asm input operand \"r\"(x) has type unsigned_longlong, which is wider")
+  else I
 \<close>
 
 (* Check that supported operand forms are accepted *)

@@ -6,7 +6,9 @@
  *)
 
 theory Example_Valid_StateH
-imports "InfoFlow.Example_Valid_State" ArchADT_IF_Refine
+  imports
+    InfoFlow.Example_Valid_State
+    ArchADT_IF_Refine
 begin
 
 context begin interpretation Arch .
@@ -397,7 +399,7 @@ lemma page_offs_in_range:
 
 lemma page_offs_range_correct':
   "\<lbrakk> x \<in> page_offs_range ptr; is_aligned ptr 21 \<rbrakk>
-     \<Longrightarrow> \<exists>y. x = ptr + (ucast (y :: pt_index) << 12)"
+   \<Longrightarrow> \<exists>y. x = ptr + (ucast (y :: pt_index) << 12)"
   apply (clarsimp simp: page_offs_range_def s0_ptr_defs)
   apply (rule_tac x="ucast ((x - ptr) >> 12)" in exI)
   apply (clarsimp simp: ucast_ucast_mask)
@@ -500,7 +502,7 @@ lemma pt_offs_in_range:
 
 lemma pt_offs_range_correct':
   "\<lbrakk> x \<in> pt_offs_range ptr; is_aligned ptr 12 \<rbrakk>
-     \<Longrightarrow> \<exists>y. x = ptr + (ucast (y :: pt_index) << 3)"
+   \<Longrightarrow> \<exists>y. x = ptr + (ucast (y :: pt_index) << 3)"
   apply (clarsimp simp: pt_offs_range_def s0_ptr_defs)
   apply (rule_tac x="ucast ((x - ptr) >> 3)" in exI)
   apply (clarsimp simp: ucast_ucast_mask)
@@ -659,7 +661,7 @@ lemma word_div_mult': (* FIXME: move to WordLib or eliminate *)
 
 lemma cnode_offs_range_correct':
   "\<lbrakk> x \<in> cnode_offs_range ptr; is_aligned ptr 15 \<rbrakk>
-     \<Longrightarrow> \<exists>y. length y = 10 \<and> (x = ptr + of_bl y * 0x20)"
+   \<Longrightarrow> \<exists>y. length y = 10 \<and> (x = ptr + of_bl y * 0x20)"
   apply (clarsimp simp: cnode_offs_range_def s0_ptr_defs)
   apply (rule_tac x="to_bl (ucast ((x - ptr) div 0x20) :: 10 word)" in exI)
   apply (clarsimp simp: to_bl_ucast of_bl_drop)
@@ -742,7 +744,7 @@ lemma tcb_offs_in_range:
 
 lemma tcb_offs_range_correct':
   "\<lbrakk> x \<in> tcb_offs_range ptr; is_aligned ptr 10 \<rbrakk>
-     \<Longrightarrow> \<exists>y. x = ptr + ucast (y :: 10 word)"
+   \<Longrightarrow> \<exists>y. x = ptr + ucast (y :: 10 word)"
   apply (clarsimp simp: tcb_offs_range_def s0_ptr_defs)
   apply (rule_tac x="ucast (x - ptr)" in exI)
   apply (clarsimp simp: ucast_ucast_mask)
@@ -1087,12 +1089,12 @@ lemma kh0H_simps[simp]:
   "kh0H Low_tcb_ptr   = Some (KOTCB Low_tcbH)"
   "kh0H High_tcb_ptr  = Some (KOTCB High_tcbH)"
   "kh0H idle_tcb_ptr  = Some (KOTCB idle_tcbH)"
-  "length x = 10 \<Longrightarrow> kh0H (Low_cnode_ptr  + of_bl x * 0x20) = Low_cte  Low_cnode_ptr  (Low_cnode_ptr  + of_bl x * 0x20)"
+  "length x = 10 \<Longrightarrow> kh0H (Low_cnode_ptr  + of_bl x * 0x20) = Low_cte Low_cnode_ptr  (Low_cnode_ptr  + of_bl x * 0x20)"
   "length x = 10 \<Longrightarrow> kh0H (High_cnode_ptr + of_bl x * 0x20) = High_cte High_cnode_ptr (High_cnode_ptr + of_bl x * 0x20)"
   "length x = 10 \<Longrightarrow> kh0H (Silc_cnode_ptr + of_bl x * 0x20) = Silc_cte Silc_cnode_ptr (Silc_cnode_ptr + of_bl x * 0x20)"
-  "kh0H (Low_pd_ptr  + (ucast y << 3)) = Low_pdH  Low_pd_ptr  (Low_pd_ptr  + (ucast y << 3))"
+  "kh0H (Low_pd_ptr  + (ucast y << 3)) = Low_pdH Low_pd_ptr  (Low_pd_ptr  + (ucast y << 3))"
   "kh0H (High_pd_ptr + (ucast y << 3)) = High_pdH High_pd_ptr (High_pd_ptr + (ucast y << 3))"
-  "kh0H (Low_pt_ptr  + (ucast y << 3)) = Low_ptH  Low_pt_ptr  (Low_pt_ptr  + (ucast y << 3))"
+  "kh0H (Low_pt_ptr  + (ucast y << 3)) = Low_ptH Low_pt_ptr  (Low_pt_ptr  + (ucast y << 3))"
   "kh0H (High_pt_ptr + (ucast y << 3)) = High_ptH High_pt_ptr (High_pt_ptr + (ucast y << 3))"
   "kh0H (riscv_global_pt_ptr + (ucast y << 3)) = global_ptH riscv_global_pt_ptr (riscv_global_pt_ptr + (ucast y << 3))"
   "kh0H (shared_page_ptr_virt + (ucast y << 12)) = Some KOUserData"
@@ -1174,6 +1176,9 @@ definition arch_state0H :: Arch.kernel_state where
                       (\<lambda>level. if level = maxPTLevel then [riscv_global_pt_ptr] else [])
                       init_vspace_uses"
 
+definition domSchedule0H :: "domain_schedule_item list" where
+  "domSchedule0H \<equiv> domain_list_map (domain_list s0_internal)"
+
 definition s0H_internal :: "kernel_state" where
   "s0H_internal \<equiv> \<lparr>
      ksPSpace = kh0H,
@@ -1188,7 +1193,7 @@ definition s0H_internal :: "kernel_state" where
      gsMaxObjectSize = card (UNIV :: obj_ref set),
      ksDomScheduleIdx = 0,
      ksDomScheduleStart = 0,
-     ksDomSchedule = [(0, 10), (1, 10), (0, 0)],
+     ksDomSchedule = domSchedule0H,
      ksCurDomain = 0,
      ksDomainTime = 5,
      ksReadyQueues = const emptyQueue,
@@ -1716,7 +1721,7 @@ lemma map_to_ctes_kh0H_simps[simp]:
                         map_to_ctes_kh0H kh0H_dom_distinct split: option.splits)
   apply (cut_tac ptr="Low_tcb_ptr" and x="0x20" in tcb_offs_in_rangeI, simp add: s0_ptr_defs, simp add: s0_ptr_defs)
   apply (clarsimp simp: not_in_range_cte_None option_update_range_def
-                        map_to_ctes_kh0H  kh0H_dom_distinct kh0H_dom_distinct'
+                        map_to_ctes_kh0H kh0H_dom_distinct kh0H_dom_distinct'
                  split: option.splits)
   apply ((simp add: offs_in_range kh0H_dom_sets_distinct[THEN orthD1] not_in_range_cte_None
         | simp add: offs_in_range kh0H_dom_sets_distinct[THEN orthD2] not_in_range_cte_None)+)[1]
@@ -2153,7 +2158,7 @@ lemma less_0x200_exists_ucast:
 
 lemma pspace_distinctD'':
   "\<lbrakk> \<exists>v. ksPSpace s x = Some v \<and> objBitsKO v = n; pspace_distinct' s \<rbrakk>
-     \<Longrightarrow> ps_clear x n s"
+   \<Longrightarrow> ps_clear x n s"
   apply clarsimp
   apply (drule(1) pspace_distinctD')
   apply simp
@@ -2280,7 +2285,7 @@ lemma s0H_valid_objs':
                                        Low_domain_def minBound_word valid_arch_tcb'_def
                                        Low_mcp_def Low_prio_def maxPriority_def numPriorities_def
                                        tcb_cte_cases_def Low_capsH_def kh0H_obj_def)
-                apply (clarsimp simp: valid_obj'_def valid_tcb'_def  valid_tcb_state'_def
+                apply (clarsimp simp: valid_obj'_def valid_tcb'_def valid_tcb_state'_def
                                       High_domain_def minBound_word valid_arch_tcb'_def
                                       High_mcp_def High_prio_def maxPriority_def numPriorities_def
                                       tcb_cte_cases_def High_capsH_def obj_at'_def kh0H_obj_def)
@@ -2305,7 +2310,7 @@ lemmas the_nat_to_bl_simps = the_nat_to_bl_def nat_to_bl_def
 lemma ucast_shiftr_13E:
   "\<lbrakk> ucast (p - ptr >> 5) = (0x13E :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
      is_aligned ptr 15; is_aligned p 5 \<rbrakk>
-     \<Longrightarrow> p = (ptr :: obj_ref) + 0x27C0"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0x27C0"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2330,7 +2335,7 @@ lemma ucast_shiftr_13E:
 lemma ucast_shiftr_6:
   "\<lbrakk> ucast (p - ptr >> 5) = (0x6 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
      is_aligned ptr 15; is_aligned p 5\<rbrakk>
-     \<Longrightarrow> p = (ptr :: obj_ref) + 0xC0"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0xC0"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2355,7 +2360,7 @@ lemma ucast_shiftr_6:
 lemma ucast_shiftr_5:
   "\<lbrakk> ucast (p - ptr >> 5) = (5 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
      is_aligned ptr 15; is_aligned p 5\<rbrakk>
-     \<Longrightarrow> p = (ptr :: obj_ref) + 0xA0"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0xA0"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2380,7 +2385,7 @@ lemma ucast_shiftr_5:
 lemma ucast_shiftr_4:
   "\<lbrakk> ucast (p - ptr >> 5) = (4 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
      is_aligned ptr 15; is_aligned p 5\<rbrakk>
-     \<Longrightarrow> p = (ptr :: obj_ref) + 0x80"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0x80"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2405,7 +2410,7 @@ lemma ucast_shiftr_4:
 lemma ucast_shiftr_3:
   "\<lbrakk>ucast (p - ptr >> 5) = (3 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
     is_aligned ptr 15; is_aligned p 5\<rbrakk>
-    \<Longrightarrow> p = (ptr :: obj_ref) + 0x60"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0x60"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2430,7 +2435,7 @@ lemma ucast_shiftr_3:
 lemma ucast_shiftr_2:
   "\<lbrakk>ucast (p - ptr >> 5) = (2 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
     is_aligned ptr 15; is_aligned p 5\<rbrakk>
-    \<Longrightarrow> p = (ptr :: obj_ref) + 0x40"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0x40"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2455,7 +2460,7 @@ lemma ucast_shiftr_2:
 lemma ucast_shiftr_1:
   "\<lbrakk>ucast (p - ptr >> 5) = (1 :: 10 word); p \<le> 0x7FFF + ptr; ptr \<le> p;
     is_aligned ptr 15; is_aligned p 5\<rbrakk>
-    \<Longrightarrow> p = (ptr :: obj_ref) + 0x20"
+   \<Longrightarrow> p = (ptr :: obj_ref) + 0x20"
   apply (subst(asm) up_ucast_inj_eq[symmetric, where 'b=64])
    apply simp
   apply simp
@@ -2662,20 +2667,20 @@ lemma mdb_next_rtrancl_not_0_s0H:
 lemma sameRegionAs_s0H:
   "\<lbrakk> map_to_ctes kh0H p = Some (CTE cap mdb); map_to_ctes kh0H p' = Some (CTE cap' mdb');
      sameRegionAs cap cap'; p \<noteq> p' \<rbrakk>
-     \<Longrightarrow> (p = Low_cnode_ptr + 0x27C0 \<and> (p' = Silc_cnode_ptr + 0x27C0 \<or> p' = High_cnode_ptr + 0x27C0) \<or>
-          p = Silc_cnode_ptr + 0x27C0 \<and> (p' = Low_cnode_ptr + 0x27C0 \<or> p' = High_cnode_ptr + 0x27C0) \<or>
-          p = High_cnode_ptr + 0x27C0 \<and> (p' = Low_cnode_ptr + 0x27C0 \<or> p' = Silc_cnode_ptr + 0x27C0) \<or>
-          p = Low_cnode_ptr + 0xA0 \<and> (p' = Silc_cnode_ptr + 0xA0 \<or> p' = High_cnode_ptr + 0xA0) \<or>
-          p = Silc_cnode_ptr + 0xA0 \<and> (p' = Low_cnode_ptr + 0xA0 \<or> p' = High_cnode_ptr + 0xA0) \<or>
-          p = High_cnode_ptr + 0xA0 \<and> (p' = Low_cnode_ptr + 0xA0 \<or> p' = Silc_cnode_ptr + 0xA0) \<or>
-          p = Low_tcb_ptr \<and> p' = Low_cnode_ptr + 0x40 \<or>
-          p = Low_cnode_ptr + 0x40 \<and> p' = Low_tcb_ptr \<or>
-          p = Low_tcb_ptr + 0x20 \<and> p' = Low_cnode_ptr + 0x60 \<or>
-          p = Low_cnode_ptr + 0x60 \<and> p' = Low_tcb_ptr + 0x20 \<or>
-          p = High_tcb_ptr \<and> p' = High_cnode_ptr + 0x40 \<or>
-          p = High_cnode_ptr + 0x40 \<and> p' = High_tcb_ptr \<or>
-          p = High_tcb_ptr + 0x20 \<and> p' = High_cnode_ptr + 0x60 \<or>
-          p = High_cnode_ptr + 0x60 \<and> p' = High_tcb_ptr + 0x20)"
+   \<Longrightarrow> (p = Low_cnode_ptr + 0x27C0 \<and> (p' = Silc_cnode_ptr + 0x27C0 \<or> p' = High_cnode_ptr + 0x27C0) \<or>
+        p = Silc_cnode_ptr + 0x27C0 \<and> (p' = Low_cnode_ptr + 0x27C0 \<or> p' = High_cnode_ptr + 0x27C0) \<or>
+        p = High_cnode_ptr + 0x27C0 \<and> (p' = Low_cnode_ptr + 0x27C0 \<or> p' = Silc_cnode_ptr + 0x27C0) \<or>
+        p = Low_cnode_ptr + 0xA0 \<and> (p' = Silc_cnode_ptr + 0xA0 \<or> p' = High_cnode_ptr + 0xA0) \<or>
+        p = Silc_cnode_ptr + 0xA0 \<and> (p' = Low_cnode_ptr + 0xA0 \<or> p' = High_cnode_ptr + 0xA0) \<or>
+        p = High_cnode_ptr + 0xA0 \<and> (p' = Low_cnode_ptr + 0xA0 \<or> p' = Silc_cnode_ptr + 0xA0) \<or>
+        p = Low_tcb_ptr \<and> p' = Low_cnode_ptr + 0x40 \<or>
+        p = Low_cnode_ptr + 0x40 \<and> p' = Low_tcb_ptr \<or>
+        p = Low_tcb_ptr + 0x20 \<and> p' = Low_cnode_ptr + 0x60 \<or>
+        p = Low_cnode_ptr + 0x60 \<and> p' = Low_tcb_ptr + 0x20 \<or>
+        p = High_tcb_ptr \<and> p' = High_cnode_ptr + 0x40 \<or>
+        p = High_cnode_ptr + 0x40 \<and> p' = High_tcb_ptr \<or>
+        p = High_tcb_ptr + 0x20 \<and> p' = High_cnode_ptr + 0x60 \<or>
+        p = High_cnode_ptr + 0x60 \<and> p' = High_tcb_ptr + 0x20)"
   supply [cong] = option.case_cong if_cong
   supply [simp] = s0_ptrs_aligned
   apply (frule_tac x=p in map_to_ctes_kh0H_SomeD)
@@ -3097,20 +3102,83 @@ lemma s0H_valid_pspace':
 
 end
 
-
-(* kernel_data_refs is an undefined constant at the moment, and therefore
-   cannot be referred to in valid_global_refs' and pspace_domain_valid.
-   We use an axiomatization for the moment. *)
-axiomatization  where
-  kdr_valid_global_refs': "valid_global_refs' s0H_internal" and
-  kdr_pspace_domain_valid: "pspace_domain_valid s0H_internal"
-
-
 context begin interpretation Arch .
 
 lemma ksArchState0H[simp]:
   "ksArchState s0H_internal = arch_state0H"
   by (simp add: s0H_internal_def)
+
+lemma s0H_global_pt_refs_subset:
+  "table_refs' riscv_global_pt_ptr \<subseteq> mask_range riscv_global_pt_ptr ptBits"
+  unfolding table_refs'_def
+  apply (clarsimp simp only: shiftl_t2n' image_subset_iff) (* "only:" to avoid arithmetic *)
+  apply (rule add_mult_in_mask_range; simp add: bit_simps s0_ptr_defs is_aligned_def mask_def)
+  apply unat_arith
+  done
+
+lemma s0H_irq_node_refs_subset:
+  "range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) \<subseteq>
+   mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
+  apply (clarsimp simp only: shiftl_t2n' image_subset_iff) (* "only:" to avoid arithmetic *)
+  apply (rule add_mult_in_mask_range;
+         simp add: cteSizeBits_def s0_ptr_defs is_aligned_def ucast_less[THEN less_le_trans])
+  done
+
+lemma s0H_idle_thread_ref:
+  "idle_tcb_ptr \<in> mask_range idle_thread_ptr tcbBlockSizeBits"
+  by (simp add: s0_ptr_defs idle_thread_ptr_def objBits_simps' mask_def)
+
+lemma s0H_global_refs'_subset:
+  "global_refs' s0H_internal \<subseteq> kernel_data_refs"
+proof -
+  have "global_refs' s0H_internal \<subseteq> init_global_refs'"
+    using s0H_idle_thread_ref s0H_global_pt_refs_subset s0H_irq_node_refs_subset
+    by (auto simp: global_refs'_def init_global_refs'_def s0H_internal_def arch_state0H_def
+             simp del: atLeastAtMost_iff)
+  then show ?thesis
+    using init_global_refs'_kernel_data_refs
+    by (rule order_trans)
+qed
+
+lemma s0H_capRange_kernel_data_refs:
+  "kernel_data_refs \<inter> capRange NullCap = {}"
+  "kernel_data_refs \<inter> capRange (ThreadCap Low_tcb_ptr) = {}"
+  "kernel_data_refs \<inter> capRange (ThreadCap High_tcb_ptr) = {}"
+  "kernel_data_refs \<inter> capRange (ReplyCap Low_tcb_ptr m r) = {}"
+  "kernel_data_refs \<inter> capRange (ReplyCap High_tcb_ptr m r) = {}"
+  "kernel_data_refs \<inter> capRange (CNodeCap Low_cnode_ptr 10 g gs) = {}"
+  "kernel_data_refs \<inter> capRange (CNodeCap High_cnode_ptr 10 g gs) = {}"
+  "kernel_data_refs \<inter> capRange (CNodeCap Silc_cnode_ptr 10 g gs) = {}"
+  "kernel_data_refs \<inter> capRange (NotificationCap ntfn_ptr badge canSend canRecv) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (PageTableCap Low_pd_ptr m_pd)) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (PageTableCap High_pd_ptr m_pd')) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (PageTableCap Low_pt_ptr m_pt)) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (PageTableCap High_pt_ptr m_pt')) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (ASIDPoolCap Low_pool_ptr asid)) = {}"
+  "kernel_data_refs \<inter> capRange (ArchObjectCap (ASIDPoolCap High_pool_ptr asid')) = {}"
+  "kernel_data_refs \<inter>
+   capRange (ArchObjectCap (FrameCap shared_page_ptr_virt R RISCVLargePage d m_f)) = {}"
+  by (simp_all add: kernel_data_refs_disj_init_user_obj_range' init_user_obj_range'_def
+                    init_global_refs'_def capRange_def objBits_simps' mask_def bit_simps
+                    asid_low_bits_def kernel_window_bits_def s0_ptr_defs idle_thread_ptr_def
+                    Diff_eq disjoint_eq_subset_Compl[symmetric]
+                    atLeastAtMost_subseteq_atLeastLessThan_iff)
+
+lemma s0H_valid_global_refs':
+  "valid_global_refs' s0H_internal"
+  unfolding valid_global_refs'_def valid_refs'_def valid_cap_sizes'_def
+  apply (intro conjI ballI)
+    apply (clarsimp simp: ran_def)
+    apply (drule map_to_ctes_kh0H_SomeD)
+    apply (elim disjE;
+           clarsimp simp: kh0H_all_obj_def' s0H_capRange_kernel_data_refs split: if_split_asm)
+   apply (rule s0H_global_refs'_subset)
+  apply (clarsimp simp: ran_def s0H_internal_def card_word)
+  apply (drule map_to_ctes_kh0H_SomeD)
+  apply (elim disjE;
+         clarsimp simp: kh0H_all_obj_def' objBits_simps' bit_simps asid_low_bits_def
+                 split: if_split_asm)
+  done
 
 lemma valid_arch_state_s0H:
   "valid_arch_state' s0H_internal"
@@ -3133,6 +3201,13 @@ lemma valid_arch_state_s0H:
   apply (clarsimp simp: arch_state0H_def)
   done
 
+lemma s0H_valid_dom_schedule':
+  "1 \<le> maxDomain \<Longrightarrow> valid_dom_schedule' s0H_internal"
+  using numDomainSchedules_gt_1
+  by (auto simp: s0H_internal_def domSchedule0H_def s0_internal_def valid_dom_schedule'_def
+                 maxDomainDuration_def mask_def nth_append
+           dest!: in_set_takeD)
+
 lemma s0H_invs:
   assumes "1 \<le> maxDomain"
   notes pteBits_def[simp] objBits_defs[simp]
@@ -3140,7 +3215,7 @@ lemma s0H_invs:
   using assms
   supply option.case_cong[cong] if_cong[cong]
   supply raw_tcb_cte_cases_simps[simp] (* FIXME arch-split: legacy, try use tcb_cte_cases_neqs *)
-  apply (clarsimp simp: invs'_def valid_state'_def s0H_valid_pspace')
+  apply (clarsimp simp: invs'_def valid_state'_def s0H_valid_pspace' s0H_valid_dom_schedule')
   apply (rule conjI)
    apply (clarsimp simp: sch_act_wf_def ct_in_state'_def st_tcb_at'_def obj_at'_def
                          s0H_internal_def s0_ptrs_aligned objBitsKO_def Low_tcbH_def)
@@ -3291,7 +3366,7 @@ lemma s0H_invs:
     apply (simp add: objBitsKO_def)
    apply (clarsimp simp: idle_tcb_ptr_def idle_thread_ptr_def)
   apply (rule conjI)
-   apply (clarsimp simp: kdr_valid_global_refs') (* use axiomatization for now *)
+   apply (rule s0H_valid_global_refs')
   apply (rule conjI)
    apply (clarsimp simp: valid_arch_state_s0H)
   apply (rule conjI)
@@ -3318,7 +3393,7 @@ lemma s0H_invs:
    apply (clarsimp simp: valid_machine_state'_def s0H_internal_def machine_state0_def)
   apply (rule conjI)
    using timer_irq_le_maxIRQ
-   apply (fastforce simp: irqs_masked'_def s0H_internal_def maxIRQ_def )
+   apply (fastforce simp: irqs_masked'_def s0H_internal_def maxIRQ_def)
   apply (rule conjI)
    apply (clarsimp simp: sym_heap_def opt_map_def split: option.splits)
    using kh0H_dom_tcb
@@ -3341,12 +3416,8 @@ lemma s0H_invs:
                          s0H_internal_def Low_tcbH_def Low_domain_def objBitsKO_def s0_ptrs_aligned)
    apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
    apply (simp add: objBitsKO_def)
-  apply (rule conjI)
-   apply (clarsimp simp: kdr_pspace_domain_valid) (* use axiomatization for now *)
-  apply (clarsimp simp: s0H_internal_def cteCaps_of_def untyped_ranges_zero_inv_def
-                        dschDomain_def dschLength_def valid_dom_schedule'_def
-                        maxDomainDuration_def mask_def)
-  apply (clarsimp simp: cur_tcb'_def obj_at'_def  s0H_internal_def objBitsKO_def s0_ptrs_aligned)
+  apply (clarsimp simp: s0H_internal_def cteCaps_of_def untyped_ranges_zero_inv_def)
+  apply (clarsimp simp: cur_tcb'_def obj_at'_def s0H_internal_def objBitsKO_def s0_ptrs_aligned)
   apply (rule pspace_distinctD''[OF _ s0H_pspace_distinct', simplified s0H_internal_def])
   apply (simp add: objBitsKO_def)
   done
@@ -3464,7 +3535,7 @@ lemma shiftl_shiftr_3_pt_index[simp]:
 
 lemma mult_shiftr_id[simp]:
   "length x = 10 \<Longrightarrow> of_bl x * (0x20 :: obj_ref) >> 5 = of_bl x"
-  apply (simp add: shiftl_t2n[symmetric, where n=5, simplified mult.commute, simplified] )
+  apply (simp add: shiftl_t2n[symmetric, where n=5, simplified mult.commute, simplified])
   apply (subst shiftl_shiftr_id)
     apply simp
    apply (rule less_trans)
@@ -3551,9 +3622,13 @@ lemma subtree_node_Some:
   "m \<turnstile> a \<rightarrow> b \<Longrightarrow> m a \<noteq> None"
   by (erule subtree.cases) (auto simp: parentOf_def)
 
+lemma s0_domain_list_map:
+  "domain_list_map (domain_list s0_internal) = ksDomSchedule s0H_internal"
+  by (simp add: s0H_internal_def domSchedule0H_def)
+
 lemma s0_srel:
   "1 \<le> maxDomain \<Longrightarrow> (s0_internal, s0H_internal) \<in> state_relation"
-  apply (simp add: state_relation_def)
+  apply (simp add: state_relation_def s0_domain_list_map)
   apply (intro conjI)
                   apply (simp add: s0_pspace_rel)
                  apply (simp add: s0_internal_def exst0_def s0H_internal_def sched_act_relation_def)

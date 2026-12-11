@@ -83,10 +83,16 @@ datatype pte =
  | LargePagePTE obj_ref vm_attributes cap_rights
  | SmallPagePTE obj_ref vm_attributes cap_rights
 
+type_synonym pt_index_len = 8
+type_synonym pt_index = "pt_index_len word"
+
+type_synonym pd_index_len = 12
+type_synonym pd_index = "pd_index_len word"
+
 datatype arch_kernel_obj =
    ASIDPool "10 word \<rightharpoonup> obj_ref"
- | PageTable "word8 \<Rightarrow> pte"
- | PageDirectory "12 word \<Rightarrow> pde"
+ | PageTable "pt_index \<Rightarrow> pte"
+ | PageDirectory "pd_index \<Rightarrow> pde"
  | DataPage bool vmpage_size
 
 lemmas arch_kernel_obj_cases =

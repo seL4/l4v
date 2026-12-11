@@ -34,6 +34,14 @@ lemma g_result:
   apply (clarsimp simp: smod_word_def smod_int_def sdiv_int_def)
   done
 
+lemma g_overflow:
+  "\<lbrakk> a_' s = of_int (- (2^31)); b_' s = -1 \<rbrakk> \<Longrightarrow> \<Gamma> \<turnstile> \<langle>Call g_'proc, Normal s\<rangle> \<Rightarrow> Fault SignedArithmetic"
+  apply (rule exec.Call [where \<Gamma>=\<Gamma>, OF g_impl, simplified g_body_def creturn_def])
+  apply (rule exec.CatchMiss)
+  apply (subst exec.simps, clarsimp simp del: word_neq_0_conv simp: sdiv_word_def sdiv_int_def)+
+  apply simp
+  done
+
 lemma h_result:
   "\<Gamma> \<turnstile> \<lbrace> True \<rbrace> \<acute>ret__int :== CALL h(5, -1) \<lbrace> \<acute>ret__int = 0 \<rbrace>"
   apply vcg

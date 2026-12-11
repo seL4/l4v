@@ -161,6 +161,9 @@ lemma pspace_in_kernel_window_atyp_lift_strong:
 lemma pspace_in_kernel_window_atyp_lift:
   assumes atyp_inv: "\<And>P p T. \<lbrace>\<lambda>s. P (typ_at T p s)\<rbrace> f \<lbrace>\<lambda>rv s. P (typ_at T p s)\<rbrace>"
   assumes arch_inv: "\<And>P. \<lbrace>\<lambda>s. P (arch_state s)\<rbrace> f \<lbrace>\<lambda>r s. P (arch_state s)\<rbrace>"
+  (* not needed on this architecture, generic interface *)
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (idle_thread s)\<rbrace>"
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (interrupt_irq_node s)\<rbrace>"
   shows      "\<lbrace>\<lambda>s. pspace_in_kernel_window s\<rbrace> f \<lbrace>\<lambda>rv s. pspace_in_kernel_window s\<rbrace>"
   by (rule pspace_in_kernel_window_atyp_lift_strong[OF atyp_inv arch_inv])
 

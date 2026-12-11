@@ -70,7 +70,7 @@ where
 
 lemma valid_pdpt_init[iff]:
   "valid_pdpt_objs init_A_st"
-  by (auto simp: init_A_st_def init_kheap_def valid_entries_def entries_align_def
+  by (auto simp: init_A_st_def init_kheap_defs valid_entries_def entries_align_def
           elim!: ranE split: if_split_asm)
 
 lemma set_object_valid_pdpt[wp]:

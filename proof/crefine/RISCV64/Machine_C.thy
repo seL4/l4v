@@ -16,7 +16,20 @@ theory Machine_C
 imports Ctac_lemmas_C
 begin
 
+(* Restrict our undefined initial state to only use the nondeterministic state *)
+consts
+  Init_C' :: "unit observable \<Rightarrow> cstate global_state set"
+
+(* In the event of kernel init verification: remove init_refinement_C_axiom,
+   then move Init_C and Init_C' to ADT_C *)
+definition
+  "Init_C \<equiv> \<lambda>((tc,(s::det_ext state)),m,e). Init_C' ((tc, truncate_state s),m,e)"
+
 locale kernel_m = kernel +
+
+\<comment> \<open>Currently, we assume correctness of the init code.\<close>
+assumes init_refinement_C_axiom:
+  "\<And>s. Init_C s \<subseteq> lift_state_relation rf_sr `` Init_H"
 
 assumes setVSpaceRoot_ccorres:
   "ccorres dc xfdc \<top> (\<lbrace>\<acute>addr___unsigned_long = pt\<rbrace> \<inter> \<lbrace>\<acute>asid___unsigned_long = asid\<rbrace>) []
@@ -94,45 +107,6 @@ assumes isIRQPending_ccorres:
 
 assumes getActiveIRQ_Normal:
   "\<Gamma> \<turnstile> \<langle>Call getActiveIRQ_'proc, Normal s\<rangle> \<Rightarrow> s' \<Longrightarrow> isNormal s'"
-
-
-(* The following are fastpath specific assumptions.
-   We might want to move them somewhere else. *)
-
-(*
-  @{text slowpath} is an assembly stub that switches execution
-  from the fastpath to the slowpath. Its contract is equivalence
-  to the toplevel slowpath function @{term callKernel} for the
-  @{text SyscallEvent} case.
-*)
-assumes slowpath_ccorres:
-  "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s)
-     ({s. syscall_' s = syscall_from_H ev})
-     [SKIP]
-     (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
-
-(*
-  @{text slowpath} does not return, but uses the regular
-  slowpath kernel exit instead.
-*)
-assumes slowpath_noreturn_spec:
-  "\<Gamma> \<turnstile> UNIV Call slowpath_'proc {},UNIV"
-
-(*
-  @{text fastpath_restore} updates badge and msgInfo registers
-  and returns to the user.
-*)
-assumes fastpath_restore_ccorres:
-  "ccorres dc xfdc
-     (\<lambda>s. t = ksCurThread s)
-     ({s. badge_' s = bdg} \<inter> {s. msgInfo_' s = msginfo}
-      \<inter> {s. cur_thread_' s = tcb_ptr_to_ctcb_ptr t})
-     [SKIP]
-     (asUser t (zipWithM_x setRegister
-               [RISCV64_H.badgeRegister, RISCV64_H.msgInfoRegister]
-               [bdg, msginfo]))
-     (Call fastpath_restore_'proc)"
 
 context kernel_m begin
 

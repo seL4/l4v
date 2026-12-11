@@ -3024,10 +3024,6 @@ lemma cteInsert_vms'[wp]:
   apply (wpsimp wp: hoare_vcg_all_lift hoare_vcg_disj_lift hoare_drop_imps)
   done
 
-crunch cteInsert
-  for pspace_domain_valid[wp]: "pspace_domain_valid"
-  (wp: crunch_wps)
-
 crunch setCTE, cteInsert
   for ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksIdleThread[wp]: "\<lambda>s. P (ksIdleThread s)"

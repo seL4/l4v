@@ -1231,11 +1231,6 @@ proof (simp add: invs'_def valid_pspace'_def
     by (simp add: valid_bitmaps_def bitmapQ_defs)
 
   from invs
-  have "pspace_domain_valid s'" by (simp add: invs'_def)
-  thus "pspace_domain_valid state'"
-    by (simp add: pspace_domain_valid_def)
-
-  from invs
   have "valid_machine_state' s'" by (simp add: invs'_def)
   thus "valid_machine_state' ?state''"
     apply (clarsimp simp: valid_machine_state'_def)

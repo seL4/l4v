@@ -5060,7 +5060,6 @@ crunch cteSwap
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
   and ksDomScheduleStart[wp]: "\<lambda>s. P (ksDomScheduleStart s)"
-  and pspace_domain_valid[wp]: "pspace_domain_valid"
   and vms'[wp]: "valid_machine_state'"
   and st_tcb_at'[wp]: "st_tcb_at' P t"
   and ksqsL2[wp]: "\<lambda>s. P (ksReadyQueuesL2Bitmap s)"

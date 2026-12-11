@@ -10,7 +10,7 @@ begin
 
 context Arch begin arch_global_naming
 
-named_theorems Tcb_IF_assms
+clear_named_theorems Arch_assms (* accumulate assumptions for Tcb_IF locale *)
 
 crunch set_irq_state, suspend
   for arm_us_global_vspace[wp]: "\<lambda>s. P (arm_us_global_vspace (arch_state s))"
@@ -23,7 +23,7 @@ crunch as_user, restart
 
 lemma cap_ne_global_pt:
   "\<lbrakk> ex_nonz_cap_to word s; valid_global_refs s; valid_global_arch_objs s \<rbrakk>
-     \<Longrightarrow> word \<noteq> arm_us_global_vspace (arch_state s)"
+   \<Longrightarrow> word \<noteq> arm_us_global_vspace (arch_state s)"
   unfolding ex_nonz_cap_to_def
   apply (simp only: cte_wp_at_caps_of_state zobj_refs_to_obj_refs)
   apply (elim exE conjE)
@@ -34,11 +34,11 @@ lemma cap_ne_global_pt:
   apply blast
   done
 
-lemma valid_arch_caps_vs_lookup[Tcb_IF_assms]:
+lemma valid_arch_caps_vs_lookup[Arch_assms]:
   "valid_arch_caps s \<Longrightarrow> valid_vs_lookup s"
   by (simp add: valid_arch_caps_def)
 
-lemma no_cap_to_idle_thread'[Tcb_IF_assms]:
+lemma no_cap_to_idle_thread'[Arch_assms]:
   "valid_global_refs s \<Longrightarrow> \<not> ex_nonz_cap_to (idle_thread s) s"
   apply (clarsimp simp add: ex_nonz_cap_to_def valid_global_refs_def valid_refs_def)
   apply (drule_tac x=a in spec)
@@ -47,7 +47,7 @@ lemma no_cap_to_idle_thread'[Tcb_IF_assms]:
   apply (case_tac cap,simp_all)
   done
 
-lemma no_cap_to_idle_thread''[Tcb_IF_assms]:
+lemma no_cap_to_idle_thread''[Arch_assms]:
   "valid_global_refs s \<Longrightarrow> caps_of_state s ref \<noteq> Some (ThreadCap (idle_thread s))"
   apply (clarsimp simp add: valid_global_refs_def valid_refs_def cte_wp_at_caps_of_state)
   apply (drule_tac x="fst ref" in spec)
@@ -56,10 +56,10 @@ lemma no_cap_to_idle_thread''[Tcb_IF_assms]:
   done
 
 crunch arch_post_modify_registers
-  for globals_equiv[Tcb_IF_assms, wp]: "globals_equiv st"
-  and valid_arch_state[Tcb_IF_assms, wp]: valid_arch_state
+  for globals_equiv[Arch_assms, wp]: "globals_equiv st"
+  and valid_arch_state[Arch_assms, wp]: valid_arch_state
 
-lemma arch_post_modify_registers_reads_respects_f[Tcb_IF_assms, wp]:
+lemma arch_post_modify_registers_reads_respects_f[Arch_assms, wp]:
   "reads_respects_f aag l \<top> (arch_post_modify_registers cur t)"
   by wpsimp
 
@@ -76,23 +76,24 @@ lemma reads_equiv_valid_inv_f:
   apply (drule state_unchanged[OF b])+
   by simp
 
-lemma arch_get_sanitise_register_info_reads_respects_f[Tcb_IF_assms, wp]:
+lemma arch_get_sanitise_register_info_reads_respects_f[Arch_assms, wp]:
   "reads_respects_f aag l (K (aag_can_read_or_affect aag l rv)) (arch_get_sanitise_register_info rv)"
   unfolding arch_get_sanitise_register_info_def
   by (wpsimp wp: reads_equiv_valid_inv_f)
 
-end
+lemmas Tcb_IF_assms = Arch_assms (* extract accumulated assumptions *)
 
+end (* Arch *)
 
-global_interpretation Tcb_IF_1?: Tcb_IF_1
+global_interpretation Tcb_IF?: Tcb_IF
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Tcb_IF_assms)?)
+    by (unfold_locales; (fact AARCH64.Tcb_IF_assms)?)
 qed
 
-
 context Arch begin arch_global_naming
+
+clear_named_theorems Arch_assms (* accumulate assumptions for Tcb_IF_2 locale *)
 
 lemma valid_ipc_buffer_cap_is_nondevice_page_cap:
   "\<lbrakk>valid_ipc_buffer_cap cap ptr; cap \<noteq> NullCap\<rbrakk> \<Longrightarrow> is_nondevice_page_cap cap"
@@ -103,7 +104,7 @@ lemma is_valid_vtable_root_def2:
   by (auto simp: is_valid_vtable_root_def split: cap.splits arch_cap.splits option.splits pt_type.splits)
 
 (* FIXME: Pretty general. Probably belongs somewhere else *)
-lemma invoke_tcb_thread_preservation[Tcb_IF_assms]:
+lemma invoke_tcb_thread_preservation[Arch_assms]:
   notes is_nondevice_page_cap_simps[simp del]
   assumes cap_delete_P: "\<And>slot. \<lbrace>invs and P and emptyable slot\<rbrace> cap_delete slot \<lbrace>\<lambda>_. P\<rbrace>"
   assumes cap_insert_P: "\<And>new_cap src dest. \<lbrace>invs and P\<rbrace> cap_insert new_cap src dest \<lbrace>\<lambda>_. P\<rbrace>"
@@ -164,9 +165,9 @@ lemma invoke_tcb_thread_preservation[Tcb_IF_assms]:
                      valid_ipc_buffer_cap_is_nondevice_page_cap
               split: option.split_asm)
 
-lemma tc_reads_respects_f[Tcb_IF_assms]:
+lemma tc_reads_respects_f[Arch_assms]:
   assumes domains_distinct[wp]: "pas_domains_distinct aag"
-  and tc[simp]: "ti = ThreadControl x41 x42 x43 x44 x45 x46 x47 x48"
+  assumes tc[simp]: "ti = ThreadControl x41 x42 x43 x44 x45 x46 x47 x48"
   notes validE_valid[wp del] hoare_weak_lift_imp [wp]
   shows
     "reads_respects_f aag l
@@ -176,7 +177,7 @@ lemma tc_reads_respects_f[Tcb_IF_assms]:
                         and K (authorised_tcb_inv aag ti \<and> authorised_tcb_inv_extra aag ti))
        (invoke_tcb ti)"
   apply (simp add: split_def cong: option.case_cong)
-  apply (wpsimp wp: set_priority_reads_respects[THEN reads_respects_f[where  st=st and Q=\<top>]])
+  apply (wpsimp wp: set_priority_reads_respects[THEN reads_respects_f[where st=st and Q=\<top>]])
                     apply (wpsimp wp: hoare_vcg_const_imp_liftE_R simp: when_def | wpc)+
                     apply (rule conjI)
                      apply ((wpsimp wp: reschedule_required_reads_respects_f)+)[4]
@@ -279,7 +280,7 @@ crunch lazy_fpu_restore
 
 lemma equiv_but_for_labels_guard_imp:
   "\<lbrakk> equiv_but_for_labels aag L' st s; L' \<subseteq> L \<rbrakk>
-     \<Longrightarrow> equiv_but_for_labels aag L st s"
+   \<Longrightarrow> equiv_but_for_labels aag L st s"
   by (auto simp: equiv_but_for_labels_def elim!: states_equiv_for_guard_imp)
 
 definition is_subject_cur_fpu_2 where
@@ -313,7 +314,7 @@ lemma dmo_disableFpu_reads_respects[wp]:
 (* FIXME AARCH64 IF: consolidate cur_fpu_of and is_arch_cur_fpu *)
 lemma equiv_kheap_equiv_cur_fpu_of:
   "\<lbrakk> equiv_for P kheap s s'; P t; valid_cur_fpu s; valid_cur_fpu s' \<rbrakk>
-     \<Longrightarrow> cur_fpu_of s t = cur_fpu_of s' t"
+   \<Longrightarrow> cur_fpu_of s t = cur_fpu_of s' t"
   by (clarsimp simp: valid_cur_fpu_def equiv_for_def is_tcb_cur_fpu_def obj_at_def)
 
 lemma lazy_fpu_restore_reads_respects:
@@ -339,7 +340,7 @@ lemma lazy_fpu_restore_reads_respects:
   apply clarsimp
   done
 
-lemma arch_post_set_flags_reads_respects_f[Tcb_IF_assms]:
+lemma arch_post_set_flags_reads_respects_f[Arch_assms]:
   assumes domains_distinct[wp]: "pas_domains_distinct aag"
   shows "reads_respects_f aag l (silc_inv aag st and valid_cur_fpu and K (is_subject aag t)) (arch_post_set_flags t flags)"
   unfolding arch_post_set_flags_def
@@ -354,7 +355,7 @@ lemma arch_tcb_context_get_cur_fpu_update[simp]:
   by (simp add: arch_tcb_context_get_def)
 
 lemma globals_equiv_fpu_owner_update[simp]:
-  "globals_equiv st (s\<lparr>arch_state := arch_state s\<lparr>arm_current_fpu_owner := t\<rparr>\<rparr>)  =
+  "globals_equiv st (s\<lparr>arch_state := arch_state s\<lparr>arm_current_fpu_owner := t\<rparr>\<rparr>) =
    globals_equiv st s"
   by (auto simp add: globals_equiv_def idle_equiv_def)
 
@@ -435,17 +436,17 @@ lemma lazy_fpu_restore_globals_equiv:
   by (wpsimp wp: switch_local_fpu_owner_globals_equiv hoare_drop_imps)
 
 crunch arch_post_set_flags
-  for globals_equiv[Tcb_IF_assms]: "globals_equiv st"
+  for globals_equiv[Arch_assms]: "globals_equiv st"
   (simp: crunch_simps)
 
-end
+lemmas Tcb_IF_2_assms = Arch_assms (* extract accumulated assumptions *)
 
+end (* Arch *)
 
 global_interpretation Tcb_IF_2?: Tcb_IF_2
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Tcb_IF_assms)?)
+    by (unfold_locales; (fact AARCH64.Tcb_IF_2_assms)?)
 qed
 
 end

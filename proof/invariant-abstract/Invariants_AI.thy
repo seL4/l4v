@@ -3296,10 +3296,6 @@ lemma valid_global_vspace_mappings_update [iff]:
   "valid_global_vspace_mappings (f s) = valid_global_vspace_mappings s"
   unfolding valid_global_vspace_mappings_def by (simp add: arch Let_def)
 
-lemma pspace_in_kernel_window_update [iff]:
-  "pspace_in_kernel_window (f s) = pspace_in_kernel_window s"
-  by (simp add: pspace_in_kernel_window_def arch pspace)
-
 lemma cap_refs_in_kernel_window_update [iff]:
   "cap_refs_in_kernel_window (f s) = cap_refs_in_kernel_window s"
   by (simp add: cap_refs_in_kernel_window_def arch pspace)
@@ -3318,6 +3314,10 @@ interpretation Arch_p_arch_idle_update_eq f ..
 lemma ifunsafe_update [iff]:
   "if_unsafe_then_cap (f s) = if_unsafe_then_cap s"
   by (simp add: if_unsafe_then_cap_def ex_cte_cap_wp_to_def irq)
+
+lemma pspace_in_kernel_window_update [iff]:
+  "pspace_in_kernel_window (f s) = pspace_in_kernel_window s"
+  by (simp add: pspace_in_kernel_window_def arch pspace)
 
 lemma valid_global_refs_update [iff]:
   "valid_global_refs (f s) = valid_global_refs s"

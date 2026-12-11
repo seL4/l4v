@@ -947,7 +947,8 @@ fun corres_boilerplate_tac opts unfold_haskell_p xfs ctxt = let
         val conc_proc_name = (Long_Name.base_name o unsuffix "_'proc" o Call_name) (#conc cc)
 
         (* theorems *)
-        val Call_thm = Proof_Context.get_thms ctxt "ccorres_Call"
+        val Call_thm = Proof_Context.get_thm ctxt "ccorres_Call"
+        val Call_noreturn_thm = Proof_Context.get_thm ctxt "ccorres_Call_noreturn"
         val boilerplace_simp_dels = Proof_Context.get_thms ctxt "ccorres_boilerplace_simp_dels"
         val ccorres_rhs_assoc = Proof_Context.get_thms ctxt "ccorres_rhs_assoc"
         val ccorres_guard_imp2 = Proof_Context.get_thms ctxt "ccorres_guard_imp2"
@@ -966,6 +967,10 @@ fun corres_boilerplate_tac opts unfold_haskell_p xfs ctxt = let
         val conc_body = Proof_Context.get_thms ctxt (conc_proc_name ^ "_body_def")
         (* Unfold body def in the impl rule --- maybe get the parser to do this? *)
         val conc_impl' = Simplifier.rewrite_rule ctxt conc_body conc_impl
+        (* ccorres_Call only applies if the body has TRY/CATCH, which means we can try
+           Call_thm and Call_noreturn_thm in order to use the correct one. *)
+        fun call_tac thm = resolve_tac ctxt [thm] THEN' resolve_tac ctxt [conc_impl']
+        val get_body_tac = FIRST' [call_tac Call_thm, call_tac Call_noreturn_thm]
 
         val abs_unfold_tac =
             if unfold_haskell_p then let
@@ -988,7 +993,7 @@ fun corres_boilerplate_tac opts unfold_haskell_p xfs ctxt = let
                          (* Unfold abstract side *)
                          abs_unfold_tac,
                          (* Get function body *)
-                         resolve_tac ctxt Call_thm THEN' resolve_tac ctxt [conc_impl'],
+                         get_body_tac,
                          (* Remove any superfluous return/Guard DontReach at the end *)
                          REPEAT_DETERM' (FIRST' [trim_redundant_throw_tac , trim_DontReach_tac]),
                          (* Fix associativity of ;; *)

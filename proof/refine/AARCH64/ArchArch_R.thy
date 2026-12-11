@@ -537,12 +537,10 @@ lemma decodeARMFrameInvocationFlush_corres[corres]:
   done
 
 lemma valid_FrameCap_user_region_assert:
-  "\<lbrakk> s \<turnstile> cap.ArchObjectCap (arch_cap.FrameCap p R sz d opt);
-     pspace_in_kernel_window s; valid_uses s; pspace_aligned s \<rbrakk>
+  "\<lbrakk> s \<turnstile> cap.ArchObjectCap (arch_cap.FrameCap p R sz d opt); invs s \<rbrakk>
    \<Longrightarrow> pptrBase \<le> p \<and> p < pptrTop"
-  by (fastforce simp: kernel_window_range_def pptr_base_def AARCH64.pptrTop_def valid_cap_def
-                      AARCH64_H.pptrTop_def obj_at_def
-                dest!: pspace_in_kw_bounded
+  unfolding kernel_window_range_pptrBase_pptrTop[symmetric]
+  by (fastforce simp: valid_cap_def data_at_def intro: data_at_kernel_window_range
                 split: if_splits)
 
 lemma decodeARMFrameInvocation_corres:
@@ -683,21 +681,20 @@ lemma decodeARMPageTableInvocation_corres:
                           corres_assert_gen_asm
                           lookupPTSlot_corres[@lift_corres_args]
                           corres_returnOk[where P="pspace_aligned and pt_at pt_t p and
-                                                   pspace_in_kernel_window and valid_uses"
+                                                   K (p \<in> kernel_window_range)"
                                           and P'=\<top>]
           | corres_cases_both)+
              apply (clarsimp simp: archinv_relation_def page_table_invocation_map_def
                                    ppn_from_pptr_def obj_at_def)
              apply (frule (1) pspace_alignedD)
-             apply (rule kernel_window_addrFromPPtr[symmetric])
-              apply (erule (3) pspace_in_kw_bounded)
+             apply (erule kernel_window_addrFromPPtr[symmetric])
              apply (erule is_aligned_weaken)
              apply simp
             apply wpsimp+
-    apply (prop_tac "pptrBase \<le> p \<and> p < pptrTop")
-     apply (clarsimp simp: valid_cap_def obj_at_def simp flip: pptr_base_def)
-     apply (fastforce dest: pspace_in_kw_bounded
-                      simp: kernel_window_range_def pptrTop_def AARCH64.pptrTop_def)
+    apply (prop_tac "p \<in> kernel_window_range")
+     apply (fastforce simp: cte_wp_at_caps_of_state cap_range_def
+                      intro: cap_refs_in_kernel_window_range)
+    apply (frule kernel_window_range_pptrBase_pptrTop[THEN iffD1])
     apply (fastforce simp: valid_cap_def wellformed_mapdata_def below_user_vtop_in_user_region
                            not_less pt_lookup_slot_pte_at
                      intro!: vspace_for_asid_vs_lookup)

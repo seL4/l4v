@@ -211,9 +211,6 @@ lemma bindNotification_corres:
   apply (fastforce simp: obj_at'_def)
   done
 
-abbreviation
-  "ct_idle' \<equiv> ct_in_state' idle'"
-
 lemma activate_invs':
   "activateThread \<lbrace>invs'\<rbrace>"
   apply (simp add: activateThread_def)
@@ -674,7 +671,6 @@ crunch reorderNtfn, reorderEp
   and ctes_of[wp]: "\<lambda>s. P (ctes_of s)"
   and ksMachineState[wp]: "\<lambda>s. P (ksMachineState s)"
   and valid_machine_state'[wp]: valid_machine_state'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
@@ -732,7 +728,6 @@ crunch threadSetPriority
   and sc_at'_n[wp]: "\<lambda>s. P (sc_at'_n n p s)"
   and interrupt_state[wp]: "\<lambda>s. P (ksInterruptState s)"
   and valid_irq_state'[wp]: valid_irq_states'
-  and pspace_domain_valid[wp]: pspace_domain_valid
   and ksCurDomain[wp]: "\<lambda>s. P (ksCurDomain s)"
   and ksDomSchedule[wp]: "\<lambda>s. P (ksDomSchedule s)"
   and ksDomScheduleIdx[wp]: "\<lambda>s. P (ksDomScheduleIdx s)"

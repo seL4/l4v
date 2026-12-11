@@ -219,7 +219,7 @@ lemma valid_cur_fpu[detype_invs_proofs]:
   by (auto simp: valid_cur_fpu_def is_tcb_cur_fpu_def live_def arch_tcb_live_def arch_state_det elim!: live_okE)
 
 lemma global_pdpts:
-  "\<And>p. \<lbrakk> p \<in> set (x64_global_pdpts (arch_state s)); p \<in> untyped_range cap \<rbrakk>  \<Longrightarrow> False"
+  "\<And>p. \<lbrakk> p \<in> set (second_level_tables (arch_state s)); p \<in> untyped_range cap \<rbrakk>  \<Longrightarrow> False"
   using valid_global_refsD [OF globals cap] by (simp add: cap_range_def global_refs_def)
 
 lemma global_pds:
@@ -436,16 +436,7 @@ lemma equal_kernel_mappings_detype[detype_invs_proofs]:
 
 lemma valid_global_mappings_detype[detype_invs_proofs]:
   "valid_global_vspace_mappings (detype (untyped_range cap) s)"
-proof -
-  have "valid_global_vspace_mappings s"
-    using invs by (simp add: invs_def valid_state_def)
-  thus ?thesis
-  using valid_global_refsD [OF globals cap] valid_global_objs
-  apply -
-  apply (erule valid_global_vspace_mappings_pres, simp_all)
-   apply (simp add: cap_range_def global_refs_def arch_state_det)+
-  done
-qed
+  by (simp add: valid_global_vspace_mappings_def)
 
 lemma pspace_in_kernel_window_detype[detype_invs_proofs]:
   "pspace_in_kernel_window (detype (untyped_range cap) s)"

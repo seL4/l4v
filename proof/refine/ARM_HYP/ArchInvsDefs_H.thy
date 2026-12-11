@@ -271,7 +271,7 @@ definition valid_pde_mappings' :: "kernel_state \<Rightarrow> bool" where
 definition "is_vcpu' \<equiv> \<lambda>ko. \<exists>vcpu. ko = (KOArch (KOVCPU vcpu))"
 
 definition max_armKSGICVCPUNumListRegs :: nat where
-  "max_armKSGICVCPUNumListRegs \<equiv> 63"
+  "max_armKSGICVCPUNumListRegs \<equiv> 64"
 
 definition valid_arch_state' :: "kernel_state \<Rightarrow> bool" where
   "valid_arch_state' \<equiv> \<lambda>s.

@@ -8,9 +8,9 @@ theory ArchRetype_IF
 imports Retype_IF
 begin
 
-context Arch begin global_naming RISCV64
+context Arch begin arch_global_naming
 
-named_theorems Retype_IF_assms
+clear_named_theorems Arch_assms (* accumulate assumptions for Retype_IF_2 locale *)
 
 lemma do_ipc_transfer_valid_arch_no_caps[wp]:
   "do_ipc_transfer s ep bg grt r \<lbrace>valid_arch_state\<rbrace>"
@@ -40,7 +40,7 @@ lemma storeWord_ev:
   unfolding storeWord_def
   by (wp modify_underlying_memory_update_0_ev assert_inv | simp add: no_irq_def upto.simps comp_def)+
 
-lemma clearMemory_ev[Retype_IF_assms]:
+lemma clearMemory_ev[Arch_assms]:
   "equiv_valid_inv (equiv_machine_state P) (equiv_machine_state Q) (\<lambda>_. True) (clearMemory ptr bits)"
   unfolding clearMemory_def
   apply (rule equiv_valid_guard_imp)
@@ -48,7 +48,7 @@ lemma clearMemory_ev[Retype_IF_assms]:
    apply (rule wp_post_taut | simp)+
   done
 
-lemma freeMemory_ev[Retype_IF_assms]:
+lemma freeMemory_ev[Arch_assms]:
   "equiv_valid_inv (equiv_machine_state P) (equiv_machine_state Q) (\<lambda>_. True) (freeMemory ptr bits)"
   unfolding freeMemory_def
   apply (rule equiv_valid_guard_imp)
@@ -80,11 +80,11 @@ lemma set_pt_reads_respects_g:
                        set_pt_reads_respects set_pt_globals_equiv)
 
 crunch clearMemory
-  for irq_state[Retype_IF_assms, wp]: "\<lambda>s. P (irq_state s)"
+  for irq_state[Arch_assms, wp]: "\<lambda>s. P (irq_state s)"
   (wp: crunch_wps simp: crunch_simps storeWord_def ignore_del: clearMemory)
 
 crunch freeMemory
-  for irq_state[Retype_IF_assms, wp]: "\<lambda>s. P (irq_state s)"
+  for irq_state[Arch_assms, wp]: "\<lambda>s. P (irq_state s)"
   (wp: crunch_wps simp: crunch_simps storeWord_def)
 
 lemma get_pt_rev:
@@ -188,7 +188,7 @@ lemma dmo_no_mem_globals_equiv:
   "\<lbrakk> \<And>P. f \<lbrace>\<lambda>ms. P (underlying_memory ms)\<rbrace>;
      \<And>P. f \<lbrace>\<lambda>ms. P (device_state ms)\<rbrace>;
      \<And>P. f \<lbrace>\<lambda>ms. P (exclusive_state ms)\<rbrace> \<rbrakk>
-     \<Longrightarrow> do_machine_op f \<lbrace>globals_equiv s\<rbrace>"
+   \<Longrightarrow> do_machine_op f \<lbrace>globals_equiv s\<rbrace>"
   unfolding do_machine_op_def
   apply (wp | simp add: split_def)+
   apply atomize
@@ -218,14 +218,14 @@ lemma storeWord_globals_equiv:
   apply (clarsimp simp: globals_equiv_def idle_equiv_def)
   done
 
-lemma dmo_clearMemory_globals_equiv[Retype_IF_assms]:
+lemma dmo_clearMemory_globals_equiv[Arch_assms]:
   "do_machine_op (clearMemory ptr (2 ^ bits)) \<lbrace>globals_equiv s\<rbrace>"
   apply (simp add: do_machine_op_def clearMemory_def split_def)
   apply wpsimp
   apply (erule use_valid)
   by (wpsimp wp: mapM_x_wp' storeWord_globals_equiv mol_globals_equiv)+
 
-lemma dmo_freeMemory_globals_equiv[Retype_IF_assms]:
+lemma dmo_freeMemory_globals_equiv[Arch_assms]:
   "do_machine_op (freeMemory ptr bits) \<lbrace>globals_equiv s\<rbrace>"
   apply (rule hoare_pre)
    apply (simp add: do_machine_op_def freeMemory_def split_def)
@@ -260,7 +260,7 @@ lemma copy_global_mappings_globals_equiv:
   done
 
 (* FIXME: cleanup this proof *)
-lemma retype_region_globals_equiv[Retype_IF_assms]:
+lemma retype_region_globals_equiv[Arch_assms]:
   notes blah[simp del] = atLeastAtMost_iff atLeastatMost_subset_iff atLeastLessThan_iff
                          Int_atLeastAtMost atLeastatMost_empty_iff split_paired_Ex
   shows
@@ -290,7 +290,7 @@ lemma retype_region_globals_equiv[Retype_IF_assms]:
     apply (clarsimp simp: p_assoc_help)
     apply (drule disjoint_subset_neg1[OF _ subset_thing], rule is_aligned_no_wrap')
         apply (clarsimp simp: valid_pspace_def pspace_aligned_def)
-        apply (drule_tac x="riscv_global_pt (arch_state sa)" and A="dom (kheap sa)"  in bspec)
+        apply (drule_tac x="riscv_global_pt (arch_state sa)" and A="dom (kheap sa)" in bspec)
          apply (simp add: domI)
         apply simp
        apply (rule word_power_less_1)
@@ -320,7 +320,7 @@ lemma retype_region_globals_equiv[Retype_IF_assms]:
    apply (clarsimp simp: p_assoc_help)
    apply (drule disjoint_subset_neg1[OF _ subset_thing], rule is_aligned_no_wrap')
        apply (clarsimp simp: valid_pspace_def pspace_aligned_def)
-       apply (drule_tac x="idle_thread sa" and A="dom (kheap sa)"  in bspec)
+       apply (drule_tac x="idle_thread sa" and A="dom (kheap sa)" in bspec)
         apply (simp add: domI)
        apply simp
       apply uint_arith
@@ -336,28 +336,59 @@ lemma retype_region_globals_equiv[Retype_IF_assms]:
   apply (auto intro!: cte_wp_at_pspace_no_overlapI simp: range_cover_def word_bits_def)[1]
   done
 
-lemma no_irq_freeMemory[Retype_IF_assms]:
+lemma no_irq_freeMemory[Arch_assms]:
   "no_irq (freeMemory ptr sz)"
   apply (simp add: freeMemory_def)
   apply (wp no_irq_mapM_x no_irq_storeWord)
   done
 
-lemma equiv_asid_detype[Retype_IF_assms]:
+lemma equiv_asid_detype[Arch_assms]:
   "equiv_asid asid s s' \<Longrightarrow> equiv_asid asid (detype N s) (detype N s')"
   by (auto simp: equiv_asid_def)
 
-end
+(* trivial *)
+lemma machine_op_lift_no_hyp[Arch_assms]:
+  "no_hyp (machine_op_lift mop)"
+  by auto
 
+(* trivial *)
+lemma machine_op_lift_no_fpu[Arch_assms]:
+  "no_fpu (machine_op_lift mop)"
+  by auto
 
-global_interpretation Retype_IF_1?: Retype_IF_1
+(* trivial *)
+lemma clearMemory_no_hyp[Arch_assms]:
+  "no_hyp (clearMemory ptr bits)"
+  by auto
+
+(* trivial *)
+lemma clearMemory_no_fpu[Arch_assms]:
+  "no_fpu (clearMemory ptr bits)"
+  by auto
+
+(* trivial *)
+lemma freeMemory_no_hyp[Arch_assms]:
+  "no_hyp (freeMemory ptr bits)"
+  by auto
+
+(* trivial *)
+lemma freeMemory_no_fpu[Arch_assms]:
+  "no_fpu (freeMemory ptr bits)"
+  by auto
+
+lemmas Retype_IF_assms = Arch_assms (* extract accumulated assumptions *)
+
+end (* Arch *)
+
+global_interpretation Retype_IF?: Retype_IF
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Retype_IF_assms | solves \<open>rule equiv_arch_taut\<close>)?)
+    by (unfold_locales; (fact RISCV64.Retype_IF_assms)?)
 qed
 
-
 context Arch begin global_naming RISCV64
+
+clear_named_theorems Arch_assms (* accumulate assumptions for Retype_IF_2 locale *)
 
 lemma detype_globals_equiv:
   "\<lbrace>globals_equiv st and ((\<lambda>s. riscv_global_pt (arch_state s) \<notin> S) and (\<lambda>s. idle_thread s \<notin> S))\<rbrace>
@@ -498,7 +529,7 @@ lemma post_retype_invs_valid_global_objsI:
   "post_retype_invs ty rv s \<Longrightarrow> valid_global_objs s"
   by (clarsimp simp: post_retype_invs_def invs_def valid_state_def split: if_split_asm)
 
-lemma invoke_untyped_reads_respects_g_wcap[Retype_IF_assms]:
+lemma invoke_untyped_reads_respects_g_wcap[Arch_assms]:
   notes blah[simp del] = untyped_range.simps usable_untyped_range.simps atLeastAtMost_iff
                          atLeastatMost_subset_iff atLeastLessThan_iff Int_atLeastAtMost
                          atLeastatMost_empty_iff split_paired_Ex
@@ -653,12 +684,9 @@ lemma reset_untyped_cap_globals_equiv:
   done
 
 lemma invoke_untyped_globals_equiv:
-  notes blah[simp del] = untyped_range.simps usable_untyped_range.simps atLeastAtMost_iff
-                         atLeastatMost_subset_iff atLeastLessThan_iff Int_atLeastAtMost
-                         atLeastatMost_empty_iff split_paired_Ex
-  shows "\<lbrace>globals_equiv st and invs and valid_untyped_inv ui and ct_active\<rbrace>
-         invoke_untyped ui
-         \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
+  "\<lbrace>globals_equiv st and invs and valid_untyped_inv ui and ct_active\<rbrace>
+   invoke_untyped ui
+   \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
   apply (rule hoare_name_pre_state)
   apply (rule hoare_pre, rule invoke_untyped_Q)
        apply (wp create_cap_globals_equiv)
@@ -674,21 +702,14 @@ lemma invoke_untyped_globals_equiv:
   apply (cases ui, clarsimp simp: cte_wp_at_caps_of_state)
   done
 
-end
+lemmas Retype_IF_2_assms = Arch_assms (* extract accumulated assumptions *)
 
+end (* Arch *)
 
 global_interpretation Retype_IF_2?: Retype_IF_2
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Retype_IF_assms)?)
+    by (unfold_locales; (fact RISCV64.Retype_IF_2_assms)?)
 qed
-
-
-requalify_facts
-  RISCV64.reset_untyped_cap_reads_respects_g
-  RISCV64.reset_untyped_cap_globals_equiv
-  RISCV64.invoke_untyped_globals_equiv
-  RISCV64.storeWord_globals_equiv
 
 end

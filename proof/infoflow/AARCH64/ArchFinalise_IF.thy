@@ -10,31 +10,31 @@ begin
 
 context Arch begin arch_global_naming
 
-named_theorems Finalise_IF_assms
+clear_named_theorems Arch_assms (* accumulate assumptions for Finalise_IF locale *)
 
 crunch arch_post_cap_deletion
-  for globals_equiv[Finalise_IF_assms, wp]: "globals_equiv st"
-  and valid_arch_state[Finalise_IF_assms,wp]: valid_arch_state
+  for globals_equiv[Arch_assms, wp]: "globals_equiv st"
+  and valid_arch_state[Arch_assms,wp]: valid_arch_state
 
-lemma dmo_maskInterrupt_reads_respects[Finalise_IF_assms]:
+lemma dmo_maskInterrupt_reads_respects[Arch_assms]:
   "reads_respects aag l \<top> (do_machine_op (maskInterrupt m irq))"
   by wpsimp
 
-lemma arch_post_cap_deletion_read_respects[Finalise_IF_assms, wp]:
+lemma arch_post_cap_deletion_read_respects[Arch_assms, wp]:
   "reads_respects aag l \<top> (arch_post_cap_deletion acap)"
   by wpsimp
 
-lemma equiv_asid_sa_update[Finalise_IF_assms, simp]:
+lemma equiv_asid_sa_update[Arch_assms, simp]:
   "equiv_asid asid (scheduler_action_update f s) s' = equiv_asid asid s s'"
   "equiv_asid asid s (scheduler_action_update f s') = equiv_asid asid s s'"
   by (auto simp: equiv_asid_def)
 
-lemma equiv_asid_ready_queues_update[Finalise_IF_assms, simp]:
+lemma equiv_asid_ready_queues_update[Arch_assms, simp]:
   "equiv_asid asid (ready_queues_update f s) s' = equiv_asid asid s s'"
   "equiv_asid asid s (ready_queues_update f s') = equiv_asid asid s s'"
   by (auto simp: equiv_asid_def)
 
-lemma arch_finalise_cap_makes_halted[Finalise_IF_assms]:
+lemma arch_finalise_cap_makes_halted[Arch_assms]:
   "\<lbrace>invs and valid_cap (ArchObjectCap arch_cap)
         and (\<lambda>s. ex = is_final_cap' (ArchObjectCap arch_cap) s)
         and cte_wp_at ((=) (ArchObjectCap arch_cap)) slot\<rbrace>
@@ -52,7 +52,7 @@ lemma set_object_modifies_at_most:
   apply clarsimp
   done
 
-lemma set_thread_state_reads_respects[Finalise_IF_assms]:
+lemma set_thread_state_reads_respects[Arch_assms]:
   assumes domains_distinct: "pas_domains_distinct aag"
   shows "reads_respects aag l (\<lambda>s. is_subject aag (cur_thread s)) (set_thread_state ref ts)"
   unfolding set_thread_state_def fun_app_def
@@ -79,7 +79,7 @@ lemma set_thread_state_reads_respects[Finalise_IF_assms]:
    apply (wp | simp)+
   done
 
-lemma set_thread_state_runnable_reads_respects[Finalise_IF_assms]:
+lemma set_thread_state_runnable_reads_respects[Arch_assms]:
   assumes domains_distinct: "pas_domains_distinct aag"
   shows "runnable ts \<Longrightarrow> reads_respects aag l \<top> (set_thread_state ref ts)"
   unfolding set_thread_state_def fun_app_def
@@ -106,7 +106,7 @@ lemma set_thread_state_runnable_reads_respects[Finalise_IF_assms]:
    apply (wp thread_set_st_tcb_at | simp)+
   done
 
-lemma set_bound_notification_none_reads_respects[Finalise_IF_assms]:
+lemma set_bound_notification_none_reads_respects[Arch_assms]:
   assumes domains_distinct: "pas_domains_distinct aag"
   shows "reads_respects aag l \<top> (set_bound_notification ref None)"
   unfolding set_bound_notification_def fun_app_def
@@ -129,7 +129,7 @@ lemma set_bound_notification_none_reads_respects[Finalise_IF_assms]:
   apply simp
   done
 
-lemma set_tcb_queue_reads_respects[Finalise_IF_assms, wp]:
+lemma set_tcb_queue_reads_respects[Arch_assms, wp]:
   "reads_respects aag l \<top> (set_tcb_queue d prio queue)"
   unfolding equiv_valid_def2 equiv_valid_2_def
   apply (clarsimp simp: set_tcb_queue_def bind_def modify_def put_def get_def)
@@ -151,7 +151,7 @@ lemma set_tcb_queue_modifies_at_most:
                      equiv_hyp_def equiv_fpu_def cur_fpu_for_def get_tcb_def)
   done
 
-lemma set_notification_equiv_but_for_labels[Finalise_IF_assms]:
+lemma set_notification_equiv_but_for_labels[Arch_assms]:
   "\<lbrace>equiv_but_for_labels aag L st and K (pasObjectAbs aag ntfnptr \<in> L)\<rbrace>
    set_notification ntfnptr ntfn
    \<lbrace>\<lambda>_. equiv_but_for_labels aag L st\<rbrace>"
@@ -160,7 +160,7 @@ lemma set_notification_equiv_but_for_labels[Finalise_IF_assms]:
   apply (clarsimp simp: asid_pool_at_kheap partial_inv_def obj_at_def split: kernel_object.splits)
   done
 
-lemma thread_set_reads_respects[Finalise_IF_assms]:
+lemma thread_set_reads_respects[Arch_assms]:
   "reads_respects aag l \<top> (thread_set f thread)"
   apply (rule equiv_valid_guard_imp)
    apply (rule_tac ptr=thread in reads_respects_unit_cases)
@@ -190,7 +190,7 @@ lemma aag_cap_auth_PageDirectory:
 lemma aag_cap_auth_ASIDPoolCap_asid:
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (ASIDPoolCap r asid)); asid' \<noteq> 0;
      asid_high_bits_of asid' = asid_high_bits_of asid; pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject_asid aag asid'"
+   \<Longrightarrow> is_subject_asid aag asid'"
   apply (frule (1) aag_cap_auth_ASIDPoolCap)
   apply (unfold aag_cap_auth_def)
   apply (rule is_subject_into_is_subject_asid)
@@ -199,33 +199,33 @@ lemma aag_cap_auth_ASIDPoolCap_asid:
 
 lemma aag_cap_auth_PageCap_asid:
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (FrameCap dev ref r sz (Some (a, b)))); pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject_asid aag a"
+   \<Longrightarrow> is_subject_asid aag a"
   by (auto simp: aag_cap_auth_def cap_links_asid_slot_def label_owns_asid_slot_def
           intro: pas_refined_Control_into_is_subject_asid)
 
 lemma aag_cap_auth_PageTableCap:
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (PageTableCap word pt_t option)); pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject aag word"
+   \<Longrightarrow> is_subject aag word"
   unfolding aag_cap_auth_def
   by (simp add: clas_no_asid cap_auth_conferred_def arch_cap_auth_conferred_def
                 cli_no_irqs pas_refined_all_auth_is_owns)
 
 lemma aag_cap_auth_PageTableCap_asid:
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (PageTableCap word pt_t (Some (a, b)))); pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject_asid aag a"
+   \<Longrightarrow> is_subject_asid aag a"
   by (auto simp: aag_cap_auth_def cap_links_asid_slot_def label_owns_asid_slot_def
           intro: pas_refined_Control_into_is_subject_asid)
 
 lemma aag_cap_auth_PageDirectoryCap:
-  "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (PageTableCap word pt_t option));  pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject aag word"
+  "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (PageTableCap word pt_t option)); pas_refined aag s \<rbrakk>
+   \<Longrightarrow> is_subject aag word"
   unfolding aag_cap_auth_def
   by (simp add: clas_no_asid cap_auth_conferred_def arch_cap_auth_conferred_def
                 cli_no_irqs pas_refined_all_auth_is_owns)
 
 lemma aag_cap_auth_PageDirectoryCap_asid:
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (PageTableCap word pt_t (Some (a,vref)))); pas_refined aag s \<rbrakk>
-     \<Longrightarrow> is_subject_asid aag a"
+   \<Longrightarrow> is_subject_asid aag a"
   unfolding aag_cap_auth_def
   by (auto simp: cap_links_asid_slot_def label_owns_asid_slot_def
           intro: pas_refined_Control_into_is_subject_asid)
@@ -283,7 +283,7 @@ lemma valid_cur_fpu_cur_fpu_for:
 
 lemma equiv_kheap_equiv_current_fpu:
   "\<lbrakk> equiv_for P kheap s t; valid_cur_fpu s; valid_cur_fpu t; cur_fpu_for P s; cur_fpu_for P t\<rbrakk>
-     \<Longrightarrow> current_fpu s = current_fpu t"
+   \<Longrightarrow> current_fpu s = current_fpu t"
   apply (clarsimp simp: valid_cur_fpu_cur_fpu_for valid_cur_fpu_def
                         equiv_for_def is_tcb_cur_fpu_def obj_at_def)
   apply (drule_tac x=p in spec)+
@@ -297,7 +297,7 @@ lemma maybeM_when:
 
 lemma maybeM_ev:
   "\<lbrakk> \<And>v. opt = Some v \<Longrightarrow> equiv_valid_inv I A (P v) (f v) \<rbrakk>
-     \<Longrightarrow> equiv_valid_inv I A (\<lambda>s. \<forall>v. opt = Some v \<longrightarrow> P v s) (maybeM f opt)"
+   \<Longrightarrow> equiv_valid_inv I A (\<lambda>s. \<forall>v. opt = Some v \<longrightarrow> P v s) (maybeM f opt)"
   apply (subst maybeM_when)
   apply (rule equiv_valid_guard_imp)
    apply (rule_tac P="P (the opt)" in when_ev)
@@ -419,7 +419,7 @@ lemma fpu_of_None[simp]:
 
 lemma valid_cur_fpu_current_fpu_Some:
   "\<lbrakk> valid_cur_fpu s; current_fpu s = Some t \<rbrakk>
-     \<Longrightarrow> tcb_cur_fpu_of s t = Some True"
+   \<Longrightarrow> tcb_cur_fpu_of s t = Some True"
   apply (clarsimp simp: valid_cur_fpu_def)
   apply (erule_tac x=t in allE)
   apply (clarsimp simp: get_tcb_def is_tcb_cur_fpu_def obj_at_def)
@@ -639,7 +639,7 @@ lemma states_equiv_for_non_fpu_sym:
 
 lemma states_equiv_for_non_fpu_trans:
   "\<lbrakk> states_equiv_for_non_fpu P Q R S s t; states_equiv_for_non_fpu P Q R S t u \<rbrakk>
-     \<Longrightarrow> states_equiv_for_non_fpu P Q R S s u"
+   \<Longrightarrow> states_equiv_for_non_fpu P Q R S s u"
   by (auto simp: states_equiv_for_non_fpu_def
           intro: equiv_for_trans equiv_asids_trans equiv_fpu_trans equiv_hyp_trans equiv_forI
            elim: equiv_forE)
@@ -909,9 +909,9 @@ lemma fpu_release_reads_respects:
        prefer 2
        apply wpsimp
       apply (wpsimp wp: gets_ev'')
-      apply (prop_tac "valid_cur_fpu x \<and>  aag_can_read_or_affect aag l t")
+      apply (prop_tac "valid_cur_fpu x \<and> aag_can_read_or_affect aag l t")
        apply assumption
-      apply (prop_tac "valid_cur_fpu xa \<and>  aag_can_read_or_affect aag l t")
+      apply (prop_tac "valid_cur_fpu xa \<and> aag_can_read_or_affect aag l t")
        apply assumption
       apply (prop_tac "equiv_fpu (aag_can_read_or_affect aag l) x xa \<and>
                        equiv_for (aag_can_read_or_affect aag l) kheap x xa ")
@@ -944,7 +944,7 @@ lemma prepare_thread_delete_reads_respects:
   apply simp
   done
 
-lemma prepare_thread_delete_reads_respects_f[Finalise_IF_assms]:
+lemma prepare_thread_delete_reads_respects_f[Arch_assms]:
   assumes domains_distinct[wp]: "pas_domains_distinct aag"
   shows "reads_respects_f aag l (silc_inv aag st and pas_refined aag and valid_arch_state
                                                  and valid_cur_fpu and K (is_subject aag thread))
@@ -962,7 +962,7 @@ lemma vcpu_finalise_reads_respects:
   apply (fastforce dest: associated_tcb_is_subject)
   done
 
-lemma arch_finalise_cap_reads_respects[Finalise_IF_assms]:
+lemma arch_finalise_cap_reads_respects[Arch_assms]:
   assumes domains_distinct[wp]: "pas_domains_distinct aag"
   shows
   "reads_respects aag l (pas_refined aag and invs and cte_wp_at ((=) (ArchObjectCap cap)) slot
@@ -1000,8 +1000,8 @@ lemma arch_finalise_cap_reads_respects[Finalise_IF_assms]:
         being zero and thus we can't conclude it is in the current subject.*)
 lemma requiv_arm_asid_table_asid_high_bits_of_asid_eq':
   "\<lbrakk> pas_cap_cur_auth aag (ArchObjectCap (ASIDPoolCap p b)); reads_equiv aag s t; pas_refined aag x \<rbrakk>
-     \<Longrightarrow> asid_table s (asid_high_bits_of b) =
-         asid_table t (asid_high_bits_of b)"
+   \<Longrightarrow> asid_table s (asid_high_bits_of b) =
+       asid_table t (asid_high_bits_of b)"
   apply (subgoal_tac "asid_high_bits_of 0 = asid_high_bits_of 1")
    apply (case_tac "b = 0")
     apply (subgoal_tac "is_subject_asid aag 1")
@@ -1015,7 +1015,7 @@ lemma requiv_arm_asid_table_asid_high_bits_of_asid_eq':
 
 lemma pt_cap_aligned:
   "\<lbrakk> caps_of_state s p = Some (ArchObjectCap (PageTableCap word pt_t x)); valid_caps (caps_of_state s) s \<rbrakk>
-     \<Longrightarrow> is_aligned word (pt_bits pt_t)"
+   \<Longrightarrow> is_aligned word (pt_bits pt_t)"
   by (auto simp: obj_ref_of_def pt_bits_def pageBits_def
           dest!: cap_aligned_valid[OF valid_capsD, unfolded cap_aligned_def, THEN conjunct1])
 
@@ -1030,14 +1030,14 @@ lemma set_irq_state_valid_global_objs:
   apply (fastforce simp: valid_global_objs_def)
   done
 
-lemma set_irq_state_globals_equiv[Finalise_IF_assms]:
+lemma set_irq_state_globals_equiv[Arch_assms]:
   "set_irq_state state irq \<lbrace>globals_equiv st\<rbrace>"
   apply (simp add: set_irq_state_def)
   apply (wp dmo_no_mem_globals_equiv maskInterrupt_no_mem modify_wp)
   apply (simp add: globals_equiv_interrupt_states_update)
   done
 
-lemma set_notification_globals_equiv[Finalise_IF_assms]:
+lemma set_notification_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv st and valid_arch_state\<rbrace>
    set_notification ptr ntfn
    \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
@@ -1083,7 +1083,7 @@ lemma vcpu_finalise_globals_equiv[wp]:
   apply (clarsimp simp: live_def hyp_live_def)
   done
 
-lemma arch_finalise_cap_globals_equiv[Finalise_IF_assms]:
+lemma arch_finalise_cap_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv st and invs and valid_arch_cap cap\<rbrace>
    arch_finalise_cap cap b
    \<lbrace>\<lambda>_. globals_equiv st\<rbrace>"
@@ -1201,14 +1201,14 @@ lemma fpu_release_globals_equiv:
   unfolding fpu_release_def
   by (wpsimp wp: switch_local_fpu_owner_None_globals_equiv)
 
-lemma prepare_thread_delete_globals_equiv[Finalise_IF_assms, wp]:
+lemma prepare_thread_delete_globals_equiv[Arch_assms, wp]:
   "\<lbrace>globals_equiv s and invs\<rbrace> prepare_thread_delete t \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
   unfolding prepare_thread_delete_def
   by (wpsimp wp: fpu_release_globals_equiv hoare_drop_imps)
 
 declare arch_get_sanitise_register_info_def[simp]
 
-lemma set_bound_notification_globals_equiv[Finalise_IF_assms]:
+lemma set_bound_notification_globals_equiv[Arch_assms]:
   "\<lbrace>globals_equiv s and valid_arch_state\<rbrace>
    set_bound_notification ref ts
    \<lbrace>\<lambda>_. globals_equiv s\<rbrace>"
@@ -1219,14 +1219,17 @@ lemma set_bound_notification_globals_equiv[Finalise_IF_assms]:
                 dest: get_tcb_SomeD valid_global_arch_objs_pt_at
                split: option.splits kernel_object.splits)+
 
-end
+lemmas [Arch_assms] =
+  thread_set_globals_equiv
 
+lemmas Finalise_IF_assms = Arch_assms (* extract accumulated assumptions *)
 
-global_interpretation Finalise_IF_1?: Finalise_IF_1
+end (* Arch *)
+
+global_interpretation Finalise_IF?: Finalise_IF
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Finalise_IF_assms)?)
+    by (unfold_locales; (fact AARCH64.Finalise_IF_assms)?)
 qed
 
 end

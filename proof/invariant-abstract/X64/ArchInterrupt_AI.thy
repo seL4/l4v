@@ -19,6 +19,7 @@ where
                     ex_cte_cap_wp_to is_cnode_cap dest_slot and
                     real_cte_at dest_slot and
                     (\<lambda>s. ioapic < x64_num_ioapics (arch_state s)) and
+                    (\<lambda>s. pin \<le> ucast (x64_ioapic_nirqs (arch_state s) ioapic - 1)) and
                     K (minUserIRQ \<le> irq \<and> irq \<le> maxUserIRQ \<and>
                        level < 2 \<and> polarity < 2))"
 | "arch_irq_control_inv_valid_real (IssueIRQHandlerMSI irq dest_slot src_slot bus dev func handle)
@@ -120,6 +121,8 @@ lemma arch_decode_irq_control_valid[wp]:
           | wpc
           | wp hoare_vcg_imp_liftE_R[where P="\<lambda>rv s. \<not> x64_num_ioapics (arch_state s) - 1 < args ! 2"]
           | wp hoare_vcg_imp_liftE_R[where P="\<lambda>rv s. x64_num_ioapics (arch_state s) \<noteq> 0"]
+          | wp hoare_vcg_imp_liftE_R[where P="\<lambda>rv s. \<not> ucast (x64_ioapic_nirqs (arch_state s)
+                                                                (args ! 2) - 1) < args ! 3"]
           | wp (once) hoare_drop_imps)+
   apply ( safe; auto simp: word_le_not_less[symmetric] word_leq_minus_one_le
                            irq_plus_min_ge_min irq_plus_min_le_max ioapicIRQLines_def
@@ -266,8 +269,9 @@ lemma update_irq_state_invs[wp]:
   apply (clarsimp simp: invs_def valid_state_def valid_pspace_def valid_global_refs_def
                         global_refs_def valid_arch_state_def valid_vspace_objs_def
                         valid_arch_caps_def valid_vs_lookup_def vs_lookup_def vs_lookup_pages_def
-                        vs_lookup_pages1_def valid_table_caps_def empty_table_def second_level_tables_def
-                        valid_global_objs_def valid_kernel_mappings_def valid_asid_map_def
+                        vs_lookup_pages1_def valid_table_caps_def empty_table_def
+                        valid_global_objs_def global_table_refs_def valid_kernel_mappings_def
+                        valid_asid_map_def
                         valid_x64_irq_state_def valid_ioports_def all_ioports_issued_def
                         issued_ioports_def word_not_le[symmetric] valid_cur_fpu_def is_tcb_cur_fpu_def)
   done

@@ -260,7 +260,7 @@ definition valid_arch_state' :: "kernel_state \<Rightarrow> bool" where
    (case armHSCurVCPU (ksArchState s) of
       Some (v, b) \<Rightarrow> ko_wp_at' (is_vcpu' and hyp_live') v s
       | _ \<Rightarrow> True) \<and>
-   armKSGICVCPUNumListRegs (ksArchState s) < max_armKSGICVCPUNumListRegs \<and>
+   armKSGICVCPUNumListRegs (ksArchState s) \<le> max_armKSGICVCPUNumListRegs \<and>
    canonical_address (addrFromKPPtr (armKSGlobalUserVSpace (ksArchState s)))"
 
 definition archMakeObjectT :: "arch_kernel_object_type \<Rightarrow> kernel_object" where

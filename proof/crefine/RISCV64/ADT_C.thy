@@ -57,9 +57,12 @@ definition
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
                   \<acute>reply___unsigned_long :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.replyRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo, \<acute>reply___unsigned_long) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo, \<acute>reply___unsigned_long) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 definition
@@ -83,7 +86,7 @@ lemma Basic_sem_eq:
 
 lemma setTCBContext_C_corres:
   "\<lbrakk> ccontext_relation tc tc'; t' = tcb_ptr_to_ctcb_ptr t \<rbrakk> \<Longrightarrow>
-   corres_underlying rf_sr nf nf' dc (pspace_domain_valid and tcb_at' t) \<top>
+   corres_underlying rf_sr nf nf' dc (tcb_at' t) \<top>
      (threadSet (\<lambda>tcb. tcb \<lparr> tcbArch := atcbContextSet tc (tcbArch tcb)\<rparr>) t) (setTCBContext_C tc' t')"
   apply (simp add: setTCBContext_C_def exec_C_def Basic_sem_eq corres_underlying_def)
   apply clarsimp
@@ -195,13 +198,7 @@ definition
 
 end
 
-(*Restrict our undefined initial state to only use the nondeterministic state*)
-consts
-  Init_C' :: "unit observable \<Rightarrow> cstate global_state set"
-
 context begin interpretation Arch . (*FIXME: arch-split*)
-
-definition "Init_C \<equiv> \<lambda>((tc,s),m,e). Init_C' ((tc, truncate_state s),m,e)"
 
 definition
   user_mem_C :: "globals \<Rightarrow> machine_word \<Rightarrow> word8 option"
@@ -1906,9 +1903,12 @@ definition
    then exec_C \<Gamma> (\<acute>cptr :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.capRegister);;
                   \<acute>msgInfo :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.msgInfoRegister);;
                   \<acute>reply___unsigned_long :== CALL getRegister(\<acute>ksCurThread, scast Kernel_C.replyRegister);;
-                   IF e = SyscallEvent syscall.SysCall
-                   THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
-                   ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo, \<acute>reply___unsigned_long) FI)
+                  TRY
+                    IF e = SyscallEvent syscall.SysCall
+                    THEN CALL fastpath_call(\<acute>cptr, \<acute>msgInfo)
+                    ELSE CALL fastpath_reply_recv(\<acute>cptr, \<acute>msgInfo, \<acute>reply___unsigned_long) FI
+                  \<comment> \<open>Catch termination exceptions raised in the fastpath\<close>
+                  CATCH SKIP END)
    else callKernel_C e"
 
 definition

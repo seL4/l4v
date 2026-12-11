@@ -217,10 +217,8 @@ lemma duplicate_frame_cap_sep:
     apply sep_solve
    apply (fastforce simp: real_object_at_def irq_nodes_def object_at_def object_type_is_object)
   apply (clarsimp simp: valid_slot_region_def valid_region_def)
-  apply (metis (mono_tags, opaque_lifting) add.commute inc_i inc_le nat_less_le olen_add_eqv
-                                           pow_mono_leq_imp_lt si_cnode_size_greater_than_1 unat_1
-                                           unat_less_2_si_cnode_size word_le_less_eq word_not_le
-                                           word_plus_mono_right2)
+  apply (frule less_is_non_zero_p1)
+  apply (simp add: inc_le plus_one_helper2[THEN less_imp_le])
   done
 
 lemma si_caps_at_take_2:
@@ -1223,9 +1221,10 @@ lemma init_vspace_sep:
   apply (clarsimp simp: init_vspace_def cdl_ARCH_AARCH32 init_vspace_aarch32_def sep_conj_assoc)
   apply (wp sep_hoare_fold_mapM_x[OF map_page_directory_wp[simplified sep_wp_simp]], simp+)
      apply (fastforce dest: well_formed_pd_slots simp flip: Ball_set)
-    apply (frule valid_slot_region_less_all)
-    apply (clarsimp simp: make_frame_cap_map_def si_cnode_size_def
-                   split: option.splits)
+    apply (clarsimp simp: make_frame_cap_map_def initial_cap_less_si_cnode_size
+                          seL4_NumInitialCaps_def
+                    split: option.splits)
+    apply (drule valid_slot_region_less_all)
     apply (erule list_all_spec)
     apply (clarsimp dest!: map_of_SomeD set_zip_rightD)
     apply (erule set_rev_mp)
@@ -1236,7 +1235,7 @@ lemma init_vspace_sep:
   apply (rule sep_map_set_sep_foldI)
    apply (clarsimp simp: sep.prod.distrib)+
   apply sep_cancel+
-    (* Split PTs into those which have a parent and those which do not *)
+  (* Split PTs into those which have a parent and those which do not *)
   apply (clarsimp simp: sep_map_set_conj_restrict
                           [where t="\<lambda>pt_id. (\<exists>obj. pd_at obj spec \<and> parent_obj_of obj pt_id spec)"
                              and xs="{obj_id. pt_at obj_id spec}"])

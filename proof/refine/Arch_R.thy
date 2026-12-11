@@ -21,9 +21,6 @@ lemmas [wp] =
   arch_prepare_set_domain_pspace_distinct
   arch_prepare_set_domain_typ_ats
 
-arch_requalify_consts
-  vs_valid_duplicates'
-
 unbundle l4v_word_context
 
 lemmas [datatype_schematic] = cap.sel list.sel(1) list.sel(3)

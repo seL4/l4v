@@ -13,7 +13,6 @@ lemma invs_mdb_cte':
   "invs s \<Longrightarrow> mdb_cte_at (\<lambda>p. \<exists>c. caps_of_state s p = Some c \<and> NullCap \<noteq> c) (cdt s)"
   by (drule invs_mdb) (simp add: valid_mdb_def2)
 
-
 context retype_region_proofs begin interpretation Arch .
 
 lemma vs_refs_no_global_pts_default[simp]:
@@ -28,8 +27,7 @@ lemma vrefs_eq: "state_vrefs s' = state_vrefs s"
   apply (simp add: s'_def state_vrefs_def ps_def orthr split: option.split)
   done
 
-end
-
+end (* retype_region_proofs *)
 
 context retype_region_proofs' begin interpretation Arch .
 
@@ -63,15 +61,15 @@ lemma pas_refined:
   apply simp
   done
 
-end
-
+end (* retype_region_proofs *)
 
 context Arch begin arch_global_naming
 
-named_theorems Retype_AC_assms
+clear_named_theorems Arch_assms (* accumulate assumptions for Retype_AC locale *)
 
-declare retype_region_proofs.vrefs_eq[Retype_AC_assms]
-declare retype_region_proofs'.pas_refined[Retype_AC_assms]
+lemmas [Arch_assms] =
+  retype_region_proofs.vrefs_eq
+  retype_region_proofs'.pas_refined
 
 crunch set_pd
   for integrity_autarch: "integrity aag X st"
@@ -107,25 +105,25 @@ lemma copy_global_mappings_integrity:
    apply wpsimp+
   done
 
-lemma state_vrefs_detype[Retype_AC_assms, dest]:
+lemma state_vrefs_detype[Arch_assms, dest]:
   "x \<in> state_vrefs (detype R s) p \<Longrightarrow> x \<in> state_vrefs s p"
   unfolding state_vrefs_def
   by (clarsimp simp: detype_def split: if_splits)
 
-lemma sata_detype[Retype_AC_assms]:
+lemma sata_detype[Arch_assms]:
   "state_asids_to_policy aag (detype R s) \<subseteq> state_asids_to_policy aag s"
   apply (clarsimp)
   apply (erule state_asids_to_policy_aux.induct)
   apply (auto intro: state_asids_to_policy_aux.intros split: if_split_asm)
   done
 
-lemma word_size_bits_untyped_min_bits[Retype_AC_assms]: "word_size_bits \<le> untyped_min_bits"
+lemma word_size_bits_untyped_min_bits[Arch_assms]: "word_size_bits \<le> untyped_min_bits"
   by (simp add: word_size_bits_def untyped_min_bits_def)
 
-lemma word_size_bits_resetChunkBits[Retype_AC_assms]: "word_size_bits \<le> resetChunkBits"
+lemma word_size_bits_resetChunkBits[Arch_assms]: "word_size_bits \<le> resetChunkBits"
   by (simp add: word_size_bits_def Kernel_Config.resetChunkBits_def)
 
-lemma clas_default_cap[Retype_AC_assms]:
+lemma clas_default_cap[Arch_assms]:
   "tp \<noteq> ArchObject ASIDPoolObj \<Longrightarrow> cap_links_asid_slot aag p (default_cap tp p' sz dev)"
   unfolding cap_links_asid_slot_def
   apply (cases tp, simp_all)
@@ -133,13 +131,13 @@ lemma clas_default_cap[Retype_AC_assms]:
   apply (case_tac aobject_type, simp_all add: arch_default_cap_def)
   done
 
-lemma cli_default_cap[Retype_AC_assms]:
+lemma cli_default_cap[Arch_assms]:
   "tp \<noteq> ArchObject ASIDPoolObj \<Longrightarrow> cap_links_irq aag p (default_cap tp p' sz dev)"
   unfolding cap_links_irq_def
   apply (cases tp, simp_all)
   done
 
-lemma aobj_refs'_default'[Retype_AC_assms]:
+lemma aobj_refs'_default'[Arch_assms]:
   "is_aligned oref (obj_bits_api (ArchObject tp) sz)
    \<Longrightarrow> aobj_ref' (arch_default_cap tp oref sz dev) \<subseteq> ptr_range oref (obj_bits_api (ArchObject tp) sz)"
   by (cases tp; simp add: arch_default_cap_def ptr_range_memI obj_bits_api_def default_arch_object_def)
@@ -153,12 +151,12 @@ lemma pd_shifting_dual':
   done
 
 lemma empty_table_update_from_arm_global_pts:
-  "\<lbrakk>valid_global_objs s; kernel_base >> 20 \<le> y >> 20; y >> 20 \<le> 2 ^ (pd_bits - 2) - 1;
-    is_aligned pd pd_bits; obj_at (empty_table (set (second_level_tables (arch_state s)))) pd s;
-    kheap s (arm_global_pd (arch_state s)) = Some (ArchObj (PageDirectory pda)) \<rbrakk>
-    \<Longrightarrow> (\<forall>pdb. ko_at (ArchObj (PageDirectory pdb)) pd s
-               \<longrightarrow> empty_table (set (second_level_tables (arch_state s)))
-                               (ArchObj (PageDirectory (pdb(ucast (y >> 20) := pda (ucast (y >> 20)))))))"
+  "\<lbrakk> valid_global_objs s; kernel_base >> 20 \<le> y >> 20; y >> 20 \<le> 2 ^ (pd_bits - 2) - 1;
+     is_aligned pd pd_bits; obj_at (empty_table (set (second_level_tables (arch_state s)))) pd s;
+     kheap s (arm_global_pd (arch_state s)) = Some (ArchObj (PageDirectory pda)) \<rbrakk>
+   \<Longrightarrow> (\<forall>pdb. ko_at (ArchObj (PageDirectory pdb)) pd s
+              \<longrightarrow> empty_table (set (second_level_tables (arch_state s)))
+                              (ArchObj (PageDirectory (pdb(ucast (y >> 20) := pda (ucast (y >> 20)))))))"
   by (clarsimp simp: obj_at_def valid_global_objs_def empty_table_def)
 
 lemma copy_global_mappings_pas_refined:
@@ -208,8 +206,8 @@ lemma copy_global_invs_mappings_restricted':
   apply (simp add: insert_absorb)
   done
 
-lemma init_arch_objects_pas_refined[Retype_AC_assms]:
-  "\<lbrace>pas_refined aag and post_retype_invs tp refs and (\<lambda>s. \<forall> x\<in>set refs. x \<notin> global_refs s)
+lemma init_arch_objects_pas_refined[Arch_assms]:
+  "\<lbrace>pas_refined aag and post_retype_invs tp refs and (\<lambda>s. \<forall>x\<in>set refs. x \<notin> global_refs s)
                     and K (\<forall>ref \<in> set refs. is_aligned ref (obj_bits_api tp obj_sz))\<rbrace>
    init_arch_objects tp dev ptr bits obj_sz refs
    \<lbrace>\<lambda>_. pas_refined aag\<rbrace>"
@@ -266,7 +264,7 @@ crunch freeMemory
   for pspace_respects_device_region[wp]: "\<lambda>ms. P (device_state ms)"
   (wp: crunch_wps)
 
-lemma dmo_freeMemory_invs[Retype_AC_assms]:
+lemma dmo_freeMemory_invs[Arch_assms]:
   "do_machine_op (freeMemory ptr bits) \<lbrace>invs\<rbrace>"
   apply (simp add: do_machine_op_def invs_def valid_state_def cur_tcb_def | wp | wpc)+
   apply (clarsimp)
@@ -284,32 +282,32 @@ crunch delete_objects
   for global_refs[wp]: "\<lambda>s. P (global_refs s)"
   (ignore: do_machine_op freeMemory)
 
-lemma init_arch_objects_pas_cur_domain[Retype_AC_assms, wp]:
+lemma init_arch_objects_pas_cur_domain[Arch_assms, wp]:
   "init_arch_objects tp dev ptr n us refs \<lbrace>pas_cur_domain aag\<rbrace>"
   by wp
 
-lemma retype_region_pas_cur_domain[Retype_AC_assms, wp]:
+lemma retype_region_pas_cur_domain[Arch_assms, wp]:
   "retype_region ptr n us tp dev \<lbrace>pas_cur_domain aag\<rbrace>"
   by wp
 
-lemma reset_untyped_cap_pas_cur_domain[Retype_AC_assms, wp]:
+lemma reset_untyped_cap_pas_cur_domain[Arch_assms, wp]:
   "reset_untyped_cap src_slot \<lbrace>pas_cur_domain aag\<rbrace>"
   by wp
 
-lemma arch_post_reset_untyped_integrity[Retype_AC_assms, wp]:
+lemma arch_post_reset_untyped_integrity[Arch_assms, wp]:
   "arch_post_reset_untyped dev sz \<lbrace>integrity aag X st\<rbrace>"
   unfolding arch_post_reset_untyped_def
   by (wpsimp simp: dmo_bind_valid dsb_def invalidate_I_PoU_def isb_def)
 
-lemma arch_data_to_obj_type_not_ASIDPoolObj[Retype_AC_assms, simp]:
+lemma arch_data_to_obj_type_not_ASIDPoolObj[Arch_assms, simp]:
   "arch_data_to_obj_type v \<noteq> Some ASIDPoolObj"
   by (clarsimp simp: arch_data_to_obj_type_def)
 
-lemma data_to_nat_of_nat[Retype_AC_assms, simp]:
+lemma data_to_nat_of_nat[Arch_assms, simp]:
   "of_nat (data_to_nat x) = x"
   by simp
 
-lemma nonzero_data_to_nat_simp[Retype_AC_assms]:
+lemma nonzero_data_to_nat_simp[Arch_assms]:
   "0 < data_to_nat x \<Longrightarrow> 0 < x"
   by (auto dest: word_of_nat_less)
 
@@ -325,7 +323,7 @@ lemma storeWord_integrity_autarch:
   done
 
 (* TODO: proof has mainly been copied from dmo_clearMemory_respects *)
-lemma dmo_freeMemory_respects[Retype_AC_assms]:
+lemma dmo_freeMemory_respects[Arch_assms]:
   "\<lbrace>integrity aag X st and K (is_aligned ptr bits \<and> bits < word_bits \<and> word_size_bits \<le> bits \<and>
                               (\<forall>p \<in> ptr_range ptr bits. is_subject aag p))\<rbrace>
    do_machine_op (freeMemory ptr bits)
@@ -361,7 +359,7 @@ lemma storeWord_respects:
             intro!: trm_write ptr_range_memI ptr_range_add_memI)
   done
 
-lemma dmo_clearMemory_respects'[Retype_AC_assms]:
+lemma dmo_clearMemory_respects'[Arch_assms]:
   "\<lbrace>integrity aag X st and
     K (is_aligned ptr bits \<and> bits < word_bits \<and> word_size_bits \<le> bits \<and>
        (\<forall>p \<in> ptr_range ptr bits. aag_has_auth_to aag Write p))\<rbrace>
@@ -408,7 +406,7 @@ lemma dmo_mapM_x_cleanCacheRange_PoU_integrity:
   "do_machine_op (mapM_x (\<lambda>x. cleanCacheRange_PoU (f x) (g x) (h x)) refs) \<lbrace>integrity aag X st\<rbrace>"
   by (wp dmo_mapM_x_wp_inv)
 
-lemma init_arch_objects_integrity[Retype_AC_assms]:
+lemma init_arch_objects_integrity[Arch_assms]:
   "\<lbrace>integrity aag X st and K (\<forall>x\<in>set refs. is_subject aag x)
                        and K (\<forall>ref \<in> set refs. is_aligned ref (obj_bits_api new_type obj_sz))\<rbrace>
    init_arch_objects new_type dev ptr num_objects obj_sz refs
@@ -420,34 +418,70 @@ lemma init_arch_objects_integrity[Retype_AC_assms]:
               simp: obj_bits_api_def default_arch_object_def pd_bits_def pageBits_def)
   done
 
-lemma integrity_asids_detype[Retype_AC_assms]:
-  assumes refs: "\<forall>r\<in>refs. pasObjectAbs aag r \<in> subjects"
+lemma integrity_asids_detype[Arch_assms]:
+  assumes refs: "\<forall>r\<in>refs. is_subject aag r"
   shows
-    "integrity_asids aag subjects x a (detype refs s) s' =
-     integrity_asids aag subjects x a s s'"
-    "integrity_asids aag subjects x a s (detype refs s') =
-     integrity_asids aag subjects x a s s'"
+    "integrity_asids aag {pasSubject aag} x a (detype refs s) s' =
+     integrity_asids aag {pasSubject aag} x a s s'"
+    "integrity_asids aag {pasSubject aag} x a s (detype refs s') =
+     integrity_asids aag {pasSubject aag} x a s s'"
   by (auto simp: integrity_asids_def detype_def refs opt_map_def)
 
-lemma retype_region_integrity_asids[Retype_AC_assms]:
+lemma retype_region_integrity_asids[Arch_assms]:
   "\<lbrakk> range_cover ptr sz (obj_bits_api typ o_bits) n; typ \<noteq> Untyped;
      \<forall>x\<in>up_aligned_area ptr sz. is_subject aag x; integrity_asids aag {pasSubject aag} x a s st \<rbrakk>
-     \<Longrightarrow> integrity_asids aag {pasSubject aag} x a s
-           (st\<lparr>kheap := \<lambda>a. if a \<in> (\<lambda>x. ptr_add ptr (x * 2 ^ obj_bits_api typ o_bits)) ` {0 ..< n}
-                            then Some (default_object typ dev o_bits d)
-                            else kheap s a\<rparr>)"
+   \<Longrightarrow> integrity_asids aag {pasSubject aag} x a s
+         (st\<lparr>kheap := \<lambda>a. if a \<in> (\<lambda>x. ptr_add ptr (x * 2 ^ obj_bits_api typ o_bits)) ` {0 ..< n}
+                          then Some (default_object typ dev o_bits d)
+                          else kheap s a\<rparr>)"
   by (clarsimp simp: integrity_asids_def opt_map_def)
 
-declare state_hyp_refs_of_detype[Retype_AC_assms]
+(* trivial *)
+lemma integrity_hyp_detype[Arch_assms]:
+  "\<forall>r \<in> R. is_subject aag r
+   \<Longrightarrow> integrity_hyp aag {pasSubject aag} p (detype R s) st = integrity_hyp aag {pasSubject aag} p s st"
+  "\<forall>r \<in> R. is_subject aag r
+   \<Longrightarrow> integrity_hyp aag {pasSubject aag} p s (detype R st) = integrity_hyp aag {pasSubject aag} p s st"
+  by auto
 
-end
+(* trivial *)
+lemma integrity_fpu_detype[Arch_assms]:
+  "\<forall>r \<in> R. is_subject aag r
+   \<Longrightarrow> integrity_fpu aag {pasSubject aag} p (detype R s) st = integrity_fpu aag {pasSubject aag} p s st"
+  "\<forall>r \<in> R. is_subject aag r
+   \<Longrightarrow> integrity_fpu aag {pasSubject aag} p s (detype R st) = integrity_fpu aag {pasSubject aag} p s st"
+  by auto
 
-global_interpretation Retype_AC_1?: Retype_AC_1
+(* trivial *)
+lemma retype_region_integrity_hyp[Arch_assms]:
+  "\<lbrakk> range_cover ptr sz (obj_bits_api typ o_bits) n; typ \<noteq> Untyped; kheap s = kheap st;
+     \<forall>x\<in>up_aligned_area ptr sz. is_subject aag x; integrity_hyp aag {pasSubject aag} p s st \<rbrakk>
+   \<Longrightarrow> integrity_hyp aag {pasSubject aag} p s
+         (st\<lparr>kheap := \<lambda>a. if a \<in> (\<lambda>x. ptr_add ptr (x * 2 ^ obj_bits_api typ o_bits)) ` {0 ..< n}
+                          then Some (default_object typ dev o_bits d)
+                          else kheap s a\<rparr>)"
+  by auto
+
+(* trivial *)
+lemma retype_region_integrity_fpu[Arch_assms]:
+  "\<lbrakk> range_cover ptr sz (obj_bits_api typ o_bits) n; typ \<noteq> Untyped; kheap s = kheap st;
+     \<forall>x\<in>up_aligned_area ptr sz. is_subject aag x; integrity_fpu aag {pasSubject aag} p s st \<rbrakk>
+   \<Longrightarrow> integrity_fpu aag {pasSubject aag} p s
+         (st\<lparr>kheap := \<lambda>a. if a \<in> (\<lambda>x. ptr_add ptr (x * 2 ^ obj_bits_api typ o_bits)) ` {0 ..< n}
+                          then Some (default_object typ dev o_bits d)
+                          else kheap s a\<rparr>)"
+  by auto
+
+declare state_hyp_refs_of_detype[Arch_assms]
+
+lemmas Retype_AC_assms = Arch_assms (* extract accumulated assumptions *)
+
+end (* Arch *)
+
+global_interpretation Retype_AC?: Retype_AC
 proof goal_cases
-  interpret Arch .
   case 1 show ?case
-    by (unfold_locales; (fact Retype_AC_assms | solves \<open>rule integrity_arch_triv\<close>
-                                              | solves \<open>wp only: Retype_AC_assms; simp\<close>)?)
+    by (unfold_locales; (fact ARM.Retype_AC_assms)?)
 qed
 
 end

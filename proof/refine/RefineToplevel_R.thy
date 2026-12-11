@@ -11,6 +11,5 @@ theory RefineToplevel_R
 imports
   ArchEmptyFail_H
   RAB_FN
-  ArchInit_R
 begin
 end

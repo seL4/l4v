@@ -129,16 +129,17 @@ definition kernel_elf_base :: "vspace_ref" where
   "kernel_elf_base \<equiv> Platform.AARCH64.kernelELFBase"
 
 text \<open>
-  Currently an arbitrary aligned address for the idle thread.
-  Only has to exist, does not have to match up with the concrete value in C.\<close>
+  Currently an arbitrary aligned address for the idle thread in the kernel ELF window.
+  Only has to exist, does not have to match up with the concrete value in C.
+\<close>
 definition idle_thread_ptr :: vspace_ref where
-  "idle_thread_ptr = pptr_base + 0x1000"
+  "idle_thread_ptr = kernel_elf_base + 0x1000"
 
 text \<open>
   Currently an arbitrary aligned address for the idle scheduling context.
   Only has to exist, does not have to match up with the concrete value in C.\<close>
 definition idle_sc_ptr :: vspace_ref where
-  "idle_sc_ptr = pptr_base + 0x3000"
+  "idle_sc_ptr = kernel_elf_base + 0x3000"
 
 (* FIXME: nat_to_cref is not arch specific *)
 definition nat_to_cref :: "nat \<Rightarrow> nat \<Rightarrow> cap_ref" where

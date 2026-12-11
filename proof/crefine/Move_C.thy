@@ -823,10 +823,6 @@ lemma st_tcb_at'_opeq_simp:
     = st_tcb_at' (\<lambda>st. st = Structures_H.thread_state.Running) (ksCurThread s) s"
   by (fastforce simp add: st_tcb_at'_def obj_at'_def)
 
-lemma invs'_pspace_domain_valid:
-  "invs' s \<Longrightarrow> pspace_domain_valid s"
-  by (simp add: invs'_def)
-
 lemma magnitudeCheck_assert2:
   "\<lbrakk> is_aligned x n; (1 :: machine_word) < 2 ^ n; ksPSpace s x = Some v \<rbrakk> \<Longrightarrow>
    magnitudeCheck x (snd (lookupAround2 x (ksPSpace (s :: kernel_state)))) n

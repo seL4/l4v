@@ -26,83 +26,100 @@ lemma kernel_mappings_slots_eq:
   apply simp
   done
 
-lemma valid_global_pml4_mappingsE:
-  "\<lbrakk>valid_global_vspace_mappings s;
-    \<And>pd. \<lbrakk>kheap s (x64_global_pml4 (arch_state s)) =
-             Some (ArchObj (PageMapL4 pd));
-           \<forall>x. valid_pml4_kernel_mappings (x64_kernel_vspace (arch_state s)) s
-                 (ArchObj (PageMapL4 pd))\<rbrakk> \<Longrightarrow> R\<rbrakk> \<Longrightarrow> R"
-  apply (clarsimp simp add: valid_global_vspace_mappings_def obj_at_def)
-  apply (case_tac ko, simp_all add: valid_pml4_kernel_mappings_def
-                             split: arch_kernel_obj.splits)
-  done
-
 lemma ucast_ucast_mask9: "(ucast (x && mask 9) :: 9 word) = ucast x"
   by (rule ucast_mask_drop, simp)
 
-(* NOTE: we could probably add "is_aligned b (pageBitsForSize sz)"
-         if we assumed "valid_global_objs s", additionally. *)
-(* FIXME x64: please god some automation *)
+lemma get_arch_obj_Some_eq:
+  "(get_arch_obj ko_opt = Some ao) = (ko_opt = Some (ArchObj ao))"
+  by (simp add: get_arch_obj_def split: option.splits kernel_object.splits)
+
+lemma global_table_refs_kheapD:
+  "\<lbrakk> r \<in> global_table_refs (arch_state s) tables; kheap s r = Some ko;
+     pspace_in_kernel_window s; pspace_aligned s \<rbrakk>
+   \<Longrightarrow> r \<in> set tables"
+  apply (frule (1) pspace_alignedD)
+  apply (drule is_aligned_no_overflow)
+  apply (fastforce simp: global_table_refs_def pspace_in_kernel_window_def)
+  done
+
+lemma valid_global_objs_ptD:
+  "\<lbrakk> valid_global_objs s; p \<in> set (x64_global_pts (arch_state s));
+     kheap s p = Some (ArchObj (PageTable pt)); pt x = pte \<rbrakk>
+   \<Longrightarrow> kernel_only_pte pte"
+  unfolding valid_global_objs_def
+  by (fastforce simp: obj_at_def)
+
+lemma valid_global_objs_pdD:
+  "\<lbrakk> valid_global_objs s; p \<in> set (x64_global_pds (arch_state s));
+     kheap s p = Some (ArchObj (PageDirectory pd)); pd x = pde \<rbrakk>
+   \<Longrightarrow> kernel_only_pde pde \<and>
+       (\<forall>r. pde_ref pde = Some r \<longrightarrow>
+            r \<in> global_table_refs (arch_state s) (x64_global_pts (arch_state s)))"
+  unfolding valid_global_objs_def
+  by (fastforce simp: obj_at_def)
+
+lemma valid_global_objs_pdptD:
+  "\<lbrakk> valid_global_objs s; p \<in> set (second_level_tables (arch_state s));
+     kheap s p = Some (ArchObj (PDPointerTable pdpt)); pdpt x = pdpte \<rbrakk>
+   \<Longrightarrow> kernel_only_pdpte pdpte \<and>
+       (\<forall>r. pdpte_ref pdpte = Some r \<longrightarrow>
+            r \<in> global_table_refs (arch_state s) (x64_global_pds (arch_state s)))"
+  unfolding valid_global_objs_def
+  by (fastforce simp: obj_at_def)
+
+lemma get_pt_info_global:
+  "\<lbrakk> get_pt_info (\<lambda>obj. get_arch_obj (kheap s obj)) pt_ref p = Some (b, a, attr, r);
+     pt_ref \<in> global_table_refs (arch_state s) (x64_global_pts (arch_state s));
+     valid_global_objs s; pspace_in_kernel_window s; pspace_aligned s \<rbrakk>
+   \<Longrightarrow> (\<exists>sz. pageBitsForSize sz = a) \<and> r = {}"
+  apply (clarsimp simp: get_pt_info_def get_pt_entry_def get_arch_obj_Some_eq
+                 split: option.splits arch_kernel_obj.splits pte.splits)
+  apply (frule (3) global_table_refs_kheapD)
+  apply (fastforce dest: valid_global_objs_ptD intro: exI[of _ X64SmallPage])
+  done
+
+lemma get_pd_info_global:
+  "\<lbrakk> get_pd_info (\<lambda>obj. get_arch_obj (kheap s obj)) pd_ref p = Some (b, a, attr, r);
+     pd_ref \<in> global_table_refs (arch_state s) (x64_global_pds (arch_state s));
+     valid_global_objs s; pspace_in_kernel_window s; pspace_aligned s \<rbrakk>
+   \<Longrightarrow> (\<exists>sz. pageBitsForSize sz = a) \<and> r = {}"
+  apply (clarsimp simp: get_pd_info_def get_pd_entry_def get_arch_obj_Some_eq
+                 split: option.splits arch_kernel_obj.splits pde.splits)
+   apply (frule (3) global_table_refs_kheapD)
+   apply (frule (3) valid_global_objs_pdD)
+   apply (clarsimp simp: pde_ref_def)
+   apply (erule (4) get_pt_info_global)
+  apply (frule (3) global_table_refs_kheapD)
+  apply (fastforce dest: valid_global_objs_pdD intro: exI[of _ X64LargePage])
+  done
+
+lemma get_pdpt_info_global:
+  "\<lbrakk> get_pdpt_info (\<lambda>obj. get_arch_obj (kheap s obj)) pdpt_ref p = Some (b, a, attr, r);
+     pdpt_ref \<in> global_table_refs (arch_state s) (second_level_tables (arch_state s));
+     valid_global_objs s; pspace_in_kernel_window s; pspace_aligned s \<rbrakk>
+   \<Longrightarrow> (\<exists>sz. pageBitsForSize sz = a) \<and> r = {}"
+  apply (clarsimp simp: get_pdpt_info_def get_pdpt_entry_def get_arch_obj_Some_eq
+                 split: option.splits arch_kernel_obj.splits pdpte.splits)
+   apply (frule (3) global_table_refs_kheapD)
+   apply (frule (3) valid_global_objs_pdptD)
+   apply (clarsimp simp: pdpte_ref_def)
+   apply (erule (4) get_pd_info_global)
+  apply (frule (3) global_table_refs_kheapD)
+  apply (fastforce dest: valid_global_objs_pdptD intro: exI[of _ X64HugePage])
+  done
+
 lemma some_get_page_info_kmapsD:
   "\<lbrakk>get_page_info (\<lambda>obj. get_arch_obj (kheap s obj)) pd_ref p = Some (b, a, attr, r);
-    p \<in> kernel_mappings; canonical_address p; valid_global_vspace_mappings s; equal_kernel_mappings s\<rbrakk>
+    p \<in> kernel_mappings; canonical_address p; valid_global_objs s; valid_arch_state s;
+    pspace_in_kernel_window s; pspace_aligned s; equal_kernel_mappings s\<rbrakk>
    \<Longrightarrow> (\<exists>sz. pageBitsForSize sz = a) \<and> r = {}"
-   apply (clarsimp simp: get_pdpt_info_def get_pml4_entry_def get_arch_obj_def
-                         kernel_mappings_slots_eq get_page_info_def get_pdpt_entry_def get_pd_info_def
-                         get_pd_entry_def get_pt_info_def get_pt_entry_def
-                  split: option.splits Structures_A.kernel_object.splits
-                         arch_kernel_obj.splits)
-   apply (erule valid_global_pml4_mappingsE)
-   apply (clarsimp simp: equal_kernel_mappings_def obj_at_def)
-   apply (drule_tac x=pd_ref in spec,
-          drule_tac x="x64_global_pml4 (arch_state s)" in spec, simp)
-   apply (drule bspec, assumption)
-   apply (clarsimp simp: valid_pml4_kernel_mappings_def pml4e_mapping_bits_def)
-   apply (drule_tac x="ucast (p >> pml4_shift_bits)" in spec)
-   apply (clarsimp simp: get_page_info_def get_pml4_entry_def get_arch_obj_def
-                         get_pdpt_info_def get_pdpt_entry_def get_pd_info_def get_pd_entry_def
-                         get_pt_info_def get_pt_entry_def bit_simps
-                         kernel_mappings_slots_eq
-                  split: option.splits Structures_A.kernel_object.splits
-                         arch_kernel_obj.splits
-                         pml4e.splits pdpte.splits pde.splits pte.splits)
-      apply (rule conjI, rule_tac x=X64SmallPage in exI, simp add: bit_simps)
-      apply (simp add: valid_pml4e_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 30))" in spec)
-      apply (clarsimp simp: valid_pdpte_kernel_mappings_def)
-      apply (simp add: valid_pd_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 21))" in spec)
-      apply (clarsimp simp: valid_pde_kernel_mappings_def)
-      apply (simp add: valid_pt_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 12))" in spec)
-      apply (clarsimp simp: valid_pte_kernel_mappings_def)
-      apply (rule conjI, rule_tac x=X64LargePage in exI, simp add: bit_simps)
-      apply (simp add: valid_pml4e_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 30))" in spec)
-      apply (clarsimp simp: valid_pdpte_kernel_mappings_def)
-      apply (simp add: valid_pd_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 21))" in spec)
-      apply (clarsimp simp: valid_pde_kernel_mappings_def)
-      apply (simp add: valid_pt_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (rule conjI, rule_tac x=X64HugePage in exI, simp add: bit_simps)
-      apply (simp add: valid_pml4e_kernel_mappings_def obj_at_def ucast_ucast_mask9
-                       valid_pdpt_kernel_mappings_def bit_simps pml4e_mapping_bits_def
-                 split: pml4e.splits)
-      apply (drule_tac x="ucast ((p >> 30))" in spec)
-      apply (clarsimp simp: valid_pdpte_kernel_mappings_def)
-   done
+  apply (clarsimp simp: get_page_info_def get_pml4_entry_def get_arch_obj_Some_eq
+                        kernel_mappings_slots_eq bit_simps ucast_ucast_mask9
+                 split: option.splits arch_kernel_obj.splits pml4e.splits)
+  apply (frule (4) kernel_mapping_slots_empty_pml4eI)
+  apply (clarsimp simp: pml4e_ref_def)
+  apply (erule (4) get_pdpt_info_global)
+  done
 
 lemma get_page_info_gpd_kmaps:
   "\<lbrakk>valid_global_objs s; valid_arch_state s; canonical_address p;
@@ -112,8 +129,8 @@ lemma get_page_info_gpd_kmaps:
   apply (clarsimp simp: valid_global_objs_def valid_arch_state_def
                         obj_at_def valid_ao_at_def
                         empty_table_def kernel_mappings_slots_eq)
-  apply (drule_tac x="ucast (p >> pml4_shift_bits)" in spec; clarsimp)
   apply (rule ccontr)
+  apply (drule_tac x="ucast (p >> pml4_shift_bits)" in spec)
   apply (clarsimp simp: get_page_info_def get_pml4_entry_def get_arch_obj_def
                         bit_simps ucast_ucast_mask9
                  split: option.splits pml4e.splits arch_kernel_obj.splits)
@@ -189,7 +206,7 @@ lemma ptable_rights_imp_frame[Arch_assms]:
                         in_user_frame_def in_device_frame_def
                  split: option.splits)
   apply (case_tac "x \<in> kernel_mappings")
-   apply (frule (2) some_get_page_info_kmapsD; fastforce simp: valid_state_def)
+   apply (frule (2) some_get_page_info_kmapsD; fastforce simp: valid_state_def valid_pspace_def)
   apply (frule some_get_page_info_umapsD)
         apply (rule get_vspace_of_thread_reachable)
         apply clarsimp

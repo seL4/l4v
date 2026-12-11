@@ -25,7 +25,12 @@ lemma [simp]: "is_aligned (0x2000 :: word32) 9" by (simp add: is_aligned_def)
 
 lemmas ptr_defs = init_tcb_ptr_def idle_thread_ptr_def init_irq_node_ptr_def
                   init_globals_frame_def us_global_pd_ptr_def
-lemmas state_defs = init_A_st_def init_kheap_def init_arch_state_def ptr_defs
+lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def ptr_defs
+
+lemma is_aligned_init_irq_node_ptr:
+  "is_aligned init_irq_node_ptr (cte_level_bits + LENGTH(irq_len))"
+  by (simp add: is_aligned_def init_irq_node_ptr_def kernel_base_def pptrBase_def
+                cte_level_bits_def)
 
 lemma [simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
 
@@ -236,7 +241,7 @@ declare ptrFormPAddr_addFromPPtr[simp]
 lemma pspace_respects_device_region_init[simp]:
   "pspace_respects_device_region init_A_st"
    apply (clarsimp simp: pspace_respects_device_region_def init_A_st_def init_machine_state_def
-                         device_mem_def in_device_frame_def obj_at_def init_kheap_def a_type_def)
+                         device_mem_def in_device_frame_def obj_at_def init_kheap_defs a_type_def)
    apply (rule ext)
    apply clarsimp
    done
@@ -250,6 +255,13 @@ lemma cap_refs_respects_device_region_init[simp]:
    apply (clarsimp simp: cte_wp_at_caps_of_state cap_range_respects_device_region_def)
    done
 
+(* interface lemma *)
+lemma ct_idle_init_A_st:
+  "ct_idle init_A_st"
+  unfolding init_A_st_def ct_in_state_def
+  by (clarsimp simp: pred_tcb_at_def obj_at_def state_defs)
+
+(* interface lemma *)
 lemma invs_A:
   "invs init_A_st"
   apply (simp add: invs_def)
@@ -292,7 +304,7 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs
                          init_arch_tcb_def valid_arch_idle_def)
@@ -375,6 +387,22 @@ lemma invs_A:
    apply (rule in_kernel_base|simp)+
   apply (simp add: cap_refs_in_kernel_window_def caps_of_state_init_A_st_Null
                    valid_refs_def[unfolded cte_wp_at_caps_of_state])
+  done
+
+
+(* Lemmas used in Refine *)
+
+lemma init_arch_kheap_ArchObj:
+  "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
+  by (auto simp: init_arch_kheap_def split: if_split_asm)
+
+lemma init_kheap_0:
+  "init_kheap 0 = None"
+  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def us_global_pd_ptr_def kernel_base_def
+                        pptrBase_def)
+  apply (rename_tac irq)
+  apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
+  apply (simp add: init_irq_node_ptr_def kernel_base_def pptrBase_def)
   done
 
 end

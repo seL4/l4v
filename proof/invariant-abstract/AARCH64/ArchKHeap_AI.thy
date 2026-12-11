@@ -197,6 +197,10 @@ lemma vspace_obj_pred_fI:
 
 lemmas [intro!] = vspace_obj_pred_fI[where f=All] vspace_obj_pred_fI[where f=Ex]
 
+lemma dom_kheap_typ:
+  "(dom (kheap s) \<inter> S \<subseteq> T) = (\<forall>p ko. kheap s p = Some ko \<longrightarrow> p \<in> S \<longrightarrow> p \<in> T)"
+  by auto
+
 lemma kheap_typ_only:
   "(\<forall>p ko. kheap s p = Some ko \<longrightarrow> P p (a_type ko)) = (\<forall>p T. typ_at T p s \<longrightarrow> P p T)"
   by (auto simp: obj_at_def)
@@ -204,18 +208,22 @@ lemma kheap_typ_only:
 lemma pspace_in_kernel_window_atyp_lift_strong:
   assumes "\<And>P p T. f \<lbrace>\<lambda>s. P (typ_at T p s) \<rbrace>"
   assumes "\<And>P. f \<lbrace>\<lambda>s. P (arm_kernel_vspace (arch_state s))\<rbrace>"
-  shows      "\<lbrace>\<lambda>s. pspace_in_kernel_window s\<rbrace> f \<lbrace>\<lambda>rv s. pspace_in_kernel_window s\<rbrace>"
-  unfolding pspace_in_kernel_window_def obj_bits_T
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (global_refs s)\<rbrace>"
+  shows "f \<lbrace>pspace_in_kernel_window\<rbrace>"
+  unfolding pspace_in_kernel_window_def obj_bits_T dom_kheap_typ
   apply (rule hoare_lift_Pf[where f="\<lambda>s. arm_kernel_vspace (arch_state s)"])
-   apply (subst kheap_typ_only)+
-   apply (wpsimp wp: hoare_vcg_all_lift wp: assms)+
+   apply (rule hoare_lift_Pf[where f=global_refs])
+    apply (subst kheap_typ_only)+
+    apply (wpsimp wp: hoare_vcg_all_lift wp: assms)+
   done
 
 lemma pspace_in_kernel_window_atyp_lift:
   assumes "\<And>P p T. \<lbrace>\<lambda>s. P (typ_at T p s)\<rbrace> f \<lbrace>\<lambda>rv s. P (typ_at T p s)\<rbrace>"
   assumes "\<And>P. \<lbrace>\<lambda>s. P (arch_state s)\<rbrace> f \<lbrace>\<lambda>r s. P (arch_state s)\<rbrace>"
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (idle_thread s)\<rbrace>"
+  assumes "\<And>P. f \<lbrace>\<lambda>s. P (interrupt_irq_node s)\<rbrace>"
   shows "\<lbrace>\<lambda>s. pspace_in_kernel_window s\<rbrace> f \<lbrace>\<lambda>rv s. pspace_in_kernel_window s\<rbrace>"
-  by (rule pspace_in_kernel_window_atyp_lift_strong[OF assms])
+  by (rule pspace_in_kernel_window_atyp_lift_strong; wpsimp wp: assms global_refs_lift)
 
 lemma cap_refs_in_kernel_window_arch_update[simp]:
   "arm_kernel_vspace (f (arch_state s)) = arm_kernel_vspace (arch_state s)

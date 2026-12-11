@@ -1646,7 +1646,7 @@ lemma virq_virq_pending_set_virqEOIIRQEN_spec':
 lemma gic_vcpu_num_list_regs_cross_over:
   "\<lbrakk> of_nat (armKSGICVCPUNumListRegs (ksArchState s)) = gic_vcpu_num_list_regs_' t;
      valid_arch_state' s \<rbrakk>
-   \<Longrightarrow> gic_vcpu_num_list_regs_' t \<le> 0x3F"
+   \<Longrightarrow> gic_vcpu_num_list_regs_' t \<le> of_nat max_armKSGICVCPUNumListRegs"
   apply (drule sym, simp)
   apply (clarsimp simp: valid_arch_state'_def max_armKSGICVCPUNumListRegs_def)
   apply (clarsimp simp: word_le_nat_alt unat_of_nat)
@@ -1663,7 +1663,7 @@ lemma virqSetEOIIRQEN_id:
   done
 
 lemma vgicUpdateLR_ccorres_armHSCurVCPU:
-  "\<lbrakk> v' = v ; n' = n ; n \<le> 63 \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> v' = v ; n' = n ; n < max_armKSGICVCPUNumListRegs \<rbrakk> \<Longrightarrow>
    ccorres dc xfdc
        (\<lambda>s. (\<exists>active. armHSCurVCPU (ksArchState s) = Some (vcpuptr,active) \<and>
                       vcpu_at' vcpuptr s))
@@ -1703,7 +1703,7 @@ lemma vgicUpdateLR_ccorres_armHSCurVCPU:
       apply (erule (1) cmap_relation_updI
              ; clarsimp simp: cvcpu_relation_regs_def cvgic_relation_def cvcpu_vppi_masked_relation_def
              ; (rule refl)?)
-      apply (fastforce simp: virq_to_H_def split: if_split)
+      apply (fastforce simp: virq_to_H_def max_armKSGICVCPUNumListRegs_def split: if_split)
      apply (clarsimp simp add: objBits_simps archObjSize_def machine_bits_defs)+
   apply (clarsimp dest!: rf_sr_ksArchState_armHSCurVCPU simp: cur_vcpu_relation_def split: option.splits)
   done
@@ -1741,24 +1741,24 @@ proof -
   have eisr_calc_signed_limits:
     "eisr0 = 0 \<longrightarrow> eisr1 \<noteq> 0
      \<Longrightarrow> (0 :: int_sword) <=s of_nat (eisr_calc eisr0 eisr1)
-        \<and> of_nat (eisr_calc eisr0 eisr1) <s (0x40 :: int_sword)"
+        \<and> of_nat (eisr_calc eisr0 eisr1) <s (of_nat max_armKSGICVCPUNumListRegs :: int_sword)"
     for eisr0 :: machine_word and eisr1
     using word_ctz_le[where w=eisr0] word_ctz_less[where w=eisr1]
-    apply (clarsimp simp: word_sless_alt word_sle_def)
+    apply (clarsimp simp: word_sless_alt word_sle_def max_armKSGICVCPUNumListRegs_def)
     apply (rule conjI) (* 0 \<le> *)
      apply (subst sint_of_nat_ge_zero; simp)
      apply (clarsimp simp: sint_of_nat_ge_zero eisr_calc_def split: if_splits)
-    (* \<le> 64 *)
+    (* \<le> max_armKSGICVCPUNumListRegs *)
     apply (subst int_eq_sint)
      apply (clarsimp simp: sint_of_nat_ge_zero eisr_calc_def split: if_splits)+
     done
 
   have eisr_calc_le:
     "eisr0 = 0 \<longrightarrow> eisr1 \<noteq> 0
-     \<Longrightarrow> eisr_calc eisr0 eisr1 \<le> 63"
+     \<Longrightarrow> eisr_calc eisr0 eisr1 < max_armKSGICVCPUNumListRegs"
     for eisr0 :: machine_word and eisr1
     using word_ctz_le[where w=eisr0]  word_ctz_less[where w=eisr1]
-    by (clarsimp simp: eisr_calc_def split: if_splits)
+    by (clarsimp simp: eisr_calc_def max_armKSGICVCPUNumListRegs_def split: if_splits)
 
   have of_nat_word_ctz_0x21helper:
     "0x21 + word_of_nat (word_ctz w) \<noteq> (0 :: int_sword)" for w :: machine_word
@@ -1817,7 +1817,7 @@ proof -
           apply (simp add: if_to_top_of_bind)
           apply (rule_tac C'="{s. eisr0 = 0 \<and> eisr1 = 0
                                    \<or> num_list_regs \<le> eisr_calc eisr0 eisr1}"
-                     and Q="\<lambda>s. num_list_regs \<le> 63"
+                     and Q="\<lambda>s. num_list_regs \<le> max_armKSGICVCPUNumListRegs"
                      and Q'="{s. gic_vcpu_num_list_regs_' (globals s) = of_nat num_list_regs}"
                      in ccorres_rewrite_cond_sr_Seq)
            apply clarsimp
@@ -1825,7 +1825,8 @@ proof -
       using word_ctz_not_minus_1[where w=eisr1] word_ctz_not_minus_1[where w=eisr0]
       by (clarsimp split: if_splits simp: eisr_calc_def word_le_nat_alt unat_of_nat_eq
                                           unat_of_nat_ctz_mw of_nat_eq_signed_scast
-                                          of_nat_word_ctz_0x21helper unat_of_nat_ctz_plus_32)
+                                          of_nat_word_ctz_0x21helper unat_of_nat_ctz_plus_32
+                                          max_armKSGICVCPUNumListRegs_def)
 
           apply (rule ccorres_Cond_rhs_Seq)
 
@@ -1981,7 +1982,7 @@ proof -
        apply (rule_tac Q'="\<lambda>_ s. ?PRE s \<and> armHSCurVCPU (ksArchState s) = Some (vcpuPtr, active)" in hoare_post_imp)
         apply clarsimp
         apply (clarsimp simp: invs'_HScurVCPU_vcpu_at' valid_arch_state'_def max_armKSGICVCPUNumListRegs_def dest!: invs_arch_state')
-        apply (erule eisr_calc_signed_limits)
+        apply (erule eisr_calc_signed_limits[unfolded max_armKSGICVCPUNumListRegs_def of_nat_numeral])
        apply clarsimp
        apply wpsimp
       apply wpsimp
