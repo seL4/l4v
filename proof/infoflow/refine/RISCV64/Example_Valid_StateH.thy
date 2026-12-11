@@ -132,9 +132,10 @@ definition global_pteH' :: "pt_index \<Rightarrow> pte" where
   "global_pteH' idx \<equiv>
      if idx = 0x100
      then PagePTE ((ucast (idx && mask (ptTranslationBits - 1)) << ptTranslationBits * size max_pt_level))
-                  False False False VMKernelOnly
+                  False False True VMKernelOnly
      else if idx = elf_index
-     then PagePTE (ucast ((kernelELFPAddrBase && ~~mask toplevel_bits) >> pageBits)) False False False VMKernelOnly
+     then PagePTE (ucast ((kernelELFPAddrBase && ~~mask toplevel_bits) >> pageBits))
+                  False False True VMKernelOnly
      else InvalidPTE"
 
 definition global_pteH where
@@ -3161,6 +3162,7 @@ lemma s0H_capRange_kernel_data_refs:
   by (simp_all add: kernel_data_refs_disj_init_user_obj_range' init_user_obj_range'_def
                     init_global_refs'_def capRange_def objBits_simps' mask_def bit_simps
                     asid_low_bits_def kernel_window_bits_def s0_ptr_defs idle_thread_ptr_def
+                    riscv_global_level1_pt_ptr_def
                     Diff_eq disjoint_eq_subset_Compl[symmetric]
                     atLeastAtMost_subseteq_atLeastLessThan_iff)
 

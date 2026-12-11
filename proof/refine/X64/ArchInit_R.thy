@@ -13,18 +13,46 @@ section \<open>Kernel data\<close>
 
 context Arch begin arch_global_naming
 
-(* Global objects the formalisation cares about *)
+(* The table of allocated IO ports is a global object in C that has no object in ksPSpace.
+   It is at a fixed address here so that it can be part of the kernel data region of the
+   example state. *)
+definition init_ioport_table_ptr :: obj_ref where
+  "init_ioport_table_ptr = kernel_base + 0x8000"
+
+(* Size of the IO port table. 2^16 bits, with 8=2^3 bits per entry. *)
+definition init_ioport_table_bits :: nat where
+  "init_ioport_table_bits \<equiv> 16 - 3"
+
+(* Memory of the global objects the formalisation cares about *)
 definition init_global_refs' :: "obj_ref set" where
   "init_global_refs' \<equiv>
      mask_range idle_thread_ptr tcbBlockSizeBits \<union>
      mask_range init_global_pml4 pml4Bits \<union>
      mask_range init_global_pdpt pdptBits \<union> mask_range init_global_pd pdBits \<union>
-     mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
+     mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits) \<union>
+     mask_range init_ioport_table_ptr init_ioport_table_bits"
+
+(* Memory for the global variables of the C kernel. These have no counterpart in the design spec.
+   The region is outside the range for user objects below. *)
+definition init_kernel_globals_ptr :: obj_ref where
+  "init_kernel_globals_ptr = pptr_base + 0x100000000"
+
+definition init_kernel_globals_bits :: nat where
+  "init_kernel_globals_bits \<equiv> 30"
 
 (* Example init state range of memory for user objects. Must not include the global objects. *)
 definition init_user_obj_range' :: "obj_ref set" where
   "init_user_obj_range' \<equiv>
      {pptr_base ..< pptr_base + (1 << pdpt_shift_bits)} - init_global_refs'"
+
+lemma init_kernel_globals_user_obj_range':
+  "mask_range init_kernel_globals_ptr init_kernel_globals_bits \<inter> init_user_obj_range' = {}"
+  apply (clarsimp simp: init_user_obj_range'_def init_kernel_globals_ptr_def
+                        init_kernel_globals_bits_def pptr_base_def pptrBase_def pdpt_shift_bits_def
+                        bit_simps
+                        mask_def disjoint_iff)
+  apply unat_arith
+  done
 
 end (* Arch *)
 
@@ -38,7 +66,13 @@ specification (X64.kernel_data_refs)
     "X64.init_global_refs' \<subseteq> X64.kernel_data_refs"
   kernel_data_refs_init_user_obj_range':
     "X64.kernel_data_refs \<inter> X64.init_user_obj_range' = {}"
-  by (rule exI[of _ "X64.init_global_refs'"])
+  init_kernel_globals_kernel_data_refs:
+    "mask_range X64.init_kernel_globals_ptr X64.init_kernel_globals_bits
+     \<subseteq> X64.kernel_data_refs"
+  using X64.init_kernel_globals_user_obj_range'
+  by (intro exI[of _ "X64.init_global_refs' \<union>
+                      mask_range X64.init_kernel_globals_ptr
+                                 X64.init_kernel_globals_bits"])
      (auto simp: X64.init_user_obj_range'_def)
 
 end_qualify
@@ -349,7 +383,7 @@ lemma init_arch_state_H_simps[simp]:
 lemma init_valid_ioapic:
   "valid_ioapic_2 (x64_num_ioapics init_arch_state) (x64_ioapic_nirqs init_arch_state)"
   using maxNumIOAPIC_not_zero
-  by (auto simp: valid_ioapic_def init_arch_state_def ioapicIRQLines_def)
+  by (auto simp: valid_ioapic_def init_arch_state_def ioapicIRQLines_def word_gt_0)
 
 lemma init_valid_arch_state'[Arch_assms]:
   "valid_arch_state' init_H_st"

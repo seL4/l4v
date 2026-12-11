@@ -50,6 +50,11 @@ definition
   init_global_pd :: word32 where
   "init_global_pd = init_objs_base + 0x60000"
 
+(* A global page table (second level). Necessary for correspondence to a C state in the end.
+   It only has to exist, it does not need to be linked into the global page directory. *)
+definition init_global_pt :: word32 where
+  "init_global_pt = init_objs_base + 0x6000"
+
 definition
   "init_arch_state \<equiv> \<lparr>
     arm_asid_table = Map.empty,
@@ -57,7 +62,7 @@ definition
     arm_next_asid = hw_asid_min,
     arm_asid_map = Map.empty,
     arm_global_pd = init_global_pd,
-    arm_global_pts = [],
+    arm_global_pts = [init_global_pt],
     arm_kernel_vspace = \<lambda>ref.
       if ref \<in> {init_objs_base .. init_objs_base + mask 20}
       then ArmVSpaceKernelWindow
@@ -73,7 +78,8 @@ definition
 definition init_arch_kheap :: kheap where
   "init_arch_kheap \<equiv>
      [init_globals_frame \<mapsto> ArchObj (DataPage False ARMSmallPage),
-      init_global_pd \<mapsto> ArchObj (PageDirectory global_pd)]"
+      init_global_pd \<mapsto> ArchObj (PageDirectory global_pd),
+      init_global_pt \<mapsto> ArchObj (PageTable (\<lambda>_. InvalidPTE))]"
 
 end
 

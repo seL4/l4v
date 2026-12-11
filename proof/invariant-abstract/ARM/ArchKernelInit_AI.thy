@@ -24,7 +24,7 @@ lemma [simp]: "is_aligned (0x1000 :: word32) 9" by (simp add: is_aligned_def)
 lemma [simp]: "is_aligned (0x2000 :: word32) 9" by (simp add: is_aligned_def)
 
 lemmas ptr_defs = init_tcb_ptr_def idle_thread_ptr_def init_irq_node_ptr_def
-                  init_globals_frame_def init_global_pd_def
+                  init_globals_frame_def init_global_pd_def init_global_pt_def
 lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def ptr_defs
 
 lemma is_aligned_init_irq_node_ptr:
@@ -357,7 +357,7 @@ lemma invs_A:
     apply (clarsimp simp: valid_arch_state_def obj_at_def state_defs
                           a_type_def)
    apply (rule conjI)
-    apply (simp add: valid_global_pts_def state_defs)
+    apply (clarsimp simp: valid_global_pts_def obj_at_def state_defs a_type_def)
    apply (rule conjI)
     apply (simp add: valid_next_asid_def state_defs hw_asid_min_def hw_asid_reserved_def)
    apply (simp add: state_defs is_inv_def)
@@ -432,10 +432,15 @@ lemma init_arch_kheap_ArchObj:
   "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
   by (auto simp: init_arch_kheap_def split: if_split_asm)
 
+lemma init_global_pt_neq:
+  "init_globals_frame \<noteq> init_global_pt"
+  "init_global_pd \<noteq> init_global_pt"
+  by (simp_all add: init_globals_frame_def init_global_pd_def init_global_pt_def)
+
 lemma init_kheap_0:
   "init_kheap 0 = None"
   apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def init_globals_frame_def
-                        init_global_pd_def init_objs_base_def)
+                        init_global_pd_def init_global_pt_def init_objs_base_def)
   apply (rename_tac irq)
   apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
   apply (simp add: init_irq_node_ptr_def init_objs_base_def)
@@ -443,11 +448,16 @@ lemma init_kheap_0:
 
 lemma init_kheap_globals_frame:
   "init_kheap init_globals_frame = Some (ArchObj (DataPage False ARMSmallPage))"
-  by (simp add: init_kheap_def init_arch_kheap_def init_globals_frame_neq_global_pd)
+  by (simp add: init_kheap_def init_arch_kheap_def init_globals_frame_neq_global_pd
+                init_global_pt_neq)
 
 lemma init_kheap_global_pd:
   "init_kheap init_global_pd = Some (ArchObj (PageDirectory global_pd))"
-  by (simp add: init_kheap_defs del: global_pd_def)
+  by (simp add: init_kheap_defs init_global_pt_neq del: global_pd_def)
+
+lemma init_kheap_global_pt:
+  "init_kheap init_global_pt = Some (ArchObj (PageTable (\<lambda>_. InvalidPTE)))"
+  by (simp add: init_kheap_defs)
 
 end
 

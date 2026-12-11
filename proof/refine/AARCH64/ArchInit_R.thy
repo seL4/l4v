@@ -20,10 +20,26 @@ definition init_global_refs' :: "obj_ref set" where
      mask_range arm_global_pt_ptr (ptBits VSRootPT_T) \<union>
      mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
 
+(* Memory for the global variables of the C kernel. These have no counterpart in the design spec.
+   The region is outside the range for user objects below. *)
+definition init_kernel_globals_ptr :: obj_ref where
+  "init_kernel_globals_ptr = pptr_base + 0x100000000"
+
+definition init_kernel_globals_bits :: nat where
+  "init_kernel_globals_bits \<equiv> 28"
+
 (* Example init state range of memory for user objects. Must not include the global objects. *)
 definition init_user_obj_range' :: "obj_ref set" where
   "init_user_obj_range' \<equiv>
      {pptr_base ..< pptr_base + 2 * 2 ^ pageBitsForSize ARMHugePage} - init_global_refs'"
+
+lemma init_kernel_globals_user_obj_range':
+  "mask_range init_kernel_globals_ptr init_kernel_globals_bits \<inter> init_user_obj_range' = {}"
+  apply (clarsimp simp: init_user_obj_range'_def init_kernel_globals_ptr_def
+                        init_kernel_globals_bits_def pptr_base_def pptrBase_def bit_simps
+                        mask_def disjoint_iff)
+  apply unat_arith
+  done
 
 end (* Arch *)
 
@@ -37,7 +53,13 @@ specification (AARCH64.kernel_data_refs)
     "AARCH64.init_global_refs' \<subseteq> AARCH64.kernel_data_refs"
   kernel_data_refs_init_user_obj_range':
     "AARCH64.kernel_data_refs \<inter> AARCH64.init_user_obj_range' = {}"
-  by (rule exI[of _ "AARCH64.init_global_refs'"])
+  init_kernel_globals_kernel_data_refs:
+    "mask_range AARCH64.init_kernel_globals_ptr AARCH64.init_kernel_globals_bits
+     \<subseteq> AARCH64.kernel_data_refs"
+  using AARCH64.init_kernel_globals_user_obj_range'
+  by (intro exI[of _ "AARCH64.init_global_refs' \<union>
+                      mask_range AARCH64.init_kernel_globals_ptr
+                                 AARCH64.init_kernel_globals_bits"])
      (auto simp: AARCH64.init_user_obj_range'_def)
 
 end_qualify
