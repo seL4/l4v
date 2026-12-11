@@ -501,4 +501,36 @@ lemma is_aligned_c_guard:
   apply (erule is_aligned_no_wrap_le, simp+)
   done
 
+(* c_guard of element k of an array at p, when the array is inside a potentially
+   larger aligned region *)
+lemma array_elem_c_guard:
+  fixes p :: addr
+  assumes al: "is_aligned p sz"
+  assumes sz: "sz < LENGTH(addr_bitsize)"
+  assumes nz: "p \<noteq> 0"
+  assumes size: "size_of TYPE('a::c_type) = 2 ^ n"
+  assumes align: "align_of TYPE('a) = 2 ^ m"
+  assumes mn: "m \<le> n"
+  assumes nsz: "n \<le> sz"
+  assumes k: "k < 2 ^ (sz - n)"
+  shows "c_guard (Ptr p +\<^sub>p int k :: 'a ptr)"
+proof -
+  have "(of_nat k :: addr) << n < 2 ^ sz"
+    using k sz
+    by (simp add: shiftl_less_t2n of_nat_power)
+  then have "p \<le> p + (of_nat k << n)"
+    by (rule is_aligned_no_wrap'[OF al])
+  then have "p + of_nat k * 2 ^ n \<noteq> 0"
+    using nz
+    by (auto simp: shiftl_t2n mult.commute)
+  moreover
+  have "is_aligned (p + of_nat k * 2 ^ n) n"
+    using al nsz
+    by (simp add: aligned_add_aligned[OF is_aligned_weaken] is_aligned_mult_triv2)
+  ultimately
+  show ?thesis
+    using size align mn
+    by - (rule is_aligned_c_guard[where n=n and m=m]; simp add: ptr_add_def)
+qed
+
 end
