@@ -5,9 +5,9 @@
  * SPDX-License-Identifier: GPL-2.0-only
  *)
 
-(* Kernel init interface for the refinement proofs. Kernel initialisation is currently not modelled.
-   On master, the example states init_A_st and init_H_st are used to show that the interface
-   specifications are not empty. On MCS, this is so far only done for init_A_st (KernelInit_AI). *)
+(* Kernel init interface for the refinement proofs. Kernel initialisation is currently not modelled,
+   but the example states init_A_st and init_H_st are used to show that the interface specifications
+   are not empty. *)
 
 theory KernelInit_R
 imports
@@ -51,6 +51,13 @@ lemma ckernel_init_mode:
   apply (auto intro: ct_running_cross ct_idle_cross)
   done
 
-(* FIXME RT: port the example init state to MCS *)
+(* Init_H is not empty. *)
+lemma init_H_st_Init_H:
+  "((tc, init_H_st), IdleMode, None) \<in> Init_H"
+  unfolding Init_H_def
+  apply (simp add: init_H_st_invs' init_H_st_vs_valid_duplicates')
+  apply (rule ImageI[OF _ init_A_st_Init_A])
+  apply (simp add: in_lift_state_relation_eq init_H_st_state_relation)
+  done
 
 end
