@@ -14,7 +14,6 @@ begin
    kernel initialisation, but a witness that shows that invs' and the state
    relation are satisfiable. *)
 
-
 section \<open>Auxiliary lemmas\<close>
 
 (* FIXME: move to Lib *)
@@ -32,6 +31,11 @@ lemma is_aligned_add_mask_range:
 lemma map_add_disj_left:
   "\<lbrakk> dom f \<inter> dom g = {}; f x = Some y \<rbrakk> \<Longrightarrow> (f ++ g) x = Some y"
   by (fastforce simp: map_add_def disjoint_iff split: option.splits)
+
+(* FIXME: move to Lib *)
+lemma opt_map_empty:
+  "Map.empty |> f = Map.empty"
+  by (simp add: opt_map_def)
 
 lemma pspace_dom_map_add:
   "dom ps \<inter> dom qs = {} \<Longrightarrow> pspace_dom (ps ++ qs) = pspace_dom ps \<union> pspace_dom qs"
@@ -81,6 +85,16 @@ definition init_cnodes_H :: "obj_ref \<rightharpoonup> nat" where
   "init_cnodes_H \<equiv>
      \<lambda>p. if \<exists>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits) = p then Some 0 else None"
 
+(* The idle thread's scheduling context: the two refills of init_idle_sc, with the rest of the
+   refill array empty. *)
+definition init_idle_sc_H :: sched_context where
+  "init_idle_sc_H \<equiv>
+     makeObject\<lparr>scTCB := Some idle_thread_ptr,
+                scRefillMax := MIN_REFILLS,
+                scRefillTail := 1,
+                scRefills := [Refill 0 MAX_PERIOD, Refill MAX_PERIOD 0] @
+                             replicate (minRefillLength - MIN_REFILLS) emptyRefill\<rparr>"
+
 locale Init_R =
   fixes init_arch_objs_H :: "obj_ref \<rightharpoonup> kernel_object"
   fixes init_user_pages_H :: "obj_ref \<rightharpoonup> vmpage_size"
@@ -89,11 +103,17 @@ locale Init_R =
 begin
 
 definition init_idle_tcb_H :: tcb where
-  "init_idle_tcb_H \<equiv> makeObject\<lparr>tcbState := IdleThreadState, tcbArch := init_arch_tcb_H\<rparr>"
+  "init_idle_tcb_H \<equiv>
+     makeObject\<lparr>tcbState := IdleThreadState,
+                tcbArch := init_arch_tcb_H,
+                tcbSchedContext := Some idle_sc_ptr\<rparr>"
 
 definition init_pspace_H :: "obj_ref \<rightharpoonup> kernel_object" where
   "init_pspace_H \<equiv>
-     init_irq_ctes_H ++ [idle_thread_ptr \<mapsto> KOTCB init_idle_tcb_H] ++ init_arch_objs_H"
+     init_irq_ctes_H ++
+     [idle_thread_ptr \<mapsto> KOTCB init_idle_tcb_H] ++
+     [idle_sc_ptr \<mapsto> KOSchedContext init_idle_sc_H] ++
+     init_arch_objs_H"
 
 definition init_H_st :: kernel_state where
   "init_H_st \<equiv> \<lparr>
@@ -108,10 +128,16 @@ definition init_H_st :: kernel_state where
      ksCurDomain = 0,
      ksDomainTime = 15,
      ksReadyQueues = const emptyQueue,
+     ksReleaseQueue = emptyQueue,
      ksReadyQueuesL1Bitmap = const 0,
      ksReadyQueuesL2Bitmap = const 0,
      ksCurThread = idle_thread_ptr,
      ksIdleThread = idle_thread_ptr,
+     ksIdleSC = idle_sc_ptr,
+     ksConsumedTime = 0,
+     ksCurTime = 0,
+     ksCurSc = idle_sc_ptr,
+     ksReprogramTimer = False,
      ksSchedulerAction = ResumeCurrentThread,
      ksInterruptState = InterruptState init_irq_node_ptr (\<lambda>_. IRQInactive),
      ksWorkUnitsCompleted = 0,
@@ -134,10 +160,16 @@ lemma init_H_st_simps[simp]:
   "ksCurDomain init_H_st = 0"
   "ksDomainTime init_H_st = 15"
   "ksReadyQueues init_H_st = const emptyQueue"
+  "ksReleaseQueue init_H_st = emptyQueue"
   "ksReadyQueuesL1Bitmap init_H_st = const 0"
   "ksReadyQueuesL2Bitmap init_H_st = const 0"
   "ksCurThread init_H_st = idle_thread_ptr"
   "ksIdleThread init_H_st = idle_thread_ptr"
+  "ksIdleSC init_H_st = idle_sc_ptr"
+  "ksConsumedTime init_H_st = 0"
+  "ksCurTime init_H_st = 0"
+  "ksCurSc init_H_st = idle_sc_ptr"
+  "ksReprogramTimer init_H_st = False"
   "ksSchedulerAction init_H_st = ResumeCurrentThread"
   "ksInterruptState init_H_st = InterruptState init_irq_node_ptr (\<lambda>_. IRQInactive)"
   "ksWorkUnitsCompleted init_H_st = 0"
@@ -166,11 +198,6 @@ lemma init_kheap_distinct:
    \<Longrightarrow> mask_range x (obj_bits ko) \<inter> mask_range y (obj_bits ko') = {}"
   using invs_distinct[OF invs_A]
   by (simp add: pspace_distinct_def init_A_st_simps mask_2pm1)
-
-lemma init_kheap_idle_thread_tcb:
-  "\<exists>tcb. init_kheap idle_thread_ptr = Some (TCB tcb)"
-  using invs_valid_idle[OF invs_A]
-  by (auto simp: valid_idle_def pred_tcb_at_def obj_at_def init_A_st_simps)
 
 lemma init_kheap_irq_node_cap_table:
   "\<exists>cs. init_kheap (init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits)) = Some (CNode 0 cs)"
@@ -218,8 +245,14 @@ begin
 
 lemma init_arch_kheap_idle_thread:
   "init_arch_kheap idle_thread_ptr = None"
-  using init_kheap_idle_thread_tcb
+  using init_kheap_idle_thread
   by (cases "init_arch_kheap idle_thread_ptr")
+     (auto simp: init_kheap_def dest: init_arch_kheap_ArchObj)
+
+lemma init_arch_kheap_idle_sc:
+  "init_arch_kheap idle_sc_ptr = None"
+  using init_kheap_idle_sc
+  by (cases "init_arch_kheap idle_sc_ptr")
      (auto simp: init_kheap_def dest: init_arch_kheap_ArchObj)
 
 lemma init_arch_kheap_irq_node:
@@ -230,23 +263,29 @@ lemma init_arch_kheap_irq_node:
 
 lemma init_irq_node_neq_idle_thread:
   "init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits) \<noteq> idle_thread_ptr"
-  using init_kheap_idle_thread_tcb init_kheap_irq_node_cap_table[of irq]
+  using init_kheap_idle_thread init_kheap_irq_node_cap_table[of irq]
   by auto
+
+lemma init_irq_node_neq_idle_sc:
+  "init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits) \<noteq> idle_sc_ptr"
+  using init_kheap_idle_sc init_kheap_irq_node_cap_table[of irq]
+  by auto
+
+lemma init_idle_sc_size:
+  "valid_sched_context_size 0"
+  using invs_valid_objs[OF invs_A] init_kheap_idle_sc
+  by (fastforce simp: valid_objs_def valid_obj_def init_A_st_simps)
 
 lemma init_gen_arch_kheap_disjoint:
   "dom init_gen_kheap \<inter> dom init_arch_kheap = {}"
   by (auto simp: init_gen_kheap_def init_irq_cnodes_def init_arch_kheap_idle_thread
-                 init_arch_kheap_irq_node
+                 init_arch_kheap_idle_sc init_arch_kheap_irq_node
            split: if_split_asm)
-
-lemma init_kheap_idle_thread:
-  "init_kheap idle_thread_ptr = Some (TCB init_idle_tcb)"
-  by (simp add: init_kheap_def init_gen_kheap_def map_add_def init_arch_kheap_idle_thread)
 
 lemma init_kheap_irq_node:
   "init_kheap (init_irq_node_ptr + (ucast (irq::irq) << cte_level_bits)) =
    Some (CNode 0 (empty_cnode 0))"
-  using init_irq_node_neq_idle_thread
+  using init_irq_node_neq_idle_thread init_irq_node_neq_idle_sc
   by (auto simp: init_kheap_def init_gen_kheap_def init_irq_cnodes_def map_add_def
                  init_arch_kheap_irq_node)
 
@@ -255,6 +294,7 @@ lemma init_kheap_cases:
    (\<exists>irq::irq. p = init_irq_node_ptr + (ucast irq << cte_level_bits)) \<and>
      ko = CNode 0 (empty_cnode 0) \<or>
    p = idle_thread_ptr \<and> ko = TCB init_idle_tcb \<or>
+   p = idle_sc_ptr \<and> ko = Structures_A.SchedContext init_idle_sc 0 \<or>
    init_arch_kheap p = Some ko"
   by (auto simp: init_kheap_def init_gen_kheap_def init_irq_cnodes_def map_add_def
            split: option.splits if_split_asm)
@@ -265,15 +305,29 @@ lemma init_idle_tcb_relation:
                 makeObject_cte fault_rel_optionation_def init_arch_tcb_relation word_bits_def
                 default_domain_def minBound_word VPtr_def)
 
+lemma init_idle_sc_relation:
+  "sc_relation init_idle_sc 0 init_idle_sc_H"
+  by (simp add: sc_relation_def init_idle_sc_def init_idle_sc_H_def makeObject_sc
+                default_sched_context_def refills_map_def wrap_slice_def refill_map_def
+                refillSize_def MIN_REFILLS_def)
+
 lemma init_gen_pspace_relation:
-  "pspace_relation init_gen_kheap (init_irq_ctes_H ++ [idle_thread_ptr \<mapsto> KOTCB init_idle_tcb_H])"
+  "pspace_relation init_gen_kheap
+                   (init_irq_ctes_H ++
+                    [idle_thread_ptr \<mapsto> KOTCB init_idle_tcb_H] ++
+                    [idle_sc_ptr \<mapsto> KOSchedContext init_idle_sc_H])"
   unfolding init_gen_kheap_def
   apply (rule pspace_relation_map_add[where qs="[_ \<mapsto> _]", simplified])
-     apply (rule init_irq_cnodes_relation)
-    apply (simp add: pspace_relation_def pspace_dom_def tcb_relation_cut_def
-                     init_idle_tcb_relation)
+     apply (rule pspace_relation_map_add[where qs="[_ \<mapsto> _]", simplified])
+        apply (rule init_irq_cnodes_relation)
+       apply (simp add: pspace_relation_def pspace_dom_def tcb_relation_cut_def
+                        init_idle_tcb_relation)
+      apply (auto simp: init_irq_cnodes_def init_irq_ctes_H_def cteSizeBits_cte_level_bits
+                        init_irq_node_neq_idle_thread
+                  split: if_split_asm)[2]
+    apply (simp add: pspace_relation_def pspace_dom_def init_idle_sc_relation init_idle_sc_size)
    apply (auto simp: init_irq_cnodes_def init_irq_ctes_H_def cteSizeBits_cte_level_bits
-                     init_irq_node_neq_idle_thread
+                     init_irq_node_neq_idle_sc idle_ptrs_neq[symmetric]
                split: if_split_asm)
   done
 
@@ -316,6 +370,11 @@ lemma init_pspace_distinct':
   by (rule pspace_distinct_cross[OF invs_distinct[OF invs_A] invs_psp_aligned[OF invs_A]])
      (simp add: init_A_st_simps ksPSpace_init_H_st init_pspace_relation)
 
+lemma init_pspace_bounded':
+  "pspace_bounded' init_H_st"
+  by (rule pspace_relation_pspace_bounded'[where s="init_A_st :: det_state"])
+     (simp add: init_A_st_simps ksPSpace_init_H_st init_pspace_relation)
+
 lemma init_arch_objs_H_None:
   "p \<in> dom init_gen_kheap \<Longrightarrow> init_arch_objs_H p = None"
   by (cases "init_arch_objs_H p")
@@ -325,9 +384,13 @@ lemma init_pspace_H_idle_thread:
   "init_pspace_H idle_thread_ptr = Some (KOTCB init_idle_tcb_H)"
   by (simp add: init_pspace_H_def map_add_def init_arch_objs_H_None init_gen_kheap_def)
 
+lemma init_pspace_H_idle_sc:
+  "init_pspace_H idle_sc_ptr = Some (KOSchedContext init_idle_sc_H)"
+  by (simp add: init_pspace_H_def map_add_def init_arch_objs_H_None init_gen_kheap_def)
+
 lemma init_pspace_H_irq_node:
   "init_pspace_H (init_irq_node_ptr + (ucast (irq::irq) << cteSizeBits)) = Some (KOCTE makeObject)"
-  using init_irq_node_neq_idle_thread[of irq]
+  using init_irq_node_neq_idle_thread[of irq] init_irq_node_neq_idle_sc[of irq]
   by (auto simp: init_pspace_H_def map_add_def init_irq_ctes_H_def cteSizeBits_cte_level_bits
                  init_gen_kheap_def init_irq_cnodes_def
            dest!: init_arch_objs_H_gen_kheap
@@ -341,6 +404,7 @@ lemma init_pspace_H_cases:
   "init_pspace_H p = Some ko \<Longrightarrow>
    (\<exists>irq::irq. p = init_irq_node_ptr + (ucast irq << cteSizeBits)) \<and> ko = KOCTE makeObject \<or>
    p = idle_thread_ptr \<and> ko = KOTCB init_idle_tcb_H \<or>
+   p = idle_sc_ptr \<and> ko = KOSchedContext init_idle_sc_H \<or>
    init_arch_objs_H p = Some ko"
   by (auto simp: init_pspace_H_def init_irq_ctes_H_def map_add_def
            split: option.splits if_split_asm)
@@ -353,15 +417,30 @@ lemma init_pspace_H_tcb:
   "init_pspace_H p = Some (KOTCB tcb) \<Longrightarrow> p = idle_thread_ptr \<and> tcb = init_idle_tcb_H"
   by (auto dest!: init_pspace_H_cases init_arch_objs_H_type)
 
+lemma init_pspace_H_sc:
+  "init_pspace_H p = Some (KOSchedContext sc) \<Longrightarrow> p = idle_sc_ptr \<and> sc = init_idle_sc_H"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_type)
+
+lemma init_pspace_H_no_ipc_objs:
+  "init_pspace_H p \<noteq> Some (KOEndpoint ep)"
+  "init_pspace_H p \<noteq> Some (KONotification ntfn)"
+  "init_pspace_H p \<noteq> Some (KOReply reply)"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_type)
+
 lemma init_ko_wp_at'I:
   "\<lbrakk> init_pspace_H p = Some ko; P ko \<rbrakk> \<Longrightarrow> ko_wp_at' P p init_H_st"
   using aligned'_distinct'_ko_wp_at'I[OF _ _ init_pspace_aligned' init_pspace_distinct']
-  by (fastforce simp: ksPSpace_init_H_st)
+  by (fastforce simp: ksPSpace_init_H_st init_pspace_bounded')
 
 lemma init_obj_at'_idle_thread:
   "P init_idle_tcb_H \<Longrightarrow> obj_at' P idle_thread_ptr init_H_st"
   unfolding obj_at'_real_def
   by (rule init_ko_wp_at'I[OF init_pspace_H_idle_thread]) simp
+
+lemma init_obj_at'_idle_sc:
+  "P init_idle_sc_H \<Longrightarrow> obj_at' P idle_sc_ptr init_H_st"
+  unfolding obj_at'_real_def
+  by (rule init_ko_wp_at'I[OF init_pspace_H_idle_sc]) simp
 
 lemma init_irq_node_real_cte_at':
   "real_cte_at' (init_irq_node_ptr + (ucast (irq::irq) << cteSizeBits)) init_H_st"
@@ -381,6 +460,12 @@ lemma init_idle_thread_range:
   using pspace_alignedD'[OF _ init_pspace_aligned', of idle_thread_ptr]
   by (simp add: ksPSpace_init_H_st init_pspace_H_idle_thread gen_objBits_simps
                 is_aligned_no_overflow_mask)
+
+lemma init_idle_sc_range:
+  "idle_sc_ptr \<in> mask_range idle_sc_ptr minSchedContextBits"
+  using pspace_alignedD'[OF _ init_pspace_aligned', of idle_sc_ptr]
+  by (simp add: ksPSpace_init_H_st init_pspace_H_idle_sc gen_objBits_simps init_idle_sc_H_def
+                makeObject_sc is_aligned_no_overflow_mask)
 
 lemma init_no_0_obj':
   "no_0_obj' init_H_st"
@@ -418,6 +503,31 @@ lemma init_tcbs_of':
            dest!: init_pspace_H_tcb
            split: option.splits kernel_object.splits)
 
+lemma init_scs_of':
+  "scs_of' init_H_st = [idle_sc_ptr \<mapsto> init_idle_sc_H]"
+  by (auto simp: fun_eq_iff opt_map_def ksPSpace_init_H_st init_pspace_H_idle_sc
+                 projectKO_opts_defs
+           dest!: init_pspace_H_sc
+           split: option.splits kernel_object.splits)
+
+lemma init_replies_of':
+  "replies_of' init_H_st = Map.empty"
+  by (auto simp: fun_eq_iff opt_map_def ksPSpace_init_H_st init_pspace_H_no_ipc_objs
+                 projectKO_opts_defs
+           split: option.splits kernel_object.splits)
+
+lemma init_eps_of':
+  "eps_of' init_H_st = Map.empty"
+  by (auto simp: fun_eq_iff opt_map_def ksPSpace_init_H_st init_pspace_H_no_ipc_objs
+                 projectKO_opts_defs
+           split: option.splits kernel_object.splits)
+
+lemma init_ntfns_of':
+  "ntfns_of' init_H_st = Map.empty"
+  by (auto simp: fun_eq_iff opt_map_def ksPSpace_init_H_st init_pspace_H_no_ipc_objs
+                 projectKO_opts_defs
+           split: option.splits kernel_object.splits)
+
 end (* Init_R_2 *)
 
 lemma valid_mdb_ctes_Null:
@@ -429,7 +539,7 @@ lemma valid_mdb_ctes_Null:
   apply (auto simp: valid_mdb_ctes_def no_0_def no_0 valid_dlist_def Let_def valid_badges_def
                     caps_contained'_def mdb_chunked_def untyped_mdb'_def untyped_inc'_def
                     valid_nullcaps_def ut_revocable'_def class_links_def distinct_zombies_def
-                    distinct_zombie_caps_def irq_control_def reply_masters_rvk_fb_def ran_def
+                    distinct_zombie_caps_def irq_control_def ran_def
                     gen_isCap_simps nullMDBNode_def valid_arch_badges_not_arch
               dest!: null)
   done
@@ -456,16 +566,8 @@ lemma init_domain_list_map:
 locale Init_R_3 = Init_R_2 +
   assumes init_arch_objs_H_valid:
     "\<And>p ko. init_arch_objs_H p = Some ko \<Longrightarrow> valid_obj' ko init_H_st"
-  assumes init_arch_objs_H_not_live:
-    "\<And>p ko. init_arch_objs_H p = Some ko \<Longrightarrow> \<not> live' ko"
-  assumes init_arch_objs_H_hyp_refs:
-    "\<And>p ko. init_arch_objs_H p = Some ko \<Longrightarrow> hyp_refs_of' ko = {}"
   assumes init_arch_tcb_H_valid:
     "valid_arch_tcb' init_arch_tcb_H init_H_st"
-  assumes init_idle_tcb_H_not_hyp_live:
-    "\<not> hyp_live' (KOTCB init_idle_tcb_H)"
-  assumes init_arch_tcb_H_hyp_refs:
-    "tcb_hyp_refs' init_arch_tcb_H = {}"
   assumes init_valid_arch_state':
     "valid_arch_state' init_H_st"
   assumes init_pspace_canonical':
@@ -484,13 +586,23 @@ begin
 
 subsection \<open>Invariants\<close>
 
+lemma init_idle_sc_H_valid:
+  "valid_sched_context' init_idle_sc_H init_H_st"
+  "valid_sched_context_size' init_idle_sc_H"
+  using init_idle_sc_size MIN_REFILLS_refillAbsoluteMax'[OF order_refl]
+  by (auto simp: valid_sched_context'_def valid_sched_context_size'_def sc_size_bounds_def
+                 init_idle_sc_H_def makeObject_sc minRefillLength_def refillSize_def
+                 MIN_REFILLS_def gen_objBits_simps valid_sched_context_size_def sc_const_conc
+           intro!: init_obj_at'_idle_thread)
+
 lemma init_valid_objs':
   "valid_objs' init_H_st"
   unfolding valid_objs'_def
   using init_arch_tcb_H_valid
   by (auto simp: ran_def ksPSpace_init_H_st valid_obj'_def valid_cte'_def valid_tcb'_def
                  init_idle_tcb_H_def makeObject_tcb makeObject_cte tcb_cte_cases_def
-                 tcb_cte_cases_neqs VPtr_def valid_tcb_state'_def minBound_word
+                 tcb_cte_cases_neqs VPtr_def minBound_word init_idle_sc_H_valid
+           intro!: init_obj_at'_idle_sc
            dest!: init_pspace_H_cases init_arch_objs_H_valid)
 
 lemma init_valid_mdb':
@@ -498,45 +610,23 @@ lemma init_valid_mdb':
   unfolding valid_mdb'_def
   by (rule valid_mdb_ctes_Null; fact init_ctes_of_Null init_ctes_of_0)
 
+lemma init_valid_replies':
+  "valid_replies' init_H_st"
+  by (simp add: valid_replies'_def is_reply_linked_def init_replies_of' opt_map_empty)
+
 lemma init_valid_pspace':
   "valid_pspace' init_H_st"
-  by (simp add: valid_pspace'_def init_valid_objs' init_pspace_aligned' init_pspace_distinct'
-                init_pspace_canonical' init_pspace_in_kernel_mappings' init_no_0_obj'
-                init_valid_mdb')
+  by (simp add: valid_pspace'_def init_valid_objs' init_valid_replies' init_pspace_aligned'
+                init_pspace_distinct' init_pspace_bounded' init_pspace_canonical'
+                init_pspace_in_kernel_mappings' init_no_0_obj' init_valid_mdb')
 
-lemma init_sch_act_wf:
-  "sch_act_wf (ksSchedulerAction init_H_st) init_H_st"
-  by (simp add: ct_in_state'_def pred_tcb_at'_def init_obj_at'_idle_thread init_idle_tcb_H_def)
-
-lemma init_sym_refs:
-  "sym_refs (state_refs_of' init_H_st)"
-  by (auto simp: sym_refs_def state_refs_of'_def ksPSpace_init_H_st init_idle_tcb_H_def
-                 makeObject_tcb tcb_bound_refs'_def
-           dest!: init_pspace_H_cases init_arch_objs_H_type
-           split: option.splits)
-
-lemma init_sym_refs_hyp:
-  "sym_refs (state_hyp_refs_of' init_H_st)"
-  by (auto simp: sym_refs_def state_hyp_refs_of'_def ksPSpace_init_H_st init_idle_tcb_H_def
-                 init_arch_tcb_H_hyp_refs
-           dest!: init_pspace_H_cases init_arch_objs_H_hyp_refs
-           split: option.splits)
-
-lemma init_if_live_then_nonz_cap':
-  "if_live_then_nonz_cap' init_H_st"
-  using init_idle_tcb_H_not_hyp_live
-  by (auto simp: if_live_then_nonz_cap'_def ko_wp_at'_def ksPSpace_init_H_st live'_def
-                 init_idle_tcb_H_def makeObject_tcb
-           dest!: init_pspace_H_cases init_arch_objs_H_not_live)
+lemma init_sym_heap_reply_pointers:
+  "sym_heap_reply_pointers init_H_st"
+  by (simp add: sym_heap_def init_replies_of' opt_map_empty)
 
 lemma init_if_unsafe_then_cap':
   "if_unsafe_then_cap' init_H_st"
   by (clarsimp simp: if_unsafe_then_cap'_def dest!: init_cte_wp_at'_Null)
-
-lemma init_valid_idle':
-  "valid_idle' init_H_st"
-  by (simp add: valid_idle'_def init_obj_at'_idle_thread idle_tcb'_def init_idle_tcb_H_def
-                makeObject_tcb)
 
 lemma init_valid_global_refs':
   "valid_global_refs' init_H_st"
@@ -578,14 +668,6 @@ lemma init_valid_bitmaps:
   by (simp add: valid_bitmaps_def valid_bitmapQ_def bitmapQ_def bitmapQ_no_L2_orphans_def
                 bitmapQ_no_L1_orphans_def tcbQueueEmpty_def emptyHeadEndPtrs_def)
 
-lemma init_ct_not_inQ:
-  "ct_not_inQ init_H_st"
-  by (simp add: ct_not_inQ_def init_obj_at'_idle_thread init_idle_tcb_H_def makeObject_tcb)
-
-lemma init_ct_idle_or_in_cur_domain':
-  "ct_idle_or_in_cur_domain' init_H_st"
-  by (simp add: ct_idle_or_in_cur_domain'_def)
-
 lemma init_valid_dom_schedule':
   "valid_dom_schedule' init_H_st"
   using numDomainSchedules_gt_1
@@ -600,14 +682,13 @@ lemma init_untyped_ranges_zero':
 
 theorem init_H_st_invs':
   "invs' init_H_st"
-  unfolding invs'_def valid_state'_def
-  using init_valid_pspace' init_sch_act_wf init_sym_refs init_sym_refs_hyp
-        init_if_live_then_nonz_cap' init_if_unsafe_then_cap' init_valid_idle'
-        init_valid_global_refs' init_valid_arch_state' init_valid_irq_node'
-        init_valid_irq_handlers' init_valid_irq_states' init_valid_machine_state'
-        init_irqs_masked' init_sched_pointers init_valid_bitmaps init_ct_not_inQ
-        init_ct_idle_or_in_cur_domain' init_valid_dom_schedule' init_untyped_ranges_zero'
-  by (simp add: cur_tcb'_def init_obj_at'_idle_thread)
+  unfolding invs'_def
+  using init_valid_pspace' init_valid_bitmaps init_sym_heap_reply_pointers init_sched_pointers
+        init_if_unsafe_then_cap' init_valid_global_refs' init_valid_arch_state'
+        init_valid_irq_node' init_valid_irq_handlers' init_valid_irq_states'
+        init_valid_machine_state' init_irqs_masked' init_valid_dom_schedule'
+        init_untyped_ranges_zero'
+  by simp
 
 subsection \<open>State relation\<close>
 
@@ -648,12 +729,36 @@ lemma init_ready_queues_relation:
                  init_idle_tcb_H_def makeObject_tcb
            split: option.splits if_split_asm)
 
+lemma init_release_queue_relation:
+  "release_queue_relation (init_A_st :: det_state) init_H_st"
+  by (auto simp: release_queue_relation_def queue_end_valid_def opt_pred_def
+                 list_queue_relation_def emptyHeadEndPtrs_def prev_queue_head_def
+                 init_A_st_simps init_tcbs_of' init_idle_tcb_H_def makeObject_tcb
+           split: option.splits if_split_asm)
+
+lemma init_ep_queues_relation:
+  "ep_queues_relation (init_A_st :: det_state) init_H_st"
+  by (simp add: ep_queues_relation_def init_eps_of' opt_map_empty)
+
+lemma init_ntfn_queues_relation:
+  "ntfn_queues_relation (init_A_st :: det_state) init_H_st"
+  by (simp add: ntfn_queues_relation_def init_ntfns_of' opt_map_empty)
+
+lemma init_sc_replies_relation:
+  "sc_replies_relation (init_A_st :: det_state) init_H_st"
+  unfolding sc_replies_relation_def init_scs_of' init_replies_of' opt_map_empty
+  by (auto simp: init_A_st_simps init_idle_sc_H_def makeObject_sc init_idle_sc_def
+                 default_sched_context_def opt_map_def prev_list_head_def scs_of_kh_def
+           dest!: init_kheap_SchedContext
+           split: option.splits Structures_A.kernel_object.splits)
+
 theorem init_H_st_state_relation:
   "(init_A_st, init_H_st) \<in> state_relation"
   unfolding state_relation_def
-  using init_pspace_relation init_ready_queues_relation init_ghost_relation init_cdt_relation
-        init_cdt_list_relation init_revokable_relation init_arch_state_relation
-        init_interrupt_state_relation init_domain_list_map
+  using init_pspace_relation init_ep_queues_relation init_ntfn_queues_relation
+        init_ready_queues_relation init_release_queue_relation init_sc_replies_relation
+        init_ghost_relation init_cdt_relation init_cdt_list_relation init_revokable_relation
+        init_arch_state_relation init_interrupt_state_relation init_domain_list_map
   by (simp add: init_A_st_simps ksPSpace_init_H_st)
 
 end (* Init_R_3 *)

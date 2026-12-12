@@ -45,9 +45,9 @@ lemma ckernel_init_domain_time:
 lemma ckernel_init_mode:
   "((tc, s'), m, e) \<in> Init_H \<Longrightarrow>
    e = None \<and> (m = UserMode \<and> ct_running' s' \<or> m = IdleMode \<and> ct_idle' s')"
+  apply (frule ckernel_init_invs[THEN bspec])
   apply (drule Init_H_Init_A)
   apply (clarsimp simp: Init_A_def)
-  apply (frule invs_psp_aligned, frule invs_distinct)
   apply (auto intro: ct_running_cross ct_idle_cross)
   done
 

@@ -4327,6 +4327,10 @@ locale KHeap_R =
   assumes pspace_aligned_cross:
   "\<And>(s::det_state) s'.
    \<lbrakk>pspace_aligned s; pspace_relation (kheap s) (ksPSpace s')\<rbrakk> \<Longrightarrow> pspace_aligned' s'"
+  assumes obj_relation_cuts_range_mask_range:
+  "\<And>p p' P ko ko'.
+   \<lbrakk>(p', P) \<in> obj_relation_cuts ko p; P ko ko'; is_aligned p (obj_bits ko)\<rbrakk>
+   \<Longrightarrow> p' \<in> mask_range p (obj_bits ko)"
   assumes pspace_distinct_cross:
   "\<And>(s::det_state) s'.
    \<lbrakk>pspace_distinct s; pspace_aligned s; pspace_relation (kheap s) (ksPSpace s')\<rbrakk>

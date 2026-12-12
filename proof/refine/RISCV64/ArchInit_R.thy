@@ -17,6 +17,7 @@ context Arch begin arch_global_naming
 definition init_global_refs' :: "obj_ref set" where
   "init_global_refs' \<equiv>
      mask_range idle_thread_ptr tcbBlockSizeBits \<union>
+     mask_range idle_sc_ptr minSchedContextBits \<union>
      mask_range riscv_global_pt_ptr ptBits \<union>
      mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
 
@@ -167,25 +168,9 @@ lemma init_arch_objs_H_valid[Arch_assms]:
   "init_arch_objs_H p = Some ko \<Longrightarrow> valid_obj' ko init_H_st"
   by (auto simp: init_arch_objs_H_def valid_obj'_def valid_arch_obj'_def split: if_split_asm)
 
-lemma init_arch_objs_H_not_live[Arch_assms]:
-  "init_arch_objs_H p = Some ko \<Longrightarrow> \<not> live' ko"
-  by (auto simp: init_arch_objs_H_def live'_def arch_live'_def hyp_live'_def split: if_split_asm)
-
-lemma init_arch_objs_H_hyp_refs[Arch_assms]:
-  "init_arch_objs_H p = Some ko \<Longrightarrow> hyp_refs_of' ko = {}"
-  by (auto simp: init_arch_objs_H_def split: if_split_asm)
-
 lemma init_arch_tcb_H_valid[Arch_assms]:
   "valid_arch_tcb' init_arch_tcb_H init_H_st"
   by (simp add: valid_arch_tcb'_def)
-
-lemma init_idle_tcb_H_not_hyp_live[Arch_assms]:
-  "\<not> hyp_live' (KOTCB init_idle_tcb_H)"
-  by (simp add: hyp_live'_def)
-
-lemma init_arch_tcb_H_hyp_refs[Arch_assms]:
-  "tcb_hyp_refs' init_arch_tcb_H = {}"
-  by (simp add: tcb_hyp_refs'_def)
 
 lemma init_global_page_table_at':
   "page_table_at' riscv_global_pt_ptr init_H_st"
@@ -236,7 +221,7 @@ lemma init_H_st_global_refs'[Arch_assms]:
    apply simp
    apply (erule le_mask_shiftl_le_mask[rotated])
    apply (simp add: pt_bits_def table_size_def)
-  apply (insert init_idle_thread_range init_irq_node_slot_range)
+  apply (insert init_idle_thread_range init_idle_sc_range init_irq_node_slot_range)
   apply (auto simp: global_refs'_def init_global_refs'_def word_size)
   done
 

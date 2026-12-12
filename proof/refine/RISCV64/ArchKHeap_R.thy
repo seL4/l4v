@@ -385,7 +385,7 @@ lemma obj_relation_cuts_range_limit:
   apply fastforce+
   done
 
-lemma obj_relation_cuts_range_mask_range:
+lemma obj_relation_cuts_range_mask_range[Arch_assms]:
   "\<lbrakk> (p', P) \<in> obj_relation_cuts ko p; P ko ko'; is_aligned p (obj_bits ko) \<rbrakk>
    \<Longrightarrow> p' \<in> mask_range p (obj_bits ko)"
   apply (drule (1) obj_relation_cuts_range_limit, clarsimp)
