@@ -1841,6 +1841,7 @@ lemma fastpath_call_ccorres:
   notes from_bool_0[simp] (* FIXME AARCH64 should go in simpset *)
   shows "ccorres dc xfdc
      (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s
+          \<and> ksSchedulerAction s = ResumeCurrentThread
           \<and> obj_at' (\<lambda>tcb. (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.capRegister = cptr
           \<and>  (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.msgInfoRegister = msginfo)
                 (ksCurThread s) s)
@@ -2726,6 +2727,7 @@ lemma fastpath_reply_recv_ccorres:
   notes from_bool_0[simp] (* FIXME AARCH64 should go in simpset *)
   shows "ccorres dc xfdc
        (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s
+            \<and> ksSchedulerAction s = ResumeCurrentThread
             \<and> obj_at' (\<lambda>tcb.  (user_regs o atcbContextGet o tcbArch) tcb capRegister = cptr
                               \<and>  (user_regs o atcbContextGet o tcbArch) tcb msgInfoRegister = msginfo)
                       (ksCurThread s) s)
