@@ -8697,4 +8697,103 @@ shows  "ccorres dc xfdc
 
 end
 
+text \<open>
+  Empty heap type descriptions and retyping of untyped regions, for constructing concrete
+  heaps.\<close>
+context kernel_m begin
+
+lemma h_t_valid_empty_htd[simp]:
+  "\<not> h_t_valid empty_htd g (p :: 'a::mem_type ptr)"
+  by (fastforce dest: h_t_valid_not_empty[where x="ptr_val p"] simp: empty_htd_def intvl_self)
+
+lemma clift_empty_htd[simp]:
+  "clift (m, empty_htd) = (Map.empty :: 'a::mem_type typ_heap)"
+  by (simp add: fun_eq_iff lift_t_if)
+
+lemma region_is_bytes'_empty_htd[simp]:
+  "region_is_bytes' p n empty_htd"
+  by (simp add: region_is_bytes'_def empty_htd_def)
+
+lemma htd_safe_empty_htd[simp]:
+  "htd_safe D empty_htd"
+  by (simp add: htd_safe_def)
+
+lemma region_is_bytes'_ptr_retyps_gen_disjoint:
+  "\<lbrakk> region_is_bytes' p n htd; {p ..+ n} \<inter> {ptr_val q ..+ m * size_of TYPE('a)} = {} \<rbrakk> \<Longrightarrow>
+   region_is_bytes' p n (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr htd)"
+  unfolding region_is_bytes'_def
+  apply clarsimp
+  apply (subst (asm) ptr_retyps_gen_out, blast)
+  apply fastforce
+  done
+
+text \<open>Retyping a region outside the set @{term T} of typed addresses.\<close>
+lemma region_is_bytes'_retype_step:
+  "\<lbrakk> \<And>p n. {p ..+ n} \<inter> T = {} \<Longrightarrow> region_is_bytes' p n (hrs_htd hrs);
+     {ptr_val q ..+ m * size_of TYPE('a)} \<subseteq> R; {p ..+ n} \<inter> (T \<union> R) = {} \<rbrakk> \<Longrightarrow>
+   region_is_bytes' p n
+     (hrs_htd (hrs_htd_update (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr) hrs))"
+  unfolding hrs_htd_update
+  by (rule region_is_bytes'_ptr_retyps_gen_disjoint; blast)
+
+lemma clift_ptr_retyps_gen_other_Ptr:
+  "\<lbrakk> region_is_bytes' p (n * size_of TYPE('a)) (hrs_htd hrs);
+     n * size_of TYPE('a::mem_type) < 2 ^ word_bits;
+     typ_uinfo_t TYPE('b) \<bottom>\<^sub>t typ_uinfo_t TYPE('a);
+     typ_uinfo_t TYPE('b::mem_type) \<noteq> typ_uinfo_t TYPE(word8) \<rbrakk> \<Longrightarrow>
+   (clift (hrs_htd_update (ptr_retyps_gen n (Ptr p :: 'a ptr) arr) hrs) :: 'b typ_heap) =
+   clift hrs"
+  by (rule clift_ptr_retyps_gen_other; simp)
+
+text \<open>The lifted heap after retyping memory that is not necessarily zero.\<close>
+lemma clift_ptr_retyps_gen_h_val:
+  assumes guard: "\<forall>n' < n. c_guard (CTypesDefs.ptr_add (Ptr p :: 'a::mem_type ptr) (of_nat n'))"
+  assumes cleared: "region_is_bytes' p (n * size_of TYPE('a)) (hrs_htd hrs)"
+  assumes not_byte: "typ_uinfo_t TYPE('a) \<noteq> typ_uinfo_t TYPE(word8)"
+  assumes sz: "n * size_of TYPE('a) < 2 ^ word_bits"
+  shows "clift (hrs_htd_update (ptr_retyps_gen n (Ptr p :: 'a ptr) arr) hrs) =
+         (\<lambda>y. if y \<in> (CTypesDefs.ptr_add (Ptr p :: 'a ptr) \<circ> of_nat) ` {k. k < n}
+               then Some (h_val (hrs_mem hrs) y)
+               else clift hrs y)"
+proof -
+  obtain m d where hrs: "hrs = (m, d)"
+    by (cases hrs)
+  have valid:
+    "\<And>q. h_t_valid (ptr_retyps_gen n (Ptr p :: 'a ptr) arr d) c_guard q =
+          (q \<in> (CTypesDefs.ptr_add (Ptr p :: 'a ptr) \<circ> of_nat) ` {k. k < n} \<or>
+           h_t_valid d c_guard q)"
+    using guard cleared sz
+    by - (rule h_t_valid_ptr_retyps_gen_same; simp add: hrs hrs_htd_def not_byte addr_card_wb)
+  show ?thesis
+    unfolding hrs
+    by (simp add: fun_eq_iff lift_t_if hrs_htd_update_def hrs_mem_def valid
+             cong: if_cong split: if_split)
+qed
+
+lemma clift_ptr_retyp_h_val:
+  "\<lbrakk> c_guard q; region_is_bytes' (ptr_val q) (size_of TYPE('a)) (hrs_htd hrs);
+     typ_uinfo_t TYPE('a) \<noteq> typ_uinfo_t TYPE(word8) \<rbrakk> \<Longrightarrow>
+   clift (hrs_htd_update (ptr_retyps_gen 1 (q :: 'a::mem_type ptr) False) hrs) =
+   (clift hrs)(q \<mapsto> h_val (hrs_mem hrs) q)"
+  apply (cases q, hypsubst)
+  apply (subst clift_ptr_retyps_gen_h_val; simp?)
+   apply (simp add: addr_card_wb[symmetric])
+  apply (simp add: fun_eq_iff cong: if_cong)
+  done
+
+lemma h_t_array_valid_ptr_retyps_gen_array:
+  "\<lbrakk> 0 < n; n * size_of TYPE('a) < 2 ^ word_bits \<rbrakk> \<Longrightarrow>
+   h_t_array_valid (ptr_retyps_gen n (p :: 'a::wf_type ptr) True htd) p n"
+  by (simp add: ptr_retyps_gen_def h_t_array_valid_retyp addr_card_wb)
+
+lemma h_t_array_valid_retype_step:
+  "\<lbrakk> h_t_array_valid (hrs_htd hrs) p n;
+     region_is_bytes' (ptr_val q) (m * size_of TYPE('a)) (hrs_htd hrs) \<rbrakk> \<Longrightarrow>
+   h_t_array_valid
+     (hrs_htd (hrs_htd_update (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr) hrs)) p n"
+  unfolding hrs_htd_update
+  by (erule h_t_array_valid_ptr_retyps_gen[OF refl, rotated])
+
+end (* kernel_m *)
+
 end

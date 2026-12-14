@@ -90,13 +90,13 @@ locale kernel = kernel_all_substitute + state_rel
 context state_rel
 begin
 
-abbreviation x64KSSKIMPML4_Ptr :: "(pml4e_C[512]) ptr" where
+abbreviation x64KSSKIMPML4_Ptr :: "(pml4e_C[pt_array_len]) ptr" where
   "x64KSSKIMPML4_Ptr \<equiv> pml4_Ptr (symbol_table ''x64KSSKIMPML4'')"
 
-abbreviation x64KSSKIMPDPT_Ptr :: "(pdpte_C[512]) ptr" where
+abbreviation x64KSSKIMPDPT_Ptr :: "(pdpte_C[pt_array_len]) ptr" where
   "x64KSSKIMPDPT_Ptr \<equiv> pdpt_Ptr (symbol_table ''x64KSSKIMPDPT'')"
 
-abbreviation x64KSSKIMPD_Ptr :: "(pde_C[512]) ptr" where
+abbreviation x64KSSKIMPD_Ptr :: "(pde_C[pt_array_len]) ptr" where
   "x64KSSKIMPD_Ptr \<equiv> pd_Ptr (symbol_table ''x64KSSKIMPD'')"
 
 (* relates fixed adresses *)
@@ -203,7 +203,7 @@ where
     carch_globals astate \<and>
     cur_fpu_relation (x64KSCurFPUOwner astate) (ksCurFPUOwner_' cstate)"
 
-end
+end (* state_rel *)
 
 context begin interpretation Arch . (*FIXME: arch-split*)
 

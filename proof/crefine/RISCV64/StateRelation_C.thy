@@ -91,7 +91,7 @@ locale kernel = kernel_all_substitute + state_rel
 context state_rel
 begin
 
-abbreviation riscvKSGlobalPT_Ptr :: "(pte_C[512]) ptr" where
+abbreviation riscvKSGlobalPT_Ptr :: "(pte_C[pt_array_len]) ptr" where
   "riscvKSGlobalPT_Ptr \<equiv> pt_Ptr (symbol_table ''kernel_root_pageTable'')"
 
 (* Not state dependency needed, because these are all fixed addresses: *)
@@ -100,7 +100,7 @@ definition globalPTs_to_H :: "nat \<Rightarrow> obj_ref list" where
      if level = maxPTLevel
      then [symbol_table ''kernel_root_pageTable'']
      else if level = maxPTLevel-1
-     then [symbol_table ''kernel_image_level2_pt'']
+     then [symbol_table ''kernel_image_level1_pt'']
      else []"
 
 (* relates fixed addresses *)
@@ -130,7 +130,7 @@ where
     array_relation ((=) \<circ> option_to_ptr) (2^asid_high_bits - 1) (riscvKSASIDTable astate) (riscvKSASIDTable_' cstate) \<and>
     carch_globals astate"
 
-end
+end (* state_rel *)
 
 context begin interpretation Arch . (*FIXME: arch-split*)
 

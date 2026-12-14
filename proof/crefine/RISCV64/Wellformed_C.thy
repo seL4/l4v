@@ -35,10 +35,17 @@ abbreviation
   ap_Ptr :: "word64 \<Rightarrow> asid_pool_C ptr" where "ap_Ptr == Ptr"
 abbreviation
   pte_Ptr :: "word64 \<Rightarrow> pte_C ptr" where "pte_Ptr == Ptr"
-abbreviation
-  pt_Ptr :: "machine_word \<Rightarrow> (pte_C[512]) ptr" where "pt_Ptr == Ptr"
+(* C array size corresponding to the page table size *)
+value_type pt_array_len = "(2::nat) ^ LENGTH(pt_index_len)"
 
-type_synonym tcb_cnode_array = "cte_C[5]"
+abbreviation
+  pt_Ptr :: "machine_word \<Rightarrow> (pte_C[pt_array_len]) ptr" where "pt_Ptr == Ptr"
+
+(* The number of CTE slots in a TCB *)
+declare Kernel_C.tcbCNodeEntries_def[code]
+value_type tcb_cnode_entries = "unat Kernel_C.tcbCNodeEntries"
+
+type_synonym tcb_cnode_array = "cte_C[tcb_cnode_entries]"
 type_synonym registers_count = 35
 type_synonym registers_array = "machine_word[registers_count]"
 
@@ -240,7 +247,7 @@ lemma framesize_from_H_eq:
   by (cases sz; cases sz';
       simp add: framesize_from_H_def framesize_defs)
 
-end
+end (* Arch *)
 
 record cte_CL =
   cap_CL :: cap_CL
@@ -418,6 +425,10 @@ lemma unat_numDomains_to_H:
 lemma unat_domScheduleLength_to_H:
   "unat domScheduleLength = numDomainSchedules"
   by (simp add: domScheduleLength_def Kernel_Config.numDomainSchedules_def)
+
+lemma unat_of_nat_timeSlice:
+  "unat (of_nat timeSlice :: machine_word) = timeSlice"
+  by (simp add: Kernel_Config.timeSlice_def)
 
 lemma maxDom_to_H:
   "ucast maxDom = maxDomain"
@@ -635,6 +646,6 @@ schematic_goal size_frameRegisters:
                 RISCV64.frameRegisters_def)
      (simp add: Suc_eq_plus1)
 
-end
+end (* Arch *)
 
 end

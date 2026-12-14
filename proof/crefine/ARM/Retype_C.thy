@@ -1591,6 +1591,25 @@ lemma cmap_relation_array_add_array[OF refl]:
   apply (rule shiftl_less_t2n, rule word_of_nat_less, simp_all add: word_bits_def)
   done
 
+lemma cpte_relation_makeObject:
+  "cpte_relation makeObject (from_bytes (replicate (size_of TYPE(pte_C)) 0))"
+  unfolding cpte_relation_def
+  supply if_cong[cong]
+  apply (simp add: Let_def makeObject_pte size_of_def pte_lift_def)
+  apply (simp add: from_bytes_def)
+  apply (simp add: typ_info_simps pte_C_tag_def pte_lift_def pte_get_tag_def
+                   size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
+  apply (simp add: final_pad_def size_td_lt_ti_typ_pad_combine Let_def
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
+  apply (simp add: array_tag_n.simps)
+  apply (simp add: final_pad_def size_td_lt_ti_typ_pad_combine Let_def
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: update_ti_t_word32_0s pte_tag_defs)
+  done
+
 lemma createObjects_ccorres_pte:
   defines "ko \<equiv> (KOArch (KOPTE (makeObject :: pte)))"
   shows "\<forall>\<sigma> x. (\<sigma>, x) \<in> rf_sr \<and> ptr \<noteq> 0
@@ -1636,24 +1655,7 @@ proof (intro impI allI)
   have mko: "\<And>dev d. makeObjectKO dev d (Inr ARM_H.PageTableObject) = Some ko"
     by (simp add: ko_def makeObjectKO_def)
 
-  have relrl:
-    "cpte_relation makeObject (from_bytes (replicate (size_of TYPE(pte_C)) 0))"
-    unfolding cpte_relation_def
-    supply if_cong[cong]
-    apply (simp add: Let_def makeObject_pte size_of_def pte_lift_def)
-    apply (simp add: from_bytes_def)
-    apply (simp add: typ_info_simps pte_C_tag_def pte_lift_def pte_get_tag_def
-                     size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
-    apply (simp add: final_pad_def size_td_lt_ti_typ_pad_combine Let_def
-                     size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-                     ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
-    apply (simp add: array_tag_n.simps)
-    apply (simp add: final_pad_def size_td_lt_ti_typ_pad_combine Let_def
-                     size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-                     ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: update_ti_t_word32_0s pte_tag_defs)
-    done
+  note relrl = cpte_relation_makeObject
 
   (* /obj specific *)
 
@@ -1770,6 +1772,38 @@ proof (intro impI allI)
       Int_ac del: replicate_numeral)
 qed
 
+lemma from_bytes_pde_C_zero:
+  "from_bytes (replicate (size_of TYPE(pde_C)) 0) =
+   pde_C.words_C_update (\<lambda>_. Arrays.update (pde_C.words_C undefined) 0 0) undefined"
+  apply (simp add: from_bytes_def)
+  apply (simp add: typ_info_simps pde_C_tag_def pde_lift_def pde_get_tag_def
+                   size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
+  apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
+  apply (simp add: array_tag_n.simps)
+  apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: update_ti_t_word32_0s pde_tag_defs)
+  done
+
+lemma cpde_relation_makeObject:
+  "cpde_relation makeObject (from_bytes (replicate (size_of TYPE(pde_C)) 0))"
+  unfolding cpde_relation_def
+  apply (simp only: from_bytes_pde_C_zero)
+  apply (simp add: Let_def makeObject_pde pde_lift_def)
+  apply (simp add: pde_lift_def pde_get_tag_def pde_pde_invalid_def)
+  done
+
+lemma pde_stored_asid_from_bytes_zero:
+  "pde_stored_asid (from_bytes (replicate (size_of TYPE(pde_C)) 0)) = None"
+  apply (simp only: from_bytes_pde_C_zero)
+  apply (simp add: pde_stored_asid_def pde_lift_def pde_pde_invalid_lift_def Let_def
+                   pde_get_tag_def pde_pde_invalid_def)
+  done
+
 lemma createObjects_ccorres_pde:
   defines "ko \<equiv> (KOArch (KOPDE (makeObject :: pde)))"
   shows "\<forall>\<sigma> x. (\<sigma>, x) \<in> rf_sr \<and> ptr \<noteq> 0
@@ -1813,37 +1847,8 @@ proof (intro impI allI)
   note blah[simp del] =  atLeastAtMost_iff atLeastatMost_subset_iff atLeastLessThan_iff
           Int_atLeastAtMost atLeastatMost_empty_iff split_paired_Ex
 
-  have relrl':
-    "from_bytes (replicate (size_of TYPE(pde_C)) 0)
-          = pde_C.words_C_update (\<lambda>_. Arrays.update (pde_C.words_C undefined) 0 0) undefined"
-    apply (simp add: from_bytes_def)
-    apply (simp add: typ_info_simps pde_C_tag_def pde_lift_def pde_get_tag_def
-      size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
-    apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine Let_def
-      size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-      ti_typ_pad_combine_def Let_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
-    apply (simp add: array_tag_n.simps)
-    apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine Let_def
-      size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-      ti_typ_pad_combine_def Let_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: update_ti_t_word32_0s pde_tag_defs)
-    done
-
-  have relrl:
-    "cpde_relation makeObject (from_bytes (replicate (size_of TYPE(pde_C)) 0))"
-    unfolding cpde_relation_def
-    apply (simp only: relrl')
-    apply (simp add: Let_def makeObject_pde pde_lift_def)
-    apply (simp add: pde_lift_def pde_get_tag_def pde_pde_invalid_def)
-    done
-
-  have stored_asid: "pde_stored_asid (from_bytes (replicate (size_of TYPE(pde_C)) 0))
-                            = None"
-    apply (simp only: relrl')
-    apply (simp add: pde_stored_asid_def pde_lift_def pde_pde_invalid_lift_def Let_def
-                     pde_get_tag_def pde_pde_invalid_def)
-    done
+  note relrl = cpde_relation_makeObject
+  note stored_asid = pde_stored_asid_from_bytes_zero
 
   (* /obj specific *)
 
@@ -2341,7 +2346,7 @@ lemma insertNewCap_ccorres1:
         | simp add: typ_heap_simps')+
   done
 
-end
+end (* kernel_m *)
 
 locale insertNewCap_i_locale = kernel
 begin
@@ -3348,6 +3353,40 @@ lemma pageBitsForSize_mess_multi:
   apply (case_tac sz,simp+)
   done
 
+value_type user_data_idx_len = "pageBits - word_size_bits :: nat"
+
+lemma user_data_C_words_from_bytes_zero:
+  fixes off :: "user_data_idx_len word"
+  assumes zs: "zs = (replicate (2 ^ pageBits) 0 :: word8 list)"
+  shows "index (user_data_C.words_C (from_bytes zs)) (unat off) = 0"
+proof -
+  note Kernel_C.user_data_C_size[simp del]
+  have "length zs = size_of TYPE(user_data_C)"
+    by (simp add: zs pageBits_def Kernel_C.user_data_C_size)
+  then show ?thesis
+    apply (simp add: from_bytes_def)
+    apply (simp add: typ_info_simps user_data_C_tag_def)
+    apply (simp add: ti_typ_pad_combine_empty_ti ti_typ_pad_combine_td align_of_def padup_def
+                     final_pad_def size_td_lt_ti_typ_pad_combine Let_def align_td_array'
+                     size_td_array size_of_def
+                cong: if_cong)
+    apply (simp add: update_ti_adjust_ti update_ti_t_word32_0s typ_info_simps update_ti_t_ptr_0s
+                     ti_typ_pad_combine_empty_ti ti_typ_pad_combine_td align_of_def padup_def
+                     final_pad_def size_td_lt_ti_typ_pad_combine Let_def align_td_array'
+                     size_td_array
+                cong: if_cong)
+    apply (subst update_ti_t_array_rep_word0)
+     apply (unfold zs)[1]
+     apply (rule arg_cong[where f="\<lambda>x. replicate x 0"])
+     apply (simp (no_asm) add: size_of_def pageBits_def)
+    apply (subst index_foldr_update)
+      apply (rule order_less_le_trans[OF unat_lt2p])
+      apply simp
+     apply simp
+    apply simp
+    done
+qed
+
 lemma createObjects_ccorres_user_data:
   defines "ko \<equiv> KOUserData"
   shows "\<forall>\<sigma> x. (\<sigma>, x) \<in> rf_sr \<and> range_cover ptr sz (gbits + pageBits) n
@@ -3415,31 +3454,9 @@ proof (intro impI allI)
 
   define big_0s where "big_0s \<equiv> (replicate (2^pageBits) 0) :: word8 list"
 
-  have "length big_0s = 4096" unfolding big_0s_def
-    by simp (simp add: pageBits_def)
-
-  hence i1: "\<And>off :: 10 word. index (user_data_C.words_C (from_bytes big_0s)) (unat off) = 0"
-    apply (simp add: from_bytes_def)
-    apply (simp add: typ_info_simps user_data_C_tag_def)
-    apply (simp add: ti_typ_pad_combine_empty_ti ti_typ_pad_combine_td align_of_def padup_def
-      final_pad_def size_td_lt_ti_typ_pad_combine Let_def align_td_array' size_td_array size_of_def
-      cong: if_cong)
-    apply (simp add: update_ti_adjust_ti update_ti_t_word32_0s
-      typ_info_simps update_ti_t_ptr_0s
-      ti_typ_pad_combine_empty_ti ti_typ_pad_combine_td
-      align_of_def padup_def
-      final_pad_def size_td_lt_ti_typ_pad_combine Let_def
-      align_td_array' size_td_array cong: if_cong)
-    apply (subst update_ti_t_array_rep_word0)
-     apply (unfold big_0s_def)[1]
-     apply (rule arg_cong [where f = "\<lambda>x. replicate x 0"])
-     apply (simp (no_asm) add: size_of_def pageBits_def)
-    apply (subst index_foldr_update)
-      apply (rule order_less_le_trans [OF unat_lt2p])
-      apply simp
-     apply simp
-    apply simp
-    done
+  have i1: "\<And>off :: user_data_idx_len word.
+              index (user_data_C.words_C (from_bytes big_0s)) (unat off) = 0"
+    by (rule user_data_C_words_from_bytes_zero) (simp add: big_0s_def)
 
   have p2dist: "n * (2::nat) ^ (gbits + pageBits) = n * 2 ^ gbits * 2 ^ pageBits" (is "?lhs = ?rhs")
     by (simp add:monoid_mult_class.power_add)
@@ -4145,7 +4162,7 @@ lemma placeNewObject_pde:
   apply (simp add: region_actually_is_bytes)
  done
 
-end
+end (* kernel_m *)
 
 context begin interpretation Arch . (*FIXME: arch-split*)
 end
@@ -7345,5 +7362,81 @@ shows  "ccorres dc xfdc
                         ARMSectionBits_def ARMSuperSectionBits_def)+
 
 end
+
+text \<open>
+  Empty heap type descriptions and retyping of untyped regions, for constructing concrete
+  heaps.\<close>
+context kernel_m begin
+
+lemma h_t_valid_empty_htd[simp]:
+  "\<not> h_t_valid empty_htd g (p :: 'a::mem_type ptr)"
+  by (fastforce dest: h_t_valid_not_empty[where x="ptr_val p"] simp: empty_htd_def intvl_self)
+
+lemma clift_empty_htd[simp]:
+  "clift (m, empty_htd) = (Map.empty :: 'a::mem_type typ_heap)"
+  by (simp add: fun_eq_iff lift_t_if)
+
+lemma region_is_bytes'_empty_htd[simp]:
+  "region_is_bytes' p n empty_htd"
+  by (simp add: region_is_bytes'_def empty_htd_def)
+
+lemma htd_safe_empty_htd[simp]:
+  "htd_safe D empty_htd"
+  by (simp add: htd_safe_def)
+
+lemma region_is_bytes'_ptr_retyps_gen_disjoint:
+  "\<lbrakk> region_is_bytes' p n htd; {p ..+ n} \<inter> {ptr_val q ..+ m * size_of TYPE('a)} = {} \<rbrakk> \<Longrightarrow>
+   region_is_bytes' p n (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr htd)"
+  unfolding region_is_bytes'_def
+  apply clarsimp
+  apply (subst (asm) ptr_retyps_gen_out, blast)
+  apply fastforce
+  done
+
+text \<open>Retyping a region outside the set @{term T} of typed addresses.\<close>
+lemma region_is_bytes'_retype_step:
+  "\<lbrakk> \<And>p n. {p ..+ n} \<inter> T = {} \<Longrightarrow> region_is_bytes' p n (hrs_htd hrs);
+     {ptr_val q ..+ m * size_of TYPE('a)} \<subseteq> R; {p ..+ n} \<inter> (T \<union> R) = {} \<rbrakk> \<Longrightarrow>
+   region_is_bytes' p n
+     (hrs_htd (hrs_htd_update (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr) hrs))"
+  unfolding hrs_htd_update
+  by (rule region_is_bytes'_ptr_retyps_gen_disjoint; blast)
+
+lemma clift_ptr_retyps_gen_other_Ptr:
+  "\<lbrakk> region_is_bytes' p (n * size_of TYPE('a)) (hrs_htd hrs);
+     n * size_of TYPE('a::mem_type) < 2 ^ word_bits;
+     typ_uinfo_t TYPE('b) \<bottom>\<^sub>t typ_uinfo_t TYPE('a);
+     typ_uinfo_t TYPE('b::mem_type) \<noteq> typ_uinfo_t TYPE(word8) \<rbrakk> \<Longrightarrow>
+   (clift (hrs_htd_update (ptr_retyps_gen n (Ptr p :: 'a ptr) arr) hrs) :: 'b typ_heap) =
+   clift hrs"
+  by (rule clift_ptr_retyps_gen_other; simp)
+
+lemma clift_ptr_retyp_zero:
+  "\<lbrakk> c_guard q; region_is_bytes' (ptr_val q) (size_of TYPE('a)) (hrs_htd hrs);
+     typ_uinfo_t TYPE('a) \<noteq> typ_uinfo_t TYPE(word8);
+     heap_list (hrs_mem hrs) (size_of TYPE('a)) (ptr_val q) =
+     replicate (size_of TYPE('a)) 0 \<rbrakk> \<Longrightarrow>
+   clift (hrs_htd_update (ptr_retyps_gen 1 (q :: 'a::mem_type ptr) False) hrs) =
+   (clift hrs)(q \<mapsto> from_bytes (replicate (size_of TYPE('a)) 0))"
+  apply (cases q, hypsubst)
+  apply (subst clift_ptr_retyps_gen_prev_memset_same[where nb="size_of TYPE('a)"]; simp?)
+   apply (simp add: addr_card_wb[symmetric])
+  apply (simp add: fun_eq_iff)
+  done
+
+lemma h_t_array_valid_ptr_retyps_gen_array:
+  "\<lbrakk> 0 < n; n * size_of TYPE('a) < 2 ^ word_bits \<rbrakk> \<Longrightarrow>
+   h_t_array_valid (ptr_retyps_gen n (p :: 'a::wf_type ptr) True htd) p n"
+  by (simp add: ptr_retyps_gen_def h_t_array_valid_retyp addr_card_wb)
+
+lemma h_t_array_valid_retype_step:
+  "\<lbrakk> h_t_array_valid (hrs_htd hrs) p n;
+     region_is_bytes' (ptr_val q) (m * size_of TYPE('a)) (hrs_htd hrs) \<rbrakk> \<Longrightarrow>
+   h_t_array_valid
+     (hrs_htd (hrs_htd_update (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr) hrs)) p n"
+  unfolding hrs_htd_update
+  by (erule h_t_array_valid_ptr_retyps_gen[OF refl, rotated])
+
+end (* kernel_m *)
 
 end

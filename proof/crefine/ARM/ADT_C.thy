@@ -1523,6 +1523,11 @@ definition (in state_rel)
   where
   "do_user_op_C uop \<equiv> monad_to_transition (doUserOp_C uop)"
 
+(* Take the initial states on the C level to be all C states that are related to an initial state of
+   the design spec. See Init_C for a witness that this set is not empty. *)
+definition (in state_rel) Init_C :: "det_ext observable \<Rightarrow> cstate global_state set" where
+  "Init_C \<equiv> \<lambda>_. lift_state_relation {(s, s'). cstate_relation s (globals s')} `` Init_H"
+
 context kernel_m
 begin
 
