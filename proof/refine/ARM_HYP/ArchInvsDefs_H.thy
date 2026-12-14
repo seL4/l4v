@@ -109,7 +109,7 @@ definition isArchSGISignalCap :: "capability \<Rightarrow> bool" where
 
 primrec acapBits :: "arch_capability \<Rightarrow> nat" where
   "acapBits (ASIDPoolCap x y) = asidLowBits + 2"
-| "acapBits ASIDControlCap = asidHighBits + 2"
+| "acapBits ASIDControlCap = 0"
 | "acapBits (PageCap d x y sz z) = pageBitsForSize sz"
 | "acapBits (PageTableCap x y) = 12"
 | "acapBits (PageDirectoryCap x y) = 14"
