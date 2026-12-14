@@ -453,4 +453,117 @@ proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact X64.Init_R_3_assms)?)?)
 qed
 
+section \<open>Further facts about the example state\<close>
+
+(* For use in the C-level example state proofs. *)
+
+context Arch begin arch_global_naming
+
+lemma init_arch_objs_H_cases:
+  "init_arch_objs_H p = Some ko \<Longrightarrow>
+   (\<exists>idx. p = init_table_slot init_global_pml4 idx \<and>
+          ko = KOArch (KOPML4E (init_pml4e_to_H (global_pml4 idx)))) \<or>
+   (\<exists>idx. p = init_table_slot init_global_pdpt idx \<and>
+          ko = KOArch (KOPDPTE (init_pdpte_to_H (global_pdpt idx)))) \<or>
+   (\<exists>idx. p = init_table_slot init_global_pd idx \<and>
+          ko = KOArch (KOPDE (init_pde_to_H (global_pd idx))))"
+  apply (prop_tac "p \<in> dom init_arch_objs_H", fastforce)
+  apply (simp only: dom_init_arch_objs_H)
+  apply (elim UnE rangeE;
+         fastforce simp: init_arch_objs_H_slots
+                   simp del: global_pml4_def global_pdpt_def global_pd_def)
+  done
+
+lemma init_pspace_H_obj_cases:
+  "init_pspace_H p = Some ko \<Longrightarrow>
+   ko = KOCTE makeObject \<or> ko = KOTCB init_idle_tcb_H \<or> (\<exists>pml4e. ko = KOArch (KOPML4E pml4e)) \<or>
+   (\<exists>pdpte. ko = KOArch (KOPDPTE pdpte)) \<or> (\<exists>pde. ko = KOArch (KOPDE pde))"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_cases)
+
+lemma init_pspace_H_arch_iff:
+  "(init_pspace_H p = Some (KOArch ako)) = (init_arch_objs_H p = Some (KOArch ako))"
+  by (auto dest!: init_pspace_H_cases simp: init_pspace_H_arch)
+
+lemma init_table_slot_of_nat:
+  "k < 2 ^ ptTranslationBits \<Longrightarrow>
+   init_table_slot base (of_nat k) = base + of_nat k * 2 ^ word_size_bits"
+  by (simp add: init_table_slot_def word_size_bits_def ptTranslationBits_def shiftl_t2n
+                ucast_of_nat_small mult.commute)
+
+lemma range_init_table_slot:
+  "range (init_table_slot base) =
+   (\<lambda>k. base + of_nat k * 2 ^ word_size_bits) ` {k. k < 2 ^ ptTranslationBits}"
+  apply (rule set_eqI, rule iffI; clarsimp)
+   apply (rename_tac idx)
+   apply (rule_tac x="unat idx" in image_eqI)
+    apply (simp add: init_table_slot_def word_size_bits_def shiftl_t2n ucast_nat_def mult.commute)
+   apply (simp add: ptTranslationBits_def unat_lt2p[where 'a=pt_index_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: init_table_slot_of_nat)
+  done
+
+lemma init_table_slot_cover:
+  assumes p_base: "p && ~~ mask table_size = base"
+  assumes p_al: "is_aligned p word_size_bits"
+  shows "p \<in> range (init_table_slot base)"
+proof -
+  have "p = init_table_slot base (ucast (p >> word_size_bits))"
+    using p_base p_al
+    apply (clarsimp simp: init_table_slot_def bit_simps is_aligned_mask mask_def)
+    apply word_bitwise
+    done
+  then show ?thesis
+    by (rule range_eqI)
+qed
+
+lemma init_irq_node_slots:
+  "range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) =
+   (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: shiftl_t2n mult.commute)
+   apply (rename_tac irq)
+   apply (rule_tac x="unat irq" in image_eqI; simp add: ucast_nat_def)
+   apply (rule unat_lt2p[where 'a=irq_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small)
+  done
+
+lemma init_cte_at'_iff:
+  "cte_at' p init_H_st =
+   (p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)} \<union>
+        (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots})"
+  by (simp add: init_cte_at'_range_iff init_irq_node_slots dom_tcb_cte_cases_of_nat image_image)
+
+lemma map_to_ctes_init_pspace_H:
+  "map_to_ctes init_pspace_H =
+   (\<lambda>p. if p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) `
+                  {k. k < 2 ^ LENGTH(irq_len)} \<union>
+                (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots}
+        then Some (CTE NullCap nullMDBNode)
+        else None)"
+  unfolding init_cte_at'_iff[symmetric]
+  by (auto simp: fun_eq_iff cte_wp_at_ctes_of ksPSpace_init_H_st
+           dest: init_ctes_of_Null[simplified ksPSpace_init_H_st])
+
+lemma init_global_tables_aligned_bits:
+  "is_aligned init_global_pml4 pml4Bits"
+  "is_aligned init_global_pdpt pdptBits"
+  "is_aligned init_global_pd pdBits"
+  using init_global_tables_aligned
+  by (simp_all add: bit_simps)
+
+lemma init_ioport_table_ptr_aligned:
+  "is_aligned init_ioport_table_ptr init_ioport_table_bits"
+  by (simp add: init_ioport_table_ptr_def init_ioport_table_bits_def kernel_base_def
+                is_aligned_def)
+
+lemma init_global_tables_neq_0:
+  "init_global_pml4 \<noteq> 0"
+  "init_global_pdpt \<noteq> 0"
+  "init_global_pd \<noteq> 0"
+  by (simp_all add: init_global_pml4_def init_global_pdpt_def init_global_pd_def kernel_base_def)
+
+end (* Arch *)
+
 end

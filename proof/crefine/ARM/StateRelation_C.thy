@@ -111,10 +111,10 @@ locale kernel = kernel_all_substitute + state_rel
 context state_rel
 begin
 
-abbreviation armKSGlobalPD_Ptr :: "(pde_C[4096]) ptr" where
+abbreviation armKSGlobalPD_Ptr :: "(pde_C[pd_array_len]) ptr" where
   "armKSGlobalPD_Ptr \<equiv> pd_Ptr (symbol_table ''armKSGlobalPD'')"
 
-abbreviation armKSGlobalPT_Ptr :: "(pte_C[256]) ptr" where
+abbreviation armKSGlobalPT_Ptr :: "(pte_C[pt_array_len]) ptr" where
   "armKSGlobalPT_Ptr \<equiv> pt_Ptr (symbol_table ''armKSGlobalPT'')"
 
 (* relates fixed adresses *)
@@ -135,7 +135,7 @@ where
        = set_option \<circ> (pde_stored_asid  \<circ>\<^sub>m clift (t_hrs_' cstate) \<circ>\<^sub>m pd_pointer_to_asid_slot) \<and>
   carch_globals astate"
 
-end
+end (* state_rel *)
 
 context begin interpretation Arch . (*FIXME: arch-split*)
 

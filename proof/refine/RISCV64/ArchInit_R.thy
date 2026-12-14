@@ -346,4 +346,131 @@ proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact RISCV64.Init_R_3_assms)?)?)
 qed
 
+section \<open>Further facts about the example state\<close>
+
+(* For use in the C-level example state proofs. *)
+
+context Arch begin arch_global_naming
+
+lemma init_arch_objs_H_pte:
+  "init_arch_objs_H p = Some ko \<Longrightarrow> \<exists>pte. ko = KOArch (KOPTE pte)"
+  by (auto simp: init_arch_objs_H_def split: if_split_asm)
+
+lemma init_pspace_H_obj_cases:
+  "init_pspace_H p = Some ko \<Longrightarrow>
+   ko = KOCTE makeObject \<or> ko = KOTCB init_idle_tcb_H \<or> (\<exists>pte. ko = KOArch (KOPTE pte))"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_pte)
+
+lemma init_pspace_H_arch_iff:
+  "(init_pspace_H p = Some (KOArch ako)) = (init_arch_objs_H p = Some (KOArch ako))"
+  by (auto dest!: init_pspace_H_cases simp: init_pspace_H_arch)
+
+(* The index of the kernel window entry in the global top-level page table. *)
+definition init_kernel_window_index :: pt_index where
+  "init_kernel_window_index \<equiv> ucast (pt_index max_pt_level pptr_base)"
+
+lemma init_kernel_window_index_value:
+  "init_kernel_window_index = 0x100"
+  by (simp add: init_kernel_window_index_def pt_index_def pptr_base_def pptrBase_def
+                canonical_bit_def pt_bits_left_def level_defs bit_simps mask_def)
+
+(* The entries of the global page tables. Only two entries of the top-level table are valid. *)
+lemma init_global_pte_H_invalid:
+  "\<lbrakk> idx \<noteq> init_kernel_window_index; idx \<noteq> elf_index \<rbrakk> \<Longrightarrow>
+   init_global_pte_H idx = InvalidPTE"
+  by (simp add: init_global_pte_H_def global_pte_def init_pte_to_H_def
+                init_kernel_window_index_value)
+
+lemma init_pt_slots_of_nat:
+  fixes base :: machine_word
+  shows
+    "range (\<lambda>idx::pt_index. base + (ucast idx << pteBits)) =
+     (\<lambda>k. base + of_nat k * 2 ^ pteBits) ` {k. k < 2 ^ ptTranslationBits}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: shiftl_t2n mult.commute)
+   apply (rename_tac idx)
+   apply (rule_tac x="unat idx" in image_eqI; simp add: ucast_nat_def)
+   apply (simp add: ptTranslationBits_def unat_lt2p[where 'a=pt_index_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small ptTranslationBits_def)
+  done
+
+lemmas init_global_pt_slots =
+  init_pt_slots_of_nat[of riscv_global_pt_ptr, folded init_global_pt_slot_def]
+  init_pt_slots_of_nat[of riscv_global_level1_pt_ptr, folded init_global_level1_pt_slot_def]
+
+(* The page-table-sized aligned blocks of PTEs in the example state are exactly the two global
+   page tables, for the array relation of the state relation. *)
+lemma init_pt_slot_cover:
+  fixes p :: machine_word
+  assumes p_base: "p && ~~ mask ptBits = base"
+  assumes p_al: "is_aligned p pteBits"
+  shows "p \<in> range (\<lambda>idx::pt_index. base + (ucast idx << pteBits))"
+proof -
+  have "p = base + (ucast (ucast (p >> pteBits) :: pt_index) << pteBits)"
+    using p_base p_al
+    apply (clarsimp simp: bit_simps is_aligned_mask mask_def)
+    apply word_bitwise
+    done
+  then show ?thesis
+    by (rule range_eqI)
+qed
+
+lemma init_pt_slot_aligned_base:
+  fixes base :: machine_word
+  assumes base: "is_aligned base ptBits"
+  assumes p: "is_aligned (base + (ucast (idx::pt_index) << pteBits)) ptBits"
+  shows "base + (ucast idx << pteBits) = base"
+proof -
+  have "is_aligned (ucast idx << pteBits :: machine_word) ptBits"
+    by (rule is_aligned_addD1[OF p base])
+  then have "(ucast idx << pteBits :: machine_word) = 0"
+    apply (clarsimp simp: bit_simps is_aligned_mask mask_def)
+    apply word_bitwise
+    done
+  then show ?thesis
+    by simp
+qed
+
+lemma init_irq_node_slots:
+  "range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) =
+   (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: shiftl_t2n mult.commute)
+   apply (rename_tac irq)
+   apply (rule_tac x="unat irq" in image_eqI; simp add: ucast_nat_def)
+   apply (rule unat_lt2p[where 'a=irq_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small)
+  done
+
+lemma init_cte_at'_iff:
+  "cte_at' p init_H_st =
+   (p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)} \<union>
+        (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots})"
+  by (simp add: init_cte_at'_range_iff init_irq_node_slots dom_tcb_cte_cases_of_nat image_image)
+
+lemma map_to_ctes_init_pspace_H:
+  "map_to_ctes init_pspace_H =
+   (\<lambda>p. if p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) `
+                  {k. k < 2 ^ LENGTH(irq_len)} \<union>
+                (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots}
+        then Some (CTE NullCap nullMDBNode)
+        else None)"
+  unfolding init_cte_at'_iff[symmetric]
+  by (auto simp: fun_eq_iff cte_wp_at_ctes_of ksPSpace_init_H_st
+           dest: init_ctes_of_Null[simplified ksPSpace_init_H_st])
+
+lemma riscv_global_pt_ptr_neq_0:
+  "riscv_global_pt_ptr \<noteq> 0"
+  using init_arch_objs_H_slot[of 0, THEN init_pspace_H_arch, THEN init_pspace_H_neq_0]
+  by (simp add: init_global_pt_slot_def)
+
+lemma riscv_global_level1_pt_ptr_neq_0:
+  "riscv_global_level1_pt_ptr \<noteq> 0"
+  using init_arch_objs_H_level1_slot[of 0, THEN init_pspace_H_arch, THEN init_pspace_H_neq_0]
+  by (simp add: init_global_level1_pt_slot_def)
+
+end (* Arch *)
+
 end

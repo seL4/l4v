@@ -107,7 +107,7 @@ locale kernel = kernel_all_substitute + state_rel
 context state_rel
 begin
 
-abbreviation armUSGlobalPD_Ptr :: "(pde_C[2048]) ptr" where
+abbreviation armUSGlobalPD_Ptr :: "(pde_C[pd_array_len]) ptr" where
   "armUSGlobalPD_Ptr \<equiv> pd_Ptr (symbol_table ''armUSGlobalPD'')"
 
 (* relates fixed adresses *)
@@ -140,7 +140,7 @@ where
   gic_vcpu_num_list_regs_' cstate = of_nat (armKSGICVCPUNumListRegs astate) \<and>
   cur_vcpu_relation (armHSCurVCPU astate) (armHSCurVCPU_' cstate) (armHSVCPUActive_' cstate)"
 
-end
+end (* state_rel *)
 
 context begin interpretation Arch . (*FIXME: arch-split*)
 

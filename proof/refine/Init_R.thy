@@ -198,6 +198,10 @@ lemma init_irq_cnodes_relation:
   by (simp add: init_irq_cnodes_def init_irq_ctes_H_def cteSizeBits_cte_level_bits
                 pspace_relation_empty_cnodes)
 
+(* The number of CTE slots in a TCB, i.e. the size of dom tcb_cte_cases. *)
+definition tcb_cte_slots :: nat where
+  "tcb_cte_slots \<equiv> 5"
+
 (* Interface to the abstract initial state *)
 locale Init_R_2 = Init_R +
   assumes init_arch_kheap_ArchObj:
@@ -417,6 +421,47 @@ lemma init_tcbs_of':
                  projectKO_opt_tcb
            dest!: init_pspace_H_tcb
            split: option.splits kernel_object.splits)
+
+lemma init_pspace_H_neq_0:
+  "init_pspace_H p = Some ko \<Longrightarrow> p \<noteq> 0"
+  using init_no_0_obj'
+  by (cases "p = 0"; clarsimp simp: no_0_obj'_def ksPSpace_init_H_st)
+
+lemma idle_thread_ptr_neq_0:
+  "idle_thread_ptr \<noteq> 0"
+  by (rule init_pspace_H_neq_0[OF init_pspace_H_idle_thread])
+
+lemma init_irq_node_ptr_neq_0:
+  "init_irq_node_ptr \<noteq> 0"
+  using init_pspace_H_irq_node[of 0, THEN init_pspace_H_neq_0]
+  by simp
+
+lemma idle_thread_ptr_aligned:
+  "is_aligned idle_thread_ptr tcbBlockSizeBits"
+  using pspace_alignedD'[OF _ init_pspace_aligned', of idle_thread_ptr]
+  by (simp add: ksPSpace_init_H_st init_pspace_H_idle_thread gen_objBits_simps)
+
+lemma dom_tcb_cte_cases_of_nat:
+  "dom tcb_cte_cases = (\<lambda>k. of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots}"
+proof -
+  have "{k::nat. k < tcb_cte_slots} = {0, 1, 2, 3, 4}"
+    by (auto simp: tcb_cte_slots_def)
+  then show ?thesis
+    by (simp add: tcb_cte_cases_def shiftl_t2n mult.commute insert_commute)
+qed
+
+lemma init_cte_at'_range_iff:
+  "cte_at' p init_H_st =
+   (p \<in> range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) \<union>
+        (\<lambda>n. idle_thread_ptr + n) ` dom tcb_cte_cases)"
+  apply (rule iffI)
+   apply (clarsimp simp: cte_wp_at_cases' ksPSpace_init_H_st)
+   apply (fastforce dest!: init_pspace_H_cases init_arch_objs_H_type init_pspace_H_tcb
+                    simp: image_iff diff_eq_eq)
+  apply (erule UnE; clarsimp simp: cte_at'_obj_at' init_irq_node_real_cte_at')
+  apply (drule (1) bspec[OF _ domI])
+  apply (simp add: init_obj_at'_idle_thread)
+  done
 
 end (* Init_R_2 *)
 

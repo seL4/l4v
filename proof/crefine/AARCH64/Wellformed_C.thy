@@ -101,7 +101,11 @@ value_type num_vcpu_regs = "unat seL4_VCPUReg_Num"
 abbreviation
   vcpuregs_C_Ptr :: "addr \<Rightarrow> (machine_word[num_vcpu_regs]) ptr" where "vcpuregs_C_Ptr \<equiv> Ptr"
 
-type_synonym tcb_cnode_array = "cte_C[5]"
+(* The number of CTE slots in a TCB *)
+declare Kernel_C.tcbCNodeEntries_def[code]
+value_type tcb_cnode_entries = "unat Kernel_C.tcbCNodeEntries"
+
+type_synonym tcb_cnode_array = "cte_C[tcb_cnode_entries]"
 type_synonym registers_count = 37 (* length enum_register *)
 type_synonym registers_array = "machine_word[registers_count]"
 
@@ -299,7 +303,7 @@ lemma framesize_from_H_eq:
   by (cases sz; cases sz';
       simp add: framesize_from_H_def framesize_defs)
 
-end
+end (* Arch *)
 
 record cte_CL =
   cap_CL :: cap_CL
@@ -488,6 +492,10 @@ lemma unat_numDomains_to_H:
 lemma unat_domScheduleLength_to_H:
   "unat domScheduleLength = numDomainSchedules"
   by (simp add: domScheduleLength_def Kernel_Config.numDomainSchedules_def)
+
+lemma unat_of_nat_timeSlice:
+  "unat (of_nat timeSlice :: machine_word) = timeSlice"
+  by (simp add: Kernel_Config.timeSlice_def)
 
 lemma maxDom_to_H:
   "ucast maxDom = maxDomain"
@@ -840,6 +848,6 @@ schematic_goal maxPTLevel_val:
   "maxPTLevel = numeral ?n"
   by (simp add: maxPTLevel_def Kernel_Config.config_ARM_PA_SIZE_BITS_40_def)
 
-end
+end (* Arch *)
 
 end

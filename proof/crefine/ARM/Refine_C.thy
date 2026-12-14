@@ -1109,8 +1109,9 @@ lemma kernel_all_subset_kernel:
   apply (simp add: no_fail_getActiveIRQ_C)
   done
 
+(* The domain parameter is the bound for the domain of the heap in htd_safe in the state relation *)
 theorem true_refinement:
-  "kernel_global.ADT_C symbol_table armKSKernelVSpace_C uop
+  "kernel_global.ADT_C symbol_table domain armKSKernelVSpace_C uop
    \<sqsubseteq> ADT_H uop"
   apply (rule refinement_trans[OF _ refinement2])
   apply (simp add: kernel_global.ADT_C_def ADT_C_def)
@@ -1122,7 +1123,7 @@ theorem true_refinement:
   done
 
 theorem true_fp_refinement:
-  "kernel_global.ADT_FP_C symbol_table armKSKernelVSpace_C uop
+  "kernel_global.ADT_FP_C symbol_table domain armKSKernelVSpace_C uop
    \<sqsubseteq> ADT_H uop"
   apply (rule refinement_trans[OF _ fp_refinement])
   apply (simp add: kernel_global.ADT_FP_C_def ADT_FP_C_def)
@@ -1133,6 +1134,6 @@ theorem true_fp_refinement:
   apply (simp add: fw_sim_def rel_semi_def)
   done
 
-end
+end (* kernel_m *)
 
 end

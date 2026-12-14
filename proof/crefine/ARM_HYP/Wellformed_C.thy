@@ -38,10 +38,14 @@ abbreviation
   pte_Ptr :: "word32 \<Rightarrow> pte_C ptr" where "pte_Ptr == Ptr"
 abbreviation
   pde_Ptr :: "word32 \<Rightarrow> pde_C ptr" where "pde_Ptr == Ptr"
+
+value_type pt_array_len = "(2::nat) ^ LENGTH(pt_index_len)"
+value_type pd_array_len = "(2::nat) ^ LENGTH(pd_index_len)"
+
 abbreviation
-  pt_Ptr :: "32 word \<Rightarrow> (pte_C[512]) ptr" where "pt_Ptr == Ptr"
+  pt_Ptr :: "32 word \<Rightarrow> (pte_C[pt_array_len]) ptr" where "pt_Ptr == Ptr"
 abbreviation
-  pd_Ptr :: "32 word \<Rightarrow> (pde_C[2048]) ptr" where "pd_Ptr == Ptr"
+  pd_Ptr :: "32 word \<Rightarrow> (pde_C[pd_array_len]) ptr" where "pd_Ptr == Ptr"
 
 declare seL4_VCPUReg_Num_def[code]
 value_type num_vcpu_regs = "unat seL4_VCPUReg_Num"
@@ -58,6 +62,10 @@ abbreviation
 (* FIXME might be useful on other platforms if not existing already *)
 abbreviation
   word_Ptr :: "addr \<Rightarrow> machine_word ptr" where "word_Ptr \<equiv> Ptr"
+
+(* The number of CTE slots in a TCB *)
+declare Kernel_C.tcbCNodeEntries_def[code]
+value_type tcb_cnode_entries = "unat Kernel_C.tcbCNodeEntries"
 
 type_synonym registers_count = 20
 type_synonym registers_array = "machine_word[registers_count]"
@@ -259,7 +267,7 @@ gen_framesize_to_H:: "word32 \<Rightarrow> vmpage_size" where
   else if c = scast Kernel_C.ARMSection then ARMSection
   else ARMSuperSection"
 
-end
+end (* Arch *)
 
 record cte_CL =
   cap_CL :: cap_CL
@@ -452,6 +460,10 @@ lemma unat_numDomains_to_H:
 lemma unat_domScheduleLength_to_H:
   "unat domScheduleLength = numDomainSchedules"
   by (simp add: domScheduleLength_def Kernel_Config.numDomainSchedules_def)
+
+lemma unat_of_nat_timeSlice:
+  "unat (of_nat timeSlice :: machine_word) = timeSlice"
+  by (simp add: Kernel_Config.timeSlice_def)
 
 lemma maxDom_to_H:
   "ucast maxDom = maxDomain"
@@ -801,6 +813,6 @@ proof
     by (simp add: bang_eq)
 qed
 
-end
+end (* Arch *)
 
 end

@@ -411,4 +411,201 @@ proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact ARM.Init_R_3_assms)?)?)
 qed
 
+section \<open>Further facts about the example state\<close>
+
+(* For use in the C-level example state proofs. *)
+
+context Arch begin arch_global_naming
+
+lemmas init_table_bits = pdBits_def pdeBits_def ptBits_def pteBits_def
+
+(* The slot of the global page directory that maps the kernel window. *)
+abbreviation (input) init_kernel_pd_index :: pd_index where
+  "init_kernel_pd_index \<equiv> ucast (init_objs_base >> 20)"
+
+lemma init_global_pde_H_kernel:
+  "init_global_pde_H init_kernel_pd_index =
+   SectionPDE (addrFromPPtr init_objs_base) False 0 False False False VMKernelOnly"
+  by (simp add: init_global_pde_H_def init_pde_to_H_def vmrights_map_def)
+
+lemma init_global_pde_H_invalid:
+  "idx \<noteq> init_kernel_pd_index \<Longrightarrow> init_global_pde_H idx = InvalidPDE"
+  by (simp add: init_global_pde_H_def init_pde_to_H_def)
+
+lemma init_arch_objs_H_cases:
+  "init_arch_objs_H p = Some ko \<Longrightarrow>
+   (\<exists>idx. p = init_global_pd_slot idx \<and> ko = KOArch (KOPDE (init_global_pde_H idx))) \<or>
+   (\<exists>idx. p = init_global_pt_slot idx \<and> ko = KOArch (KOPTE InvalidPTE)) \<or>
+   p = init_globals_frame \<and> ko = KOUserData"
+  by (auto simp: init_arch_objs_H_def inj_init_global_pd_slot split: if_split_asm)
+
+lemma init_pspace_H_obj_cases:
+  "init_pspace_H p = Some ko \<Longrightarrow>
+   ko = KOCTE makeObject \<or> ko = KOTCB init_idle_tcb_H \<or> (\<exists>pde. ko = KOArch (KOPDE pde)) \<or>
+   ko = KOArch (KOPTE InvalidPTE) \<or> ko = KOUserData"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_cases)
+
+lemma init_pspace_H_arch_iff:
+  "(init_pspace_H p = Some (KOArch ako)) = (init_arch_objs_H p = Some (KOArch ako))"
+  by (auto dest!: init_pspace_H_cases simp: init_pspace_H_arch)
+
+lemma init_global_pd_slots:
+  "range init_global_pd_slot =
+   (\<lambda>k. init_global_pd + of_nat k * 2 ^ pdeBits) ` {k. k < 2 ^ (pdBits - pdeBits)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: init_global_pd_slot_def shiftl_t2n mult.commute)
+   apply (rename_tac idx)
+   apply (rule_tac x="unat idx" in image_eqI; simp add: ucast_nat_def)
+   apply (simp add: init_table_bits unat_lt2p[where 'a=pd_index_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small init_table_bits)
+  done
+
+lemma init_global_pt_slots:
+  "range init_global_pt_slot =
+   (\<lambda>k. init_global_pt + of_nat k * 2 ^ pteBits) ` {k. k < 2 ^ (ptBits - pteBits)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: init_global_pt_slot_def shiftl_t2n mult.commute)
+   apply (rename_tac idx)
+   apply (rule_tac x="unat idx" in image_eqI; simp add: ucast_nat_def)
+   apply (simp add: init_table_bits unat_lt2p[where 'a=pt_index_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small init_table_bits)
+  done
+
+lemma init_global_pd_slot_aligned:
+  assumes k: "k < 2 ^ (pdBits - pdeBits)"
+  assumes al: "is_aligned (init_global_pd + of_nat k * 2 ^ pdeBits) pdBits"
+  shows "k = 0"
+proof -
+  have less: "(of_nat k :: machine_word) * 2 ^ pdeBits < 2 ^ pdBits"
+    using k
+    by (simp add: init_table_bits word_less_nat_alt unat_word_ariths unat_of_nat)
+  from is_aligned_add_helper[OF init_global_pd_aligned less] al
+  have "(of_nat k :: machine_word) * 2 ^ pdeBits = 0"
+    by (simp add: is_aligned_mask)
+  then show ?thesis
+    using k
+    by (auto dest!: arg_cong[where f=unat] simp: init_table_bits unat_word_ariths unat_of_nat)
+qed
+
+lemma init_global_pt_slot_aligned:
+  assumes k: "k < 2 ^ (ptBits - pteBits)"
+  assumes al: "is_aligned (init_global_pt + of_nat k * 2 ^ pteBits) ptBits"
+  shows "k = 0"
+proof -
+  have less: "(of_nat k :: machine_word) * 2 ^ pteBits < 2 ^ ptBits"
+    using k
+    by (simp add: init_table_bits word_less_nat_alt unat_word_ariths unat_of_nat)
+  from is_aligned_add_helper[OF init_global_pt_aligned less] al
+  have "(of_nat k :: machine_word) * 2 ^ pteBits = 0"
+    by (simp add: is_aligned_mask)
+  then show ?thesis
+    using k
+    by (auto dest!: arg_cong[where f=unat] simp: init_table_bits unat_word_ariths unat_of_nat)
+qed
+
+lemma init_global_pd_slot_cover:
+  assumes p_base: "p && ~~ mask pdBits = init_global_pd"
+  assumes p_al: "is_aligned p pdeBits"
+  shows "p \<in> (\<lambda>k. init_global_pd + of_nat k * 2 ^ pdeBits) ` {k. k < 2 ^ (pdBits - pdeBits)}"
+proof -
+  have "p = init_global_pd + (p && mask pdBits)"
+    using word_plus_and_or_coroll2[of p "mask pdBits"] p_base
+    by (simp add: add.commute)
+  moreover
+  have "p && mask pdBits = of_nat (unat (p && mask pdBits >> pdeBits)) * 2 ^ pdeBits"
+    using p_al
+    by (simp add: shiftl_t2n[symmetric, simplified mult.commute] is_aligned_andI1
+                  shiftr_shiftl1)
+  moreover
+  have "unat (p && mask pdBits >> pdeBits) < 2 ^ (pdBits - pdeBits)"
+    apply (rule unat_less_helper)
+    apply (simp add: shiftr_over_and_dist mask_def init_table_bits
+                     order_le_less_trans[OF word_and_le1])
+    done
+  ultimately
+  show ?thesis
+    by force
+qed
+
+lemma init_global_pt_slot_cover:
+  assumes p_base: "p && ~~ mask ptBits = init_global_pt"
+  assumes p_al: "is_aligned p pteBits"
+  shows "p \<in> (\<lambda>k. init_global_pt + of_nat k * 2 ^ pteBits) ` {k. k < 2 ^ (ptBits - pteBits)}"
+proof -
+  have "p = init_global_pt + (p && mask ptBits)"
+    using word_plus_and_or_coroll2[of p "mask ptBits"] p_base
+    by (simp add: add.commute)
+  moreover
+  have "p && mask ptBits = of_nat (unat (p && mask ptBits >> pteBits)) * 2 ^ pteBits"
+    using p_al
+    by (simp add: shiftl_t2n[symmetric, simplified mult.commute] is_aligned_andI1
+                  shiftr_shiftl1)
+  moreover
+  have "unat (p && mask ptBits >> pteBits) < 2 ^ (ptBits - pteBits)"
+    apply (rule unat_less_helper)
+    apply (simp add: shiftr_over_and_dist mask_def init_table_bits
+                     order_le_less_trans[OF word_and_le1])
+    done
+  ultimately
+  show ?thesis
+    by force
+qed
+
+lemma init_irq_node_slots:
+  "range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) =
+   (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: shiftl_t2n mult.commute)
+   apply (rename_tac irq)
+   apply (rule_tac x="unat irq" in image_eqI; simp add: ucast_nat_def)
+   apply (rule unat_lt2p[where 'a=irq_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small)
+  done
+
+lemma init_cte_at'_iff:
+  "cte_at' p init_H_st =
+   (p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)} \<union>
+        (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots})"
+  by (simp add: init_cte_at'_range_iff init_irq_node_slots dom_tcb_cte_cases_of_nat image_image)
+
+lemma map_to_ctes_init_pspace_H:
+  "map_to_ctes init_pspace_H =
+   (\<lambda>p. if p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) `
+                  {k. k < 2 ^ LENGTH(irq_len)} \<union>
+                (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots}
+        then Some (CTE NullCap nullMDBNode)
+        else None)"
+  unfolding init_cte_at'_iff[symmetric]
+  by (auto simp: fun_eq_iff cte_wp_at_ctes_of ksPSpace_init_H_st
+           dest: init_ctes_of_Null[simplified ksPSpace_init_H_st])
+
+lemma init_globals_frame_aligned:
+  "is_aligned init_globals_frame pageBits"
+  using init_kheap_aligned[OF init_kheap_globals_frame]
+  by (simp add: pageBits_def)
+
+lemma init_global_pd_neq_0:
+  "init_global_pd \<noteq> 0"
+  using init_arch_objs_H_slot[of 0, THEN init_pspace_H_arch, THEN init_pspace_H_neq_0]
+  by (simp add: init_global_pd_slot_def)
+
+lemma init_global_pt_neq_0:
+  "init_global_pt \<noteq> 0"
+  using init_arch_objs_H_pt_slot[of 0, THEN init_pspace_H_arch, THEN init_pspace_H_neq_0]
+  by (simp add: init_global_pt_slot_def)
+
+lemma init_globals_frame_neq_0:
+  "init_globals_frame \<noteq> 0"
+  by (rule init_pspace_H_neq_0[OF init_pspace_H_arch[OF init_arch_objs_H_globals_frame]])
+
+lemma init_kernel_section_aligned:
+  "is_aligned (addrFromPPtr init_objs_base) (pageBitsForSize ARMSection)"
+  using ARMSection_vmsz_aligned_init_objs_base
+  by (simp add: vmsz_aligned_def)
+
+end (* Arch *)
+
 end
