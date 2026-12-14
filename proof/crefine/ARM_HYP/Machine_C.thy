@@ -383,21 +383,11 @@ assumes clearExMonitor_fp_ccorres:
   "ccorres dc xfdc (\<lambda>_. True) UNIV [] (doMachineOp ARM_HYP.clearExMonitor)
    (Call clearExMonitor_fp_'proc)"
 
-(*
-  @{text slowpath} is the C function that switches execution from the fastpath
-  to the slowpath. It calls @{text handleSyscall} and then leaves the kernel via
-  @{text restore_user_context}. Its contract is equivalence to the toplevel
-  slowpath function @{term callKernel} for the @{text SyscallEvent} case.
-  This is an assumption about translated C code for now. It is consistent,
-  because the semantics of @{text restore_user_context} is uninterpreted.
-*)
-assumes slowpath_ccorres:
-  "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> ct_in_state' ((=) Running) s \<and>
-          ksSchedulerAction s = ResumeCurrentThread)
-     ({s. syscall_' s = syscall_from_H ev})
-     [SKIP]
-     (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
+(* restore_user_context is a DONT_RETURN assembly exit stub that restores the
+   user context of the current thread. It terminates abruptly to indicate
+   return to user mode to the ADT, which then models the context switch. *)
+assumes restore_user_context_ccorres:
+  "ccorres dc xfdc \<top> UNIV [SKIP] (return ()) (Call restore_user_context_'proc)"
 
 (*
   @{text fastpath_restore} is a DONT_RETURN assembly exit stub that updates

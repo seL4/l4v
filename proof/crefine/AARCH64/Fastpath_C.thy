@@ -1051,6 +1051,37 @@ lemma ccorres_call_hSkip:
         apply (clarsimp simp: ggl igl xfdc_def)+
   done
 
+definition SYSCALL_MIN :: machine_word where
+  "SYSCALL_MIN \<equiv> - 8"
+
+(* Conditional rewrite to match the numeral the C parser produces *)
+lemma syscall_from_H_not_less_SYSCALL_MIN:
+  "n \<le> SYSCALL_MIN \<Longrightarrow> \<not> syscall_from_H ev < n"
+  apply (rule notI, drule (1) less_le_trans)
+  apply (simp add: SYSCALL_MIN_def syscall_from_H_def syscall_defs split: syscall.split_asm)
+  done
+
+lemma slowpath_ccorres:
+  "ccorres dc xfdc
+     (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s \<and> ksSchedulerAction s = ResumeCurrentThread)
+     \<lbrace>\<acute>syscall = syscall_from_H ev\<rbrace> [SKIP]
+     (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
+  apply (cinit' lift: syscall_')
+   apply (simp add: syscall_from_H_not_less_SYSCALL_MIN SYSCALL_MIN_def del: Collect_const)
+   apply ccorres_rewrite
+   apply (rule ccorres_add_return2)
+   apply (ctac (no_vcg) add: handleSyscall_ccorres)
+    apply (rule ccorres_split_throws)
+     apply (rule ccorres_call_hSkip)
+       apply simp
+       apply (rule restore_user_context_ccorres)
+      apply simp
+     apply simp
+    apply (vcg exspec=restore_user_context_spec)
+   apply wp
+  apply (clarsimp simp: sch_act_simple_def ct_in_state'_def st_tcb_at'_opeq_simp)
+  done
+
 lemma bind_case_sum_rethrow:
   "rethrowFailure fl f >>= case_sum e g
    = f >>= case_sum (e \<circ> fl) g"

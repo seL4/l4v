@@ -2348,6 +2348,223 @@ lemma handleInterrupt_ccorres:
     apply (unat_arith, simp) (* word irq bound based on irq_len *)
    apply (clarsimp simp: IRQReserved_def)+
   done
+
+lemma schedule_sch_act_wf:
+  "\<lbrace>invs'\<rbrace> schedule \<lbrace>\<lambda>_ s. sch_act_wf (ksSchedulerAction s) s\<rbrace>"
+  apply (rule hoare_post_imp)
+   apply (erule invs_sch_act_wf')
+  apply (rule schedule_invs')
+  done
+
+lemma handleSpuriousIRQ_ccorres:
+  "ccorres dc xfdc \<top> UNIV [] handleSpuriousIRQ (Call handleSpuriousIRQ_'proc)"
+  apply (simp add: handleSpuriousIRQ_def)
+  apply (rule ccorres_from_vcg)
+  apply (rule allI, rule conseqPre, vcg)
+  apply (clarsimp simp: return_def)
+  done
+
+lemma dmo_getActiveIRQ_inKernel_sch_act_not:
+  "\<lbrace>\<lambda>s. \<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>
+   doMachineOp (getActiveIRQ inKernel)
+   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>"
+  unfolding doMachineOp_def
+  apply (cases inKernel; wpsimp)
+  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
+  apply clarsimp
+  done
+
+lemma checkInterrupt_ccorres:
+  "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+           (liftE (maybeHandleInterrupt inKernel)) (Call checkInterrupt_'proc)"
+  unfolding maybeHandleInterrupt_def
+  apply cinit'
+  apply (rule ccorres_guard_imp)
+    apply (simp add: liftE_def bind_assoc)
+    apply (ctac (no_vcg) add: getActiveIRQ_ccorres)
+     apply (subst ccorres_seq_skip'[symmetric])
+     apply (rule ccorres_split_nothrow_novcg)
+         apply (rule_tac P="\<lambda>_. rv \<noteq> None" and R=\<top> in ccorres_cond_both)
+           apply (auto split: option.splits)[1]
+          apply (rule_tac P="rv \<noteq> None" in ccorres_gen_asm)
+          apply clarsimp
+          apply wpfix
+          apply (rule ccorres_call[where xf'=xfdc, OF handleInterrupt_ccorres]; simp)
+         apply (rule_tac P="rv = None" in ccorres_gen_asm)
+         apply clarsimp
+         apply wpfix
+         apply (ctac (no_vcg) add: handleSpuriousIRQ_ccorres)
+        apply ceqv
+       apply (rule_tac r=dc and xf=xfdc in ccorres_returnOk_skip[unfolded returnOk_def,simplified])
+      apply wp
+     apply (simp add: guard_is_UNIV_def)
+    apply clarsimp
+    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> (\<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow>
+                                                sch_act_not (ksCurThread s) s)"
+                    in hoare_post_imp)
+     apply (solves clarsimp)
+    apply (wpsimp wp: dmo_getActiveIRQ_inKernel_sch_act_not)
+    apply assumption
+   apply assumption
+  apply (clarsimp simp: invs'_def valid_state'_def)
+  done
+
+lemmas syscall_defs =
+  Kernel_C.SysSend_def Kernel_C.SysNBSend_def
+  Kernel_C.SysCall_def Kernel_C.SysRecv_def Kernel_C.SysNBRecv_def
+  Kernel_C.SysReply_def Kernel_C.SysReplyRecv_def Kernel_C.SysYield_def
+
+lemma ct_active_not_idle'_strengthen:
+  "invs' s \<and> ct_active' s \<longrightarrow> ksCurThread s \<noteq> ksIdleThread s"
+  by clarsimp
+
+lemma invs'_irq_strg:
+  "invs' s \<and> (\<forall>y. rv = Some y \<longrightarrow> P y s) \<Longrightarrow> \<forall>y. rv = Some y \<longrightarrow> invs' s \<and> P y s"
+  by simp
+
+lemma handleSyscall_ccorres:
+  "ccorres dc xfdc
+           (invs' and
+               sch_act_simple and ct_running' and
+               (\<lambda>s. ksSchedulerAction s = ResumeCurrentThread))
+           (UNIV \<inter> {s. syscall_' s = syscall_from_H sysc }) []
+           (callKernel (SyscallEvent sysc)) (Call handleSyscall_'proc)"
+  supply if_cong[cong] option.case_cong[cong]
+  apply (cinit' lift: syscall_')
+   apply (simp add: callKernel_def handleEvent_def minus_one_norm)
+   apply (rule ccorres_stateAssert)
+   apply (simp add: handleE_def handleE'_def)
+   apply (rule ccorres_split_nothrow_novcg)
+       apply wpc
+              prefer 3
+              \<comment> \<open>SysSend\<close>
+              apply (clarsimp simp: syscall_from_H_def syscall_defs)
+              apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+              apply (simp add: handleSend_def)
+              apply (rule ccorres_split_nothrow_case_sum)
+                   apply (ctac (no_vcg) add: handleInvocation_ccorres)
+                  apply ceqv
+                 apply clarsimp
+                 apply (rule ccorres_cond_empty)
+                 apply (rule ccorres_returnOk_skip[unfolded returnOk_def,simplified])
+                apply ccorres_rewrite
+                apply (rule ccorres_call[where xf'=xfdc, OF checkInterrupt_ccorres]; simp)
+                apply (strengthen invs'_irq_strg | wpsimp)+
+              apply (vcg exspec=handleInvocation_modifies)
+             prefer 3
+             \<comment> \<open>SysNBSend\<close>
+             apply (clarsimp simp: syscall_from_H_def syscall_defs)
+             apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+             apply (simp add: handleSend_def)
+             apply (rule ccorres_split_nothrow_case_sum)
+                  apply (ctac (no_vcg) add: handleInvocation_ccorres)
+                 apply ceqv
+                apply clarsimp
+                apply (rule ccorres_cond_empty)
+                apply (rule ccorres_returnOk_skip[unfolded returnOk_def,simplified])
+               apply ccorres_rewrite
+               apply (rule ccorres_call[where xf'=xfdc, OF checkInterrupt_ccorres]; simp)
+              apply (strengthen invs'_irq_strg | wpsimp)+
+             apply (vcg exspec=handleInvocation_modifies)
+            \<comment> \<open>SysCall\<close>
+            apply (clarsimp simp: syscall_from_H_def syscall_defs)
+            apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+            apply (simp add: handleCall_def)
+            apply (rule ccorres_split_nothrow_case_sum)
+                 apply (ctac (no_vcg) add: handleInvocation_ccorres)
+                apply ceqv
+               apply clarsimp
+               apply (rule ccorres_cond_empty)
+               apply (rule ccorres_returnOk_skip[unfolded returnOk_def,simplified])
+              apply ccorres_rewrite
+              apply (rule ccorres_call[where xf'=xfdc, OF checkInterrupt_ccorres]; simp)
+             apply (strengthen invs'_irq_strg | wpsimp)+
+            apply (vcg exspec=handleInvocation_modifies)
+           prefer 2
+           \<comment> \<open>SysRecv\<close>
+           apply (clarsimp simp: syscall_from_H_def syscall_defs)
+           apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+           apply (simp add: liftE_bind)
+           apply (subst ccorres_seq_skip'[symmetric])
+           apply (ctac (no_vcg) add: handleRecv_ccorres)
+            apply (rule ccorres_returnOk_skip[unfolded returnOk_def, simplified])
+           apply wp
+          prefer 2
+          \<comment> \<open>SysReply\<close>
+          apply (clarsimp simp: syscall_from_H_def syscall_defs)
+          apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+          apply (simp add: liftE_bind)
+          apply (subst ccorres_seq_skip'[symmetric])
+          apply (ctac (no_vcg) add: handleReply_ccorres)
+           apply (rule ccorres_returnOk_skip[unfolded returnOk_def, simplified])
+          apply wp
+         \<comment> \<open>SysReplyRecv\<close>
+         apply (clarsimp simp: syscall_from_H_def syscall_defs)
+         apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+         apply (simp add: liftE_bind bind_assoc)
+         apply (ctac (no_vcg) add: handleReply_ccorres)
+          apply (subst ccorres_seq_skip'[symmetric])
+          apply (ctac (no_vcg) add: handleRecv_ccorres)
+           apply (rule ccorres_returnOk_skip[unfolded returnOk_def, simplified])
+          apply wp[1]
+         apply clarsimp
+         apply wp
+         apply (rule_tac Q'="\<lambda>rv s. ct_in_state' simple' s \<and> sch_act_sane s"
+                              in hoare_post_imp)
+          apply (simp add: ct_in_state'_def)
+         apply (wp handleReply_sane)
+        \<comment> \<open>SysYield\<close>
+        apply (clarsimp simp: syscall_from_H_def syscall_defs)
+        apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+        apply (simp add: liftE_bind)
+        apply (subst ccorres_seq_skip'[symmetric])
+        apply (ctac (no_vcg) add: handleYield_ccorres)
+         apply (rule ccorres_returnOk_skip[unfolded returnOk_def, simplified])
+        apply wp
+       \<comment> \<open>SysNBRecv\<close>
+       apply (clarsimp simp: syscall_from_H_def syscall_defs)
+       apply (rule ccorres_cond_empty |rule ccorres_cond_univ)+
+       apply (simp add: liftE_bind)
+       apply (subst ccorres_seq_skip'[symmetric])
+       apply (ctac (no_vcg) add: handleRecv_ccorres)
+        apply (rule ccorres_returnOk_skip[unfolded returnOk_def, simplified])
+       apply wp
+      \<comment> \<open>rest of body\<close>
+      apply ceqv
+     apply (ctac (no_vcg) add: schedule_ccorres)
+      apply (rule ccorres_stateAssert_after)
+      apply (rule ccorres_add_return2)
+      apply (ctac (no_vcg) add: activateThread_ccorres)
+       apply (rule_tac P=\<top> and P'=UNIV in ccorres_from_vcg_throws)
+       apply (rule allI, rule conseqPre, vcg)
+       apply (clarsimp simp: return_def)
+      apply (wpsimp wp: schedule_invs' schedule_sch_act_wf
+                        hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"]
+             | strengthen invs_valid_objs_strengthen invs_pspace_aligned' invs_pspace_distinct')+
+      apply (wpsimp wp: hoare_drop_imps)
+     apply (wpsimp wp: hoare_drop_imp handleReply_sane handleReply_nonz_cap_to_ct schedule_invs'
+            | strengthen ct_active_not_idle'_strengthen invs_valid_objs_strengthen)+
+      apply (rule_tac Q'="\<lambda>rv. invs' and ct_active'" in hoare_post_imp, simp)
+      apply (wp hy_invs')
+     apply (clarsimp simp add: liftE_def)
+     apply wp
+     apply (rule_tac Q'="\<lambda>rv. invs' and ct_active'" in hoare_post_imp, simp)
+     apply (wp hy_invs')
+    apply (clarsimp simp: liftE_def)
+    apply (wp)
+    apply (rule_tac Q'="\<lambda>_. invs'" in hoare_post_imp, simp)
+    apply (wp hw_invs')
+   apply (simp add: guard_is_UNIV_def)
+  apply clarsimp
+  apply (drule active_from_running')
+  apply (frule active_ex_cap')
+   apply (clarsimp simp: invs'_def valid_state'_def)
+  apply (clarsimp simp: simple_sane_strg ct_in_state'_def st_tcb_at'_def obj_at'_def
+                        isReply_def irqInvalid_def)
+  apply (auto simp: syscall_from_H_def Kernel_C.SysSend_def mask_def
+              split: option.split_asm)
+  done
+
 end
 
 end
