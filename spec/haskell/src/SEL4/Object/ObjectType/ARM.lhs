@@ -382,7 +382,7 @@ Create an architecture-specific object.
 > capUntypedSize (PageCap {capVPSize = sz}) = bit (pageBitsForSize sz)
 > capUntypedSize (PageTableCap {}) = bit ptBits
 > capUntypedSize (PageDirectoryCap {}) = bit pdBits
-> capUntypedSize (ASIDControlCap {}) = bit (asidHighBits + 2)
+> capUntypedSize (ASIDControlCap {}) = 0 -- invalid case, use C default
 > capUntypedSize (ASIDPoolCap {}) = bit (asidLowBits + 2)
 #ifdef CONFIG_ARM_HYPERVISOR_SUPPORT
 > capUntypedSize (VCPUCap {}) = bit vcpuBits
