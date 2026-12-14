@@ -135,10 +135,10 @@ fun intern_const_syntax consts =
 
 fun is_global ctxt name =
   let
-    val thy = Proof_Context.theory_of ctxt;
     val consts = Proof_Context.consts_of ctxt;
   in
-    (case Sign.const_type thy (intern_const_syntax consts name) of
+    (* Make sure to cover abbreviations to avoid warnings for C parser name mangling. *)
+    (case try (Consts.type_scheme consts) (intern_const_syntax consts name) of
       NONE => is_global_comp ctxt name
     | SOME T => String.isPrefix globalsN (Long_Name.base_name (fst (dest_Type (domain_type T)))))
     handle Match => false
