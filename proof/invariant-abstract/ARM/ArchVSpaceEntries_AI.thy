@@ -74,9 +74,13 @@ lemma valid_pdpt_init[iff]:
 proof -
   have P: "valid_pd_entries (global_pd :: 12 word \<Rightarrow> _)"
     by (clarsimp simp: valid_entries_def)
-  also have Q: "entries_align pde_range_sz (global_pd :: 12 word \<Rightarrow> _)"
+  have Q: "entries_align pde_range_sz (global_pd :: 12 word \<Rightarrow> _)"
     by (clarsimp simp: entries_align_def)
-  thus ?thesis using P
+  have R: "valid_pt_entries (\<lambda>_ :: pt_index. InvalidPTE)"
+    by (clarsimp simp: valid_entries_def)
+  have S: "entries_align pte_range_sz (\<lambda>_ :: pt_index. InvalidPTE)"
+    by (clarsimp simp: entries_align_def)
+  show ?thesis using P Q R S
     by (auto simp: init_A_st_def init_kheap_defs elim!: ranE split: if_split_asm)
 qed
 

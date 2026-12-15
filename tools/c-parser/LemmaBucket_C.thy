@@ -340,6 +340,15 @@ lemma index_foldr_update:
   apply simp
   done
 
+lemma intvl_disjoint_unat_le:
+  "\<lbrakk> unat a + n \<le> unat b; unat b + m \<le> 2 ^ LENGTH('a) \<rbrakk> \<Longrightarrow>
+   {a ..+ n} \<inter> {b ..+ m} = ({} :: 'a::len word set)"
+  using unat_lt2p[of b]
+  apply (clarsimp simp: intvl_def disjoint_iff)
+  apply (drule arg_cong[where f=unat])
+  apply (simp add: unat_word_ariths unat_of_nat)
+  done
+
 lemma intvl_disjoint1:
   fixes a :: "'a :: len word"
   assumes abc: "a + of_nat b \<le> c"

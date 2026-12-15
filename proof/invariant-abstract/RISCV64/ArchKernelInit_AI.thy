@@ -19,8 +19,9 @@ text \<open>
 \<close>
 
 lemmas ptr_defs = idle_thread_ptr_def init_irq_node_ptr_def riscv_global_pt_ptr_def
+                  riscv_global_level1_pt_ptr_def
 lemmas state_defs = init_A_st_def init_kheap_defs init_arch_state_def init_global_pt_def
-                    init_vspace_uses_def ptr_defs
+                    init_global_level1_pt_def init_vspace_uses_def ptr_defs
 
 lemma is_tcb_TCB[simp]: "is_tcb (TCB t)" by (simp add: is_tcb_def)
 
@@ -207,10 +208,17 @@ lemma is_aligned_riscv_global_pt_ptr[simp]:
   "is_aligned riscv_global_pt_ptr pt_bits"
   by (simp add: riscv_global_pt_ptr_def pptr_base_num bit_simps is_aligned_def)
 
+lemma is_aligned_riscv_global_level1_pt_ptr[simp]:
+  "is_aligned riscv_global_level1_pt_ptr pt_bits"
+  by (simp add: riscv_global_level1_pt_ptr_def pptr_base_num bit_simps is_aligned_def)
+
 lemma ptes_of_init_A_st_global:
   "ptes_of init_A_st =
    (\<lambda>p. if table_base p = riscv_global_pt_ptr \<and> is_aligned p pte_bits then
-        Some ((un_PageTable (the_arch_obj init_global_pt)) (table_index p)) else None)"
+          Some ((un_PageTable (the_arch_obj init_global_pt)) (table_index p))
+        else if table_base p = riscv_global_level1_pt_ptr \<and> is_aligned p pte_bits then
+          Some InvalidPTE
+        else None)"
   by (auto simp add: state_defs pte_of_def obind_def opt_map_def split: option.splits)
 
 lemma pt_walk_init_A_st[simp]:
@@ -480,6 +488,14 @@ lemma global_pt_kernel_window_init_arch_state[simp]:
   apply (rule conjI; unat_arith)
   done
 
+lemma global_level1_pt_kernel_window_init_arch_state[simp]:
+  "obj_addrs init_global_level1_pt riscv_global_level1_pt_ptr \<subseteq>
+     kernel_window_2 (riscv_kernel_vspace init_arch_state)"
+  apply (clarsimp simp: state_defs pptr_base_num bit_simps kernel_window_def kernel_elf_base_def
+                        kernel_window_bits_def)
+  apply (rule conjI; unat_arith)
+  done
+
 lemma idle_thread_in_kernel_window_init_arch_state[simp]:
   "{idle_thread_ptr..0x3FF + idle_thread_ptr} \<subseteq>
      kernel_window_2 (riscv_kernel_vspace init_arch_state)"
@@ -586,7 +602,8 @@ lemma invs_A:
    apply (simp add: valid_ioc_def init_A_st_def init_ioc_def cte_wp_at_cases2)
    apply (intro allI impI, elim exE conjE)
    apply (case_tac obj, simp_all add: cap_of_def)
-   apply (clarsimp simp: init_kheap_defs init_global_pt_def split: if_split_asm)
+   apply (clarsimp simp: init_kheap_defs init_global_pt_def init_global_level1_pt_def
+                   split: if_split_asm)
   apply (rule conjI)
    apply (clarsimp simp: valid_idle_def pred_tcb_at_def obj_at_def state_defs valid_arch_idle_def)
   apply (rule conjI, clarsimp simp: only_idle_def pred_tcb_at_def obj_at_def state_defs)
@@ -615,7 +632,7 @@ lemma invs_A:
    apply (intro conjI)
     apply (rule inj_onI)
     apply (simp add: init_irq_ptrs_eq[unfolded cte_level_bits_def])
-   apply (clarsimp; word_bitwise)
+   apply (intro allI conjI impI; word_bitwise)
   apply (simp add: valid_irq_handlers_def caps_of_state_init_A_st_Null
                    ran_def cong: rev_conj_cong)
   apply (rule conjI)
@@ -642,11 +659,12 @@ lemma invs_A:
 
 lemma init_arch_kheap_ArchObj:
   "init_arch_kheap p = Some ko \<Longrightarrow> is_ArchObj ko"
-  by (auto simp: init_arch_kheap_def init_global_pt_def split: if_split_asm)
+  by (auto simp: init_arch_kheap_def init_global_pt_def init_global_level1_pt_def
+           split: if_split_asm)
 
 lemma init_kheap_0:
   "init_kheap 0 = None"
-  apply (clarsimp simp: init_kheap_defs idle_thread_ptr_def riscv_global_pt_ptr_def pptr_base_num)
+  apply (clarsimp simp: init_kheap_defs ptr_defs pptr_base_num)
   apply (rename_tac irq)
   apply (cut_tac irq=irq in init_irq_ptrs_ineqs(1))
   apply (simp add: init_irq_node_ptr_def pptr_base_num)

@@ -122,6 +122,18 @@ proof (rule someI_ex)
   thus "\<exists>x::'a['n]. \<forall>i<CARD('n). x.[i] = g i" ..
 qed
 
+lemma index_fcp_const:
+  "(ARRAY _. c :: 'a['n::finite]).[i] = c"
+proof -
+  obtain n where n: "n < CARD('n)" "(finite_index n :: 'n) = finite_index i"
+    using finite_index_works[where i="finite_index i :: 'n"]
+    by blast
+  then have "(ARRAY _. c :: 'a['n]).[i] = (ARRAY _. c :: 'a['n]).[n]"
+    by (simp add: index_def)
+  with n show ?thesis
+    by simp
+qed
+
 lemma fcp_unique:
   "(\<forall>i. i < CARD('b::finite) \<longrightarrow> index f i = g i) =
    (FCP g = (f :: ('a,'b) array))"

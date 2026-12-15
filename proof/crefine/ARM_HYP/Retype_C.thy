@@ -2086,6 +2086,39 @@ proof (intro impI allI)
       Int_ac del: replicate_numeral)
 qed
 
+lemma from_bytes_pde_C_zero:
+  "from_bytes (replicate (size_of TYPE(pde_C)) 0) =
+   pde_C.words_C_update (\<lambda>_. Arrays.update (Arrays.update (pde_C.words_C undefined) 0 0) 1 0)
+                        undefined"
+  apply (simp add: from_bytes_def)
+  apply (simp add: typ_info_simps pde_C_tag_def pde_lift_def pde_get_tag_def
+                   size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
+  apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
+  apply (simp add: array_tag_n.simps)
+  apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine
+                   size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
+                   ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
+  apply (simp add: update_ti_t_word32_0s pde_tag_defs)
+  done
+
+lemma cpde_relation_makeObject:
+  "cpde_relation makeObject (from_bytes (replicate (size_of TYPE(pde_C)) 0))"
+  unfolding cpde_relation_def
+  apply (simp only: from_bytes_pde_C_zero)
+  apply (simp add: Let_def makeObject_pde pde_lift_def)
+  apply (simp add: pde_lift_def pde_get_tag_def pde_pde_invalid_def)
+  done
+
+lemma pde_stored_asid_from_bytes_zero:
+  "pde_stored_asid (from_bytes (replicate (size_of TYPE(pde_C)) 0)) = None"
+  apply (simp only: from_bytes_pde_C_zero)
+  apply (simp add: pde_stored_asid_def pde_lift_def pde_pde_invalid_lift_def Let_def
+                   pde_get_tag_def pde_pde_invalid_def)
+  done
+
 lemma createObjects_ccorres_pde:
   defines "ko \<equiv> (KOArch (KOPDE (makeObject :: pde)))"
   shows "\<forall>\<sigma> x. (\<sigma>, x) \<in> rf_sr \<and> ptr \<noteq> 0
@@ -2129,40 +2162,8 @@ proof (intro impI allI)
   note blah[simp del] =  atLeastAtMost_iff atLeastatMost_subset_iff atLeastLessThan_iff
           Int_atLeastAtMost atLeastatMost_empty_iff split_paired_Ex
 
-  let ?blankpde =
-    "pde_C.words_C_update (\<lambda>_.
-       Arrays.update (Arrays.update (pde_C.words_C undefined) 0 0) 1 0
-       ) undefined"
-  have relrl':
-    "from_bytes (replicate (size_of TYPE(pde_C)) 0) = ?blankpde"
-    apply (simp add: from_bytes_def)
-    apply (simp add: typ_info_simps pde_C_tag_def pde_lift_def pde_get_tag_def
-      size_td_lt_final_pad size_td_lt_ti_typ_pad_combine Let_def size_of_def)
-    apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine
-      size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-      ti_typ_pad_combine_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: typ_info_array array_tag_def eval_nat_numeral)
-    apply (simp add: array_tag_n.simps)
-    apply (simp add: final_pad_def Let_def size_td_lt_ti_typ_pad_combine Let_def
-      size_of_def padup_def align_td_array' size_td_array update_ti_adjust_ti
-      ti_typ_pad_combine_def Let_def ti_typ_combine_def empty_typ_info_def)
-    apply (simp add: update_ti_t_word32_0s pde_tag_defs)
-    done
-
-  have relrl:
-    "cpde_relation makeObject (from_bytes (replicate (size_of TYPE(pde_C)) 0))"
-    unfolding cpde_relation_def
-    apply (simp only: relrl')
-    apply (simp add: Let_def makeObject_pde pde_lift_def)
-    apply (simp add: pde_lift_def pde_get_tag_def pde_pde_invalid_def)
-    done
-
-  have stored_asid: "pde_stored_asid (from_bytes (replicate (size_of TYPE(pde_C)) 0))
-                            = None"
-    apply (simp only: relrl')
-    apply (simp add: pde_stored_asid_def pde_lift_def pde_pde_invalid_lift_def Let_def
-                     pde_get_tag_def pde_pde_invalid_def)
-    done
+  note relrl = cpde_relation_makeObject
+  note stored_asid = pde_stored_asid_from_bytes_zero
 
   (* /obj specific *)
 
@@ -2702,7 +2703,7 @@ lemma insertNewCap_ccorres1:
   done
 
 
-end
+end (* kernel_m *)
 
 locale insertNewCap_i_locale = kernel
 begin
@@ -8672,5 +8673,64 @@ shows  "ccorres dc xfdc
                         ARMSectionBits_def ARMSuperSectionBits_def machine_bits_defs)+
 
 end
+
+text \<open>
+  Empty heap type descriptions and retyping of untyped regions, for constructing concrete
+  heaps.\<close>
+context kernel_m begin
+
+lemma h_t_valid_empty_htd[simp]:
+  "\<not> h_t_valid empty_htd g (p :: 'a::mem_type ptr)"
+  by (fastforce dest: h_t_valid_not_empty[where x="ptr_val p"] simp: empty_htd_def intvl_self)
+
+lemma clift_empty_htd[simp]:
+  "clift (m, empty_htd) = (Map.empty :: 'a::mem_type typ_heap)"
+  by (simp add: fun_eq_iff lift_t_if)
+
+lemma region_is_bytes'_empty_htd[simp]:
+  "region_is_bytes' p n empty_htd"
+  by (simp add: region_is_bytes'_def empty_htd_def)
+
+lemma htd_safe_empty_htd[simp]:
+  "htd_safe D empty_htd"
+  by (simp add: htd_safe_def)
+
+lemma region_is_bytes'_ptr_retyps_gen_disjoint:
+  "\<lbrakk> region_is_bytes' p n htd; {p ..+ n} \<inter> {ptr_val q ..+ m * size_of TYPE('a)} = {} \<rbrakk> \<Longrightarrow>
+   region_is_bytes' p n (ptr_retyps_gen m (q :: 'a::mem_type ptr) arr htd)"
+  unfolding region_is_bytes'_def
+  apply clarsimp
+  apply (subst (asm) ptr_retyps_gen_out, blast)
+  apply fastforce
+  done
+
+lemma clift_ptr_retyps_gen_other_Ptr:
+  "\<lbrakk> region_is_bytes' p (n * size_of TYPE('a)) (hrs_htd hrs);
+     n * size_of TYPE('a::mem_type) < 2 ^ word_bits;
+     typ_uinfo_t TYPE('b) \<bottom>\<^sub>t typ_uinfo_t TYPE('a);
+     typ_uinfo_t TYPE('b::mem_type) \<noteq> typ_uinfo_t TYPE(word8) \<rbrakk> \<Longrightarrow>
+   (clift (hrs_htd_update (ptr_retyps_gen n (Ptr p :: 'a ptr) arr) hrs) :: 'b typ_heap) =
+   clift hrs"
+  by (rule clift_ptr_retyps_gen_other; simp)
+
+lemma clift_ptr_retyp_zero:
+  "\<lbrakk> c_guard q; region_is_bytes' (ptr_val q) (size_of TYPE('a)) (hrs_htd hrs);
+     typ_uinfo_t TYPE('a) \<noteq> typ_uinfo_t TYPE(word8);
+     heap_list (hrs_mem hrs) (size_of TYPE('a)) (ptr_val q) =
+     replicate (size_of TYPE('a)) 0 \<rbrakk> \<Longrightarrow>
+   clift (hrs_htd_update (ptr_retyps_gen 1 (q :: 'a::mem_type ptr) False) hrs) =
+   (clift hrs)(q \<mapsto> from_bytes (replicate (size_of TYPE('a)) 0))"
+  apply (cases q, hypsubst)
+  apply (subst clift_ptr_retyps_gen_prev_memset_same[where nb="size_of TYPE('a)"]; simp?)
+   apply (simp add: addr_card_wb[symmetric])
+  apply (simp add: fun_eq_iff)
+  done
+
+lemma h_t_array_valid_ptr_retyps_gen_array:
+  "\<lbrakk> 0 < n; n * size_of TYPE('a) < 2 ^ word_bits \<rbrakk> \<Longrightarrow>
+   h_t_array_valid (ptr_retyps_gen n (p :: 'a::wf_type ptr) True htd) p n"
+  by (simp add: ptr_retyps_gen_def h_t_array_valid_retyp addr_card_wb)
+
+end (* kernel_m *)
 
 end

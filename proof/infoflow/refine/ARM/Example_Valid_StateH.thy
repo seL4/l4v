@@ -2911,7 +2911,8 @@ lemma s0H_capRange_kernel_data_refs:
   "kernel_data_refs \<inter> capRange (ArchObjectCap (PageDirectoryCap High_pd_ptr asid')) = {}"
   by (simp_all add: kernel_data_refs_disj_init_user_obj_range' init_user_obj_range'_def
                     init_global_refs'_def capRange_def objBits_simps' mask_def pdBits_def
-                    pageBits_def pdeBits_def s0_ptr_defs idle_thread_ptr_def
+                    ptBits_def pageBits_def pdeBits_def pteBits_def s0_ptr_defs
+                    idle_thread_ptr_def init_global_pt_def
                     Diff_eq disjoint_eq_subset_Compl[symmetric])
 
 lemma s0H_valid_global_refs':

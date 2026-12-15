@@ -40,20 +40,27 @@ abbreviation
   pdpte_Ptr :: "word64 \<Rightarrow> pdpte_C ptr" where "pdpte_Ptr == Ptr"
 abbreviation
   pml4e_Ptr :: "word64 \<Rightarrow> pml4e_C ptr" where "pml4e_Ptr == Ptr"
+
+value_type pt_array_len = "(2::nat) ^ LENGTH(pt_index_len)"
+
 abbreviation
-  pml4_Ptr :: "machine_word \<Rightarrow> (pml4e_C[512]) ptr" where "pml4_Ptr == Ptr"
+  pml4_Ptr :: "machine_word \<Rightarrow> (pml4e_C[pt_array_len]) ptr" where "pml4_Ptr == Ptr"
 abbreviation
-  pdpt_Ptr :: "machine_word \<Rightarrow> (pdpte_C[512]) ptr" where "pdpt_Ptr == Ptr"
+  pdpt_Ptr :: "machine_word \<Rightarrow> (pdpte_C[pt_array_len]) ptr" where "pdpt_Ptr == Ptr"
 abbreviation
-  pd_Ptr :: "machine_word \<Rightarrow> (pde_C[512]) ptr" where "pd_Ptr == Ptr"
+  pd_Ptr :: "machine_word \<Rightarrow> (pde_C[pt_array_len]) ptr" where "pd_Ptr == Ptr"
 abbreviation
-  pt_Ptr :: "machine_word \<Rightarrow> (pte_C[512]) ptr" where "pt_Ptr == Ptr"
+  pt_Ptr :: "machine_word \<Rightarrow> (pte_C[pt_array_len]) ptr" where "pt_Ptr == Ptr"
 
 (* 1024 = number of entries in ioport table
         = 2^16 (total number of ioports) / word_bits *)
 type_synonym ioport_table_C = "machine_word[1024]"
 
-type_synonym tcb_cnode_array = "cte_C[5]"
+(* The number of CTE slots in a TCB *)
+declare Kernel_C.tcbCNodeEntries_def[code]
+value_type tcb_cnode_entries = "unat Kernel_C.tcbCNodeEntries"
+
+type_synonym tcb_cnode_array = "cte_C[tcb_cnode_entries]"
 type_synonym fpu_bytes_array = "word8[fpu_bytes]"
 type_synonym registers_array = "machine_word[24]"
 
@@ -264,7 +271,7 @@ where
     if c = scast Kernel_C.X86_MappingNone then VMNoMap
     else VMVSpaceMap"
 
-end
+end (* Arch *)
 
 record cte_CL =
   cap_CL :: cap_CL
@@ -461,6 +468,10 @@ lemma unat_numDomains_to_H:
 lemma unat_domScheduleLength_to_H:
   "unat domScheduleLength = numDomainSchedules"
   by (simp add: domScheduleLength_def Kernel_Config.numDomainSchedules_def)
+
+lemma unat_of_nat_timeSlice:
+  "unat (of_nat timeSlice :: machine_word) = timeSlice"
+  by (simp add: Kernel_Config.timeSlice_def)
 
 lemma maxDom_to_H:
   "ucast maxDom = maxDomain"
@@ -674,6 +685,6 @@ lemma
   "(scast ThreadState_IdleThreadState :: machine_word) && mask 4 = scast ThreadState_IdleThreadState"
   by (simp add: ThreadState_defs mask_def)+
 
-end
+end (* Arch *)
 
 end

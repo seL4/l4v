@@ -20,10 +20,26 @@ definition init_global_refs' :: "obj_ref set" where
      mask_range arm_global_pt_ptr (ptBits VSRootPT_T) \<union>
      mask_range init_irq_node_ptr (LENGTH(irq_len) + cteSizeBits)"
 
+(* Memory for the global variables of the C kernel. These have no counterpart in the design spec.
+   The region is outside the range for user objects below. *)
+definition init_kernel_globals_ptr :: obj_ref where
+  "init_kernel_globals_ptr = pptr_base + 0x100000000"
+
+definition init_kernel_globals_bits :: nat where
+  "init_kernel_globals_bits \<equiv> 28"
+
 (* Example init state range of memory for user objects. Must not include the global objects. *)
 definition init_user_obj_range' :: "obj_ref set" where
   "init_user_obj_range' \<equiv>
      {pptr_base ..< pptr_base + 2 * 2 ^ pageBitsForSize ARMHugePage} - init_global_refs'"
+
+lemma init_kernel_globals_user_obj_range':
+  "mask_range init_kernel_globals_ptr init_kernel_globals_bits \<inter> init_user_obj_range' = {}"
+  apply (clarsimp simp: init_user_obj_range'_def init_kernel_globals_ptr_def
+                        init_kernel_globals_bits_def pptr_base_def pptrBase_def bit_simps
+                        mask_def disjoint_iff)
+  apply unat_arith
+  done
 
 end (* Arch *)
 
@@ -37,7 +53,13 @@ specification (AARCH64.kernel_data_refs)
     "AARCH64.init_global_refs' \<subseteq> AARCH64.kernel_data_refs"
   kernel_data_refs_init_user_obj_range':
     "AARCH64.kernel_data_refs \<inter> AARCH64.init_user_obj_range' = {}"
-  by (rule exI[of _ "AARCH64.init_global_refs'"])
+  init_kernel_globals_kernel_data_refs:
+    "mask_range AARCH64.init_kernel_globals_ptr AARCH64.init_kernel_globals_bits
+     \<subseteq> AARCH64.kernel_data_refs"
+  using AARCH64.init_kernel_globals_user_obj_range'
+  by (intro exI[of _ "AARCH64.init_global_refs' \<union>
+                      mask_range AARCH64.init_kernel_globals_ptr
+                                 AARCH64.init_kernel_globals_bits"])
      (auto simp: AARCH64.init_user_obj_range'_def)
 
 end_qualify
@@ -261,5 +283,83 @@ interpretation Init_R_3?: Init_R_3 AARCH64.init_arch_objs_H AARCH64.init_user_pa
 proof goal_cases
   case 1 show ?case by (intro_locales; (unfold_locales; (fact AARCH64.Init_R_3_assms)?)?)
 qed
+
+section \<open>Further facts about the example state\<close>
+
+(* For use in the C-level example state proofs. *)
+
+context Arch begin arch_global_naming
+
+lemma init_arch_objs_H_pte:
+  "init_arch_objs_H p = Some ko \<Longrightarrow> ko = KOArch (KOPTE InvalidPTE)"
+  by (auto simp: init_arch_objs_H_def split: if_split_asm)
+
+lemma init_pspace_H_obj_cases:
+  "init_pspace_H p = Some ko \<Longrightarrow>
+   ko = KOCTE makeObject \<or> ko = KOTCB init_idle_tcb_H \<or> ko = KOArch (KOPTE InvalidPTE)"
+  by (auto dest!: init_pspace_H_cases init_arch_objs_H_pte)
+
+lemma image_mask_range_of_nat:
+  "n < LENGTH('a) \<Longrightarrow>
+   f ` {0 .. mask n :: 'a::len word} = (\<lambda>k. f (of_nat k)) ` {k. k < 2 ^ n}"
+  apply (rule set_eqI, rule iffI; clarsimp)
+   apply (rename_tac x)
+   apply (rule_tac x="unat x" in image_eqI; simp add: le_mask_iff_lt_2n[THEN iffD1] unat_less_power)
+  apply (simp add: of_nat_le_pow)
+  done
+
+lemma init_global_pt_slots:
+  "dom init_arch_objs_H =
+   (\<lambda>k. arm_global_pt_ptr + of_nat k * 2 ^ pteBits) ` {k. k < 2 ^ ptTranslationBits VSRootPT_T}"
+  unfolding dom_init_arch_objs_H
+  apply (subst image_mask_range_of_nat)
+   apply (simp add: bit_simps)
+  apply (simp add: init_global_pt_slot_def shiftl_t2n mult.commute)
+  done
+
+lemma init_pspace_H_arch_iff:
+  "(init_pspace_H p = Some (KOArch ako)) = (init_arch_objs_H p = Some (KOArch ako))"
+  by (auto dest!: init_pspace_H_cases simp: init_pspace_H_arch)
+
+lemma init_pspace_H_pte:
+  "init_arch_objs_H p = Some ko \<Longrightarrow> init_pspace_H p = Some (KOArch (KOPTE InvalidPTE))"
+  by (frule init_arch_objs_H_pte)
+     (simp add: init_pspace_H_arch)
+
+lemma init_irq_node_slots:
+  "range (\<lambda>irq::irq. init_irq_node_ptr + (ucast irq << cteSizeBits)) =
+   (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)}"
+  apply (rule set_eqI, rule iffI; clarsimp simp: shiftl_t2n mult.commute)
+   apply (rename_tac irq)
+   apply (rule_tac x="unat irq" in image_eqI; simp add: ucast_nat_def)
+   apply (rule unat_lt2p[where 'a=irq_len, simplified])
+  apply (rename_tac k)
+  apply (rule_tac x="of_nat k" in range_eqI)
+  apply (simp add: ucast_of_nat_small)
+  done
+
+lemma init_cte_at'_iff:
+  "cte_at' p init_H_st =
+   (p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < 2 ^ LENGTH(irq_len)} \<union>
+        (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots})"
+  by (simp add: init_cte_at'_range_iff init_irq_node_slots dom_tcb_cte_cases_of_nat image_image)
+
+lemma map_to_ctes_init_pspace_H:
+  "map_to_ctes init_pspace_H =
+   (\<lambda>p. if p \<in> (\<lambda>k. init_irq_node_ptr + of_nat k * 2 ^ cteSizeBits) `
+                  {k. k < 2 ^ LENGTH(irq_len)} \<union>
+                (\<lambda>k. idle_thread_ptr + of_nat k * 2 ^ cteSizeBits) ` {k. k < tcb_cte_slots}
+        then Some (CTE NullCap nullMDBNode)
+        else None)"
+  unfolding init_cte_at'_iff[symmetric]
+  by (auto simp: fun_eq_iff cte_wp_at_ctes_of ksPSpace_init_H_st
+           dest: init_ctes_of_Null[simplified ksPSpace_init_H_st])
+
+lemma arm_global_pt_ptr_neq_0:
+  "arm_global_pt_ptr \<noteq> 0"
+  using init_arch_objs_H_slot[of 0, THEN init_pspace_H_arch, THEN init_pspace_H_neq_0]
+  by (simp add: init_global_pt_slot_def)
+
+end (* Arch *)
 
 end
