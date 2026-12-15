@@ -305,3 +305,8 @@ An assert that will say that the idle thread is not in a ready queue
 
 > idleThreadNotQueued :: KernelState -> Bool
 > idleThreadNotQueued _ = True
+
+Assert the sch_act_sane predicate from the abstract invariants.
+
+> sch_act_sane_asrt :: KernelState -> Bool
+> sch_act_sane_asrt _ = True

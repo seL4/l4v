@@ -526,6 +526,8 @@ For initialisation, see makeVCPUObject.
 >
 >             curThread <- getCurThread
 >             runnable <- isRunnable curThread
+>             stateAssert sch_act_sane_asrt
+>                 "the scheduler action must not be switch-to-current-thread"
 >             when runnable $ handleFault curThread $ ArchFault fault
 >         _ -> return ()
 >     where
@@ -557,6 +559,8 @@ For initialisation, see makeVCPUObject.
 >                        (\vcpu -> vcpu{ vcpuVPPIMasked = vcpuVPPIMasked vcpu // [(vppi, True)] })
 >             curThread <- getCurThread
 >             runnable <- isRunnable curThread
+>             stateAssert sch_act_sane_asrt
+>                 "the scheduler action must not be switch-to-current-thread"
 >             when runnable $ handleFault curThread $ ArchFault $ VPPIEvent irq
 >         _ -> return ()
 
