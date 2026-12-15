@@ -1931,20 +1931,19 @@ lemmas handleReply_ct_in_state_simple[wp] =
   ct_in_state_thread_state_lift'[OF handleReply_ksCurThread handleReply_st_tcb_at_simple']
 
 lemma (in Syscall_R) maybeHandleInterrupt_corres:
-  "corres dc einvs (invs' and (\<lambda>s'. in_kernel \<or> sch_act_not (ksCurThread s') s'))
+  "corres dc (einvs and scheduler_act_sane) invs'
           (maybe_handle_interrupt in_kernel) (maybeHandleInterrupt in_kernel)"
   unfolding maybe_handle_interrupt_def maybeHandleInterrupt_def
   apply (corres corres: corres_machine_op handleInterrupt_corres[@lift_corres_args]
          | corres_cases_both)+
-     apply (wpsimp wp: hoare_drop_imps)
-    apply (rule_tac Q'="\<lambda>rv s. (\<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s)
-                             \<and> (\<forall>irq. rv = Some irq \<longrightarrow> intStateIRQTable (ksInterruptState s) irq \<noteq> IRQInactive)
-                             \<and> invs' s"
+     apply (rule_tac Q'="\<lambda>_. einvs and scheduler_act_sane" in hoare_post_imp, fastforce)
+     apply (wpsimp wp: sch_act_sane_lift)
+    apply (rule_tac Q'="\<lambda>rv s. (\<forall>irq. rv = Some irq \<longrightarrow>
+                                      intStateIRQTable (ksInterruptState s) irq \<noteq> IRQInactive)
+                              \<and> invs' s"
                  in hoare_strengthen_post)
-     apply (rule hoare_pre_disj[where P="_ and K (in_kernel)" and P'="_ and K(\<not>in_kernel)"];
-            rule hoare_gen_asm; simp)
-      apply (wp | wp hoare_vcg_all_lift doMachineOp_getActiveIRQ_IRQ_active'
-                | simp | simp add: imp_conjR | wp hoare_drop_imps)+
+     apply (wp | wp hoare_vcg_all_lift doMachineOp_getActiveIRQ_IRQ_active'
+               | simp | simp add: imp_conjR | wp hoare_drop_imps)+
   apply (clarsimp simp: invs'_def valid_state'_def)
   done
 
@@ -2134,7 +2133,8 @@ proof -
        apply (auto simp: ct_in_state'_def sch_act_simple_def
                          sch_act_sane_def
                    elim: pred_tcb'_weakenE st_tcb_ex_cap'')[1]
-      apply (corres corres: maybeHandleInterrupt_corres)
+      apply (corres corres: maybeHandleInterrupt_corres
+                    simp: schact_is_rct_def scheduler_act_not_def)
      apply (rule_tac corres_underlying_split)
         apply (rule corres_guard_imp, rule getCurThread_corres, simp+)
        apply (rule corres_split_catch)
@@ -2218,14 +2218,8 @@ lemma non_kernel_IRQs_strg:
 
 context Syscall_R begin
 
-lemma maybeHandleInterrupt_True_invs'[wp]:
-  "maybeHandleInterrupt True \<lbrace>invs'\<rbrace>"
-  unfolding maybeHandleInterrupt_def
-  by (wpsimp wp: hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"] getActiveIRQ_neq_non_kernel dmo_lift'
-      | strengthen non_kernel_IRQs_strg)+
-
-lemma maybeHandleInterrupt_False_invs'[wp]:
-  "\<lbrace>\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s\<rbrace> maybeHandleInterrupt False \<lbrace>\<lambda>_. invs'\<rbrace>"
+lemma maybeHandleInterrupt_invs'[wp]:
+  "maybeHandleInterrupt in_kernel \<lbrace>invs'\<rbrace>"
   unfolding maybeHandleInterrupt_def
   by (wpsimp wp: hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"] hoare_vcg_all_lift hoare_drop_imp)
 
