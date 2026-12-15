@@ -71,7 +71,7 @@ section "Valid caps and objects (design spec)"
 
 primrec acapBits :: "arch_capability \<Rightarrow> nat" where
   "acapBits (ASIDPoolCap _ _)     = asidLowBits + word_size_bits"
-| "acapBits ASIDControlCap        = asidHighBits + word_size_bits"
+| "acapBits ASIDControlCap        = 0"
 | "acapBits (FrameCap _ _ sz _ _) = pageBitsForSize sz"
 | "acapBits (PageTableCap _ _)    = table_size"
 
