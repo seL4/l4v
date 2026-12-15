@@ -1988,6 +1988,11 @@ lemma ksReadyQueues_asrt_cross:
   "ready_queues_relation s s' \<Longrightarrow> ksReadyQueues_asrt s'"
   by (fastforce simp: ready_queues_relation_def Let_def ksReadyQueues_asrt_def)
 
+lemma sch_act_sane_cross:
+  "\<lbrakk>(s, s') \<in> state_relation; scheduler_act_sane s\<rbrakk> \<Longrightarrow> sch_act_sane s'"
+  by (cases "scheduler_action s")
+     (auto simp: state_relation_def sch_act_sane_def scheduler_act_not_def)
+
 lemma ex_abs_ksReadyQueues_asrt:
   "ex_abs P s \<Longrightarrow> ksReadyQueues_asrt s"
   by (fastforce simp: ex_abs_underlying_def intro: ksReadyQueues_asrt_cross)

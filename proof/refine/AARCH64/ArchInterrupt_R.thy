@@ -288,10 +288,8 @@ lemma virqSetEOIIRQEN_eq[simp]:
   unfolding virqSetEOIIRQEN_def AARCH64_A.virqSetEOIIRQEN_def eoiirqenShift_def eoiirqen_shift_def
   by (simp cong: if_cong)
 
-lemma vgic_maintenance_corres [corres]:
-  "corres dc einvs
-    (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s)
-    vgic_maintenance vgicMaintenance"
+lemma vgic_maintenance_corres[corres]:
+  "corres dc (einvs and scheduler_act_sane) invs' vgic_maintenance vgicMaintenance"
 proof -
   (* hoare_lift_Pf-style rules match too often, slowing down proof unless specialised *)
   note vilr = hoare_lift_Pf2[where f=cur_thread and m="vgic_update_lr v i virq" for v i virq]
@@ -301,7 +299,8 @@ proof -
   note wplr' = vilr'[where P="sch_act_not"]
                vilr'[where P="ex_nonz_cap_to'"]
                vilr'[where P="st_tcb_at' simple'"]
-  show ?thesis
+  have "corres dc einvs (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s)
+               vgic_maintenance vgicMaintenance"
     unfolding vgic_maintenance_def vgicMaintenance_def isRunnable_def Let_def
     apply (rule corres_guard_imp)
       apply (rule corres_split[OF corres_gets_current_vcpu], simp, rename_tac hsCurVCPU)
@@ -338,6 +337,7 @@ proof -
                         apply wpsimp+
                   apply (rule corres_split_eqr[OF getCurThread_corres])
                     apply (rule corres_split[OF getThreadState_corres])
+                      apply (rule corres_stateAssert_r)
                       apply (fold dc_def)
                       apply (rule corres_when)
                        apply clarsimp
@@ -359,14 +359,15 @@ proof -
                   apply clarsimp
                   apply (rule_tac Q'="\<lambda>rv x. tcb_at' rv x
                                             \<and> invs' x
-                                            \<and> sch_act_not rv x"
+                                            \<and> sch_act_not rv x
+                                            \<and> sch_act_sane x"
                            in hoare_post_imp)
                    apply (rename_tac rv s)
                    apply clarsimp
                    apply (strengthen st_tcb_ex_cap''[where P=active'])
                    apply (strengthen invs_iflive')
                    apply (clarsimp cong: imp_cong conj_cong simp: not_pred_tcb')
-                   apply (clarsimp simp: pred_tcb_at'_def)
+                   apply (clarsimp simp: pred_tcb_at'_def sch_act_sane_asrt_def)
                    apply (rule conjI, erule_tac p=rv in obj_at'_weakenE,
                           fastforce split: thread_state.splits)
                    apply (erule_tac p=rv in obj_at'_weakenE, fastforce split: thread_state.splits)
@@ -375,7 +376,7 @@ proof -
                                    hoare_vcg_imp_lift' dmo_gets_wp dmo'_gets_wp
                                simp: get_gic_vcpu_ctrl_misr_def if_apply_def2
                                      get_gic_vcpu_ctrl_eisr1_def
-                                     get_gic_vcpu_ctrl_eisr0_def
+                                     get_gic_vcpu_ctrl_eisr0_def sch_act_sane_not
                         | strengthen tcb_at_invs tcb_at_invs')+
 
      apply (frule invs_arch_state)
@@ -385,12 +386,19 @@ proof -
     apply (clarsimp simp: valid_arch_state'_def vcpu_at_is_vcpu')
     apply (erule ko_wp_at'_weakenE, simp)
     done
+  then show ?thesis
+    apply -
+    apply (rule corres_cross_add_guard[where Q'=sch_act_sane])
+     apply (fastforce intro: sch_act_sane_cross)
+    apply (erule corres_guard_imp; simp add: sch_act_sane_not)
+    done
 qed
 
 lemma vppiEvent_corres:
-  "corres dc einvs
-    (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s)
-    (vppi_event irq) (vppiEvent irq)"
+  "corres dc (einvs and scheduler_act_sane) invs' (vppi_event irq) (vppiEvent irq)"
+proof -
+  have "corres dc einvs (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s)
+               (vppi_event irq) (vppiEvent irq)"
   unfolding vppi_event_def vppiEvent_def isRunnable_def
   supply [[simproc del: defined_all]]
   apply (rule corres_guard_imp)
@@ -412,6 +420,7 @@ lemma vppiEvent_corres:
                                   irqVPPIEventIndex_def IRQ_def)
           apply (rule corres_split_eqr[OF getCurThread_corres])
             apply (rule corres_split[OF getThreadState_corres], rename_tac gts gts')
+              apply (rule corres_stateAssert_r)
               apply (fold dc_def)
               apply (rule corres_when)
                apply (case_tac gts; fastforce)
@@ -432,20 +441,22 @@ lemma vppiEvent_corres:
           apply (clarsimp cong: imp_cong conj_cong simp: pred_conj_def)
           apply (rule_tac Q'="\<lambda>rv x. tcb_at' rv x
                                     \<and> invs' x
-                                    \<and> sch_act_not rv x" in hoare_post_imp)
+                                    \<and> sch_act_not rv x
+                                    \<and> sch_act_sane x" in hoare_post_imp)
            apply (rename_tac rv s)
            apply (strengthen st_tcb_ex_cap''[where P=active'])
            apply (strengthen invs_iflive')
            apply (clarsimp cong: imp_cong conj_cong simp: not_pred_tcb')
-           apply (clarsimp simp: pred_tcb_at'_def)
+           apply (clarsimp simp: pred_tcb_at'_def sch_act_sane_asrt_def)
            apply (rule conjI, erule_tac p=rv in obj_at'_weakenE, fastforce split: thread_state.splits)
            apply (erule_tac p=rv in obj_at'_weakenE, fastforce split: thread_state.splits)
           apply wp
          apply (wpsimp wp: vcpu_update_tcb_at hoare_vcg_all_lift hoare_vcg_imp_lift'
+                       simp: sch_act_sane_not
                        cong: vcpu.fold_congs)+
          apply (strengthen tcb_at_invs)
          apply (wpsimp wp: dmo_maskInterrupt_True maskInterrupt_invs
-                           setVCPU_VPPIMasked_invs' simp: vcpuUpdate_def
+                           setVCPU_VPPIMasked_invs' simp: vcpuUpdate_def sch_act_sane_not
                 | wps)+
    apply (frule invs_arch_state)
    apply (simp add: valid_arch_state_def valid_fault_def tcb_at_invs)
@@ -457,10 +468,16 @@ lemma vppiEvent_corres:
    apply (erule ko_wp_at'_weakenE, simp)
   apply (simp add: tcb_at_invs')
   done
+  then show ?thesis
+    apply -
+    apply (rule corres_cross_add_guard[where Q'=sch_act_sane])
+     apply (fastforce intro: sch_act_sane_cross)
+    apply (erule corres_guard_imp; simp add: sch_act_sane_not)
+    done
+qed
 
 lemma handle_reserved_irq_corres[Arch_assms, corres]:
-  "corres dc einvs
-     (\<lambda>s. invs' s \<and> (irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s))
+  "corres dc (einvs and (\<lambda>s. irq \<in> non_kernel_IRQs \<longrightarrow> scheduler_act_sane s)) invs'
      (handle_reserved_irq irq) (handleReservedIRQ irq)"
   apply (clarsimp simp: handle_reserved_irq_def handleReservedIRQ_def irqVPPIEventIndex_def
                         irq_vppi_event_index_def non_kernel_IRQs_def IRQ_def irqVGICMaintenance_def
@@ -481,65 +498,41 @@ lemma dmo_ackInterrupt_corres[Arch_assms, corres]:
   "corres dc \<top> \<top> (do_machine_op (ackInterrupt irq)) (doMachineOp (ackInterrupt irq))"
   by (corres corres: corres_machine_op)
 
+lemma ct_runnable'_handleFault_pre:
+  "\<lbrakk> invs' s; st_tcb_at' runnable' (ksCurThread s) s \<rbrakk> \<Longrightarrow>
+   st_tcb_at' simple' (ksCurThread s) s \<and> ex_nonz_cap_to' (ksCurThread s) s \<and>
+   ksCurThread s \<noteq> ksIdleThread s"
+  apply (prop_tac "ex_nonz_cap_to' (ksCurThread s) s")
+   apply (fastforce elim!: st_tcb_ex_cap'')
+  apply (clarsimp simp: st_tcb_at'_def obj_at'_def runnable'_eq)
+  apply (fastforce simp: invs'_def valid_state'_def valid_idle'_def obj_at'_def idle_tcb'_def)
+  done
+
 lemma vgicMaintenance_invs'[wp]:
-  "\<lbrace>invs' and (\<lambda>s. sch_act_not (ksCurThread s) s)\<rbrace>
-   vgicMaintenance
-   \<lbrace>\<lambda>_. invs'\<rbrace>"
+  "vgicMaintenance \<lbrace>invs'\<rbrace>"
   supply if_split[split del]
   apply (clarsimp simp: vgicMaintenance_def get_gic_vcpu_ctrl_misr_def
                         get_gic_vcpu_ctrl_eisr1_def get_gic_vcpu_ctrl_eisr0_def)
   apply (wpsimp simp: if_apply_def2 wp: hoare_vcg_const_imp_lift)
-            apply (strengthen st_tcb_ex_cap''[where P=active'])
-            apply (strengthen invs_iflive')
-            apply (clarsimp cong: imp_cong conj_cong simp: pred_conj_def)
-            apply (rule_tac Q'="\<lambda>_ s. tcb_at' (ksCurThread s) s
-                                      \<and> invs' s
-                                      \<and> sch_act_not (ksCurThread s) s"
-                    in hoare_post_imp)
-             apply (clarsimp cong: imp_cong conj_cong simp: not_pred_tcb')
-             apply (clarsimp simp: st_tcb_at'_def obj_at'_def runnable'_eq)
-             apply (rule conjI)
-              apply (fastforce elim!: st_tcb_ex_cap'' simp: valid_state'_def valid_pspace'_def)
-             apply (clarsimp simp: invs'_def valid_state'_def valid_idle'_def obj_at'_def idle_tcb'_def)
-            apply wps
-            apply (wpsimp simp: if_apply_def2
-                          wp: hoare_vcg_const_imp_lift hoare_drop_imps dmo'_gets_wp
-                   | wps)+
-  apply (clarsimp cong: conj_cong imp_cong split: if_split)
-  apply (strengthen st_tcb_ex_cap''[where P=active'])
-  apply (strengthen invs_iflive')
-  apply (clarsimp cong: conj_cong imp_cong split: if_split)
-  apply (rule conjI)
-   apply (clarsimp simp: st_tcb_at'_def obj_at'_def runnable'_eq)
-   apply (rule conjI)
-    apply (fastforce elim!: st_tcb_ex_cap'' simp: valid_state'_def valid_pspace'_def)
-   apply (clarsimp simp: invs'_def valid_state'_def valid_idle'_def obj_at'_def idle_tcb'_def)
-  apply clarsimp
+            apply (rule_tac Q'="\<lambda>_. invs'" in hoare_post_imp)
+             apply (clarsimp simp: sch_act_sane_asrt_def sch_act_sane_not
+                                   ct_runnable'_handleFault_pre)
+            apply (wpsimp simp: if_apply_def2 wp: hoare_vcg_const_imp_lift dmo'_gets_wp)+
+  apply (clarsimp simp: sch_act_sane_asrt_def sch_act_sane_not ct_runnable'_handleFault_pre
+                  split: if_split)
   done
 
 lemma vppiEvent_invs'[wp]:
-  "\<lbrace>invs' and (\<lambda>s. sch_act_not (ksCurThread s) s)\<rbrace>
-    vppiEvent irq \<lbrace>\<lambda>y. invs'\<rbrace>"
+  "vppiEvent irq \<lbrace>invs'\<rbrace>"
   supply if_split[split del]
   apply (clarsimp simp: vppiEvent_def doMachineOp_bind)
   apply (wpsimp simp: if_apply_def2 wp: hoare_vcg_const_imp_lift)
-            apply (strengthen st_tcb_ex_cap''[where P=active'])
-            apply (strengthen invs_iflive')
-            apply (clarsimp cong: imp_cong conj_cong simp: pred_conj_def)
-            apply (rule_tac Q'="\<lambda>_ s. tcb_at' (ksCurThread s) s
-                                      \<and> invs' s
-                                      \<and> sch_act_not (ksCurThread s) s"
-                    in hoare_post_imp)
-             apply (clarsimp cong: imp_cong conj_cong simp: not_pred_tcb')
-             apply (clarsimp simp: st_tcb_at'_def obj_at'_def runnable'_eq)
-             apply (rule conjI)
-              apply (fastforce elim!: st_tcb_ex_cap'' simp: valid_state'_def valid_pspace'_def)
-             apply (clarsimp simp: invs'_def valid_state'_def valid_idle'_def obj_at'_def idle_tcb'_def)
-            apply wps
+            apply (rule_tac Q'="\<lambda>_. invs'" in hoare_post_imp)
+             apply (clarsimp simp: sch_act_sane_asrt_def sch_act_sane_not
+                                   ct_runnable'_handleFault_pre)
             apply (wpsimp simp: if_apply_def2 vcpuUpdate_def
                           wp: hoare_vcg_const_imp_lift hoare_drop_imps
-                              setVCPU_VPPIMasked_invs' dmo_maskInterrupt_True
-                   | wps)+
+                              setVCPU_VPPIMasked_invs' dmo_maskInterrupt_True)+
   done
 
 crunch maskIrqSignal
@@ -547,9 +540,7 @@ crunch maskIrqSignal
   (wp: dmo_maskInterrupt_True ignore: doMachineOp)
 
 lemma handleReservedIRQ_invs'[Arch_assms]:
-  "\<lbrace>invs' and (\<lambda>s. irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s)\<rbrace>
-   handleReservedIRQ irq
-   \<lbrace>\<lambda>_. invs'\<rbrace>"
+  "handleReservedIRQ irq \<lbrace>invs'\<rbrace>"
   by (wpsimp simp: inQ_def handleReservedIRQ_def if_apply_def2 irqVPPIEventIndex_def
                    IRQ_def irqVTimerEvent_def irqVGICMaintenance_def unat_arith_simps
                    non_kernel_IRQs_def

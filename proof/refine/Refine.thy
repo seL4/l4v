@@ -245,10 +245,6 @@ lemma (in Refine) akernel_invariant:
         | drule use_valid[OF _ check_active_irq_invs])+)[1]
   done
 
-lemma dmo_getActiveIRQ_notin_non_kernel_IRQs[wp]:
-  "\<lbrace>\<top>\<rbrace> doMachineOp (getActiveIRQ True) \<lbrace>\<lambda>irq _. irq \<notin> Some ` non_kernel_IRQs\<rbrace>"
-  by (wp dmo_lift' getActiveIRQ_neq_non_kernel)
-
 lemma ckernel_invs:
   "\<lbrace>invs' and (\<lambda>s. vs_valid_duplicates' (ksPSpace s)) and
     (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_running' s) and
@@ -259,10 +255,7 @@ lemma ckernel_invs:
   unfolding callKernel_def
   by (wpsimp wp: activate_invs' activate_sch_act schedule_sch
                  schedule_sch_act_simple he_invs' schedule_invs' hoare_vcg_if_lift3
-                 hoare_drop_imp[where Q'="\<lambda>_. kernelExitAssertions"]
-                 hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"]
-             simp: no_irq_getActiveIRQ
-      | strengthen non_kernel_IRQs_strg)+
+                 hoare_drop_imp[where Q'="\<lambda>_. kernelExitAssertions"])
 
 (* this is only needed for callKernel, where we have invs' on concrete side *)
 lemma (in Refine) corres_cross_over_fastpathKernelAssertions:
@@ -379,22 +372,31 @@ lemma kernel_corres':
   unfolding call_kernel_def
   apply (corres corres: handleEvent_corres corres_machine_op maybeHandleInterrupt_corres
          | corres_cases_both)+
-        apply (wpsimp wp: handle_event_valid_sched)+
+         apply (wpsimp wp: handle_event_valid_sched)+
+        apply (rule hoare_strengthen_postE[OF validE_E_validE],
+               rule handle_event_scheduler_act_sane_ct_not_queued, simp+)
+       apply wpsimp
       apply (corres corres: schedule_corres activateThread_corres)
-      apply (wpsimp wp: schedule_invs' hoare_vcg_if_lift2 dmo_getActiveIRQ_non_kernel
+      apply (wpsimp wp: schedule_invs' hoare_vcg_if_lift2
                         handle_spurious_irq_invs
                         valid_domain_list_lift[of handle_spurious_irq]
                         valid_domain_list_lift[of "handle_interrupt irq" for irq]
                         valid_domain_list_lift[of "do_machine_op mop" for mop]
              | simp add: maybe_handle_interrupt_def cong: rev_conj_cong
              | strengthen None_drop contract_all_imp_strg')+
+      apply (rule_tac Q'="\<lambda>_ s. scheduler_act_sane s \<and> ct_not_queued s" in hoare_post_imp, simp)
+      apply (wpsimp wp: sch_act_sane_lift ct_not_queued_lift)
      apply (rule_tac Q'="\<lambda>_. valid_domain_list and valid_sched and invs and valid_list" and
-                     E'="\<lambda>_. valid_domain_list and valid_sched and invs and valid_list"
+                     E'="\<lambda>_ s. (scheduler_act_sane s \<and> ct_not_queued s) \<and>
+                               (valid_domain_list and valid_sched and invs and valid_list) s"
                      in hoare_strengthen_postE)
+       apply (rule hoare_vcg_conj_liftE_E)
+        (* if handle_event was preempted, the current thread has not been queued *)
+        apply (rule handle_event_scheduler_act_sane_ct_not_queued)
        apply (wpsimp wp: handle_event_valid_sched handle_event_domain_list_inv)
       apply simp
      apply simp
-    apply (wpsimp | strengthen non_kernel_IRQs_strg None_drop)+
+    apply (wpsimp | strengthen None_drop)+
    apply (clarsimp simp: active_from_running schact_is_rct_def)
   apply (clarsimp simp: active_from_running')
   done

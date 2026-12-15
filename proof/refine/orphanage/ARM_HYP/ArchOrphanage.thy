@@ -136,7 +136,7 @@ lemma vppiEvent_no_orphans[wp]:
    vppiEvent irq
    \<lbrace>\<lambda>_. no_orphans\<rbrace>"
   unfolding vppiEvent_def Let_def
-  by (wpsimp wp: hoare_vcg_imp_lift' sch_act_wf_lift | wps)+
+  by (wpsimp wp: hoare_vcg_imp_lift' sch_act_wf_lift stateAssert_inv | wps)+
 
 (* FIXME ARM_HYP: move *)
 lemma irqVPPIEventIndex_irqVGICMaintenance_None[simp]:

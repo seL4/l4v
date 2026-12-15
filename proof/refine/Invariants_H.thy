@@ -808,6 +808,9 @@ definition sch_act_simple :: "kernel_state \<Rightarrow> bool" where
 definition sch_act_sane :: "kernel_state \<Rightarrow> bool" where
   "sch_act_sane \<equiv> \<lambda>s. \<forall>t. ksSchedulerAction s = SwitchToThread t \<longrightarrow> t \<noteq> ksCurThread s"
 
+defs sch_act_sane_asrt_def:
+  "sch_act_sane_asrt \<equiv> sch_act_sane"
+
 abbreviation
   "sch_act_not t \<equiv> \<lambda>s. ksSchedulerAction s \<noteq> SwitchToThread t"
 
