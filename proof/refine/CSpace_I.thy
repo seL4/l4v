@@ -78,7 +78,7 @@ proof (induct arbitrary: s rule: resolveAddressBits.induct)
     apply (rule hoare_pre_spec_validE)
      apply ((elim exE | wp (once) spec_strengthen_postE[OF "1.hyps"])+,
             (rule refl conjI | simp add: in_monad split del: if_split)+)
-            apply (wp | simp add: locateSlot_conv split del: if_split
+            apply (wp stateAssert_inv | simp add: locateSlot_conv split del: if_split
                    | wp (once) hoare_drop_imps)+
   done
 qed

@@ -249,6 +249,17 @@ lemma hoare_from_abs_inv:
   using assms
   by (fastforce intro: hoare_from_abs[where R=\<top> and S=\<top> and R'=\<top> and Q="\<lambda>_. P" , simplified])
 
+lemma corres_ex_abs_lift_rv:
+  "\<lbrakk> corres_underlying srel False nf' rrel G G' f f'; \<lbrace>P\<rbrace> f \<lbrace>Q\<rbrace>;
+     \<And>rv rv' s. \<lbrakk> rrel rv rv'; Q rv s \<rbrakk> \<Longrightarrow> Q' rv' s \<rbrakk>
+   \<Longrightarrow> \<lbrace>ex_abs_underlying srel (P and G) and G'\<rbrace> f' \<lbrace>\<lambda>rv'. ex_abs_underlying srel (Q' rv')\<rbrace>"
+  by (fastforce simp: corres_underlying_def valid_def ex_abs_underlying_def)
+
+lemma corres_ex_abs_lift:
+  "\<lbrakk> corres_underlying srel False nf' rrel G G' f f'; \<lbrace>P\<rbrace> f \<lbrace>\<lambda>_. Q\<rbrace> \<rbrakk>
+   \<Longrightarrow> \<lbrace>ex_abs_underlying srel (P and G) and G'\<rbrace> f' \<lbrace>\<lambda>_. ex_abs_underlying srel Q\<rbrace>"
+  by (rule corres_ex_abs_lift_rv)
+
 lemma corres_from_valid:
   assumes nf': "nf' \<Longrightarrow> no_fail (P' and ex_abs_underlying srel P) f'"
   assumes

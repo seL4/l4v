@@ -1467,12 +1467,14 @@ lemma corres_underlying_stateAssert_stateAssert:
                  assert_def return_def fail_def assms)
 
 (* We can ignore a stateAssert in the middle of a computation even if we don't ignore abstract
-   failure if we have separately proved no_fail for the entire computation *)
+   failure if we have separately proved no_fail for the entire computation. *)
 lemma corres_stateAssert_no_fail:
-  "\<lbrakk> no_fail P (do v \<leftarrow> g; _ \<leftarrow> stateAssert X []; h v od);
+  "\<lbrakk> no_fail P (do v \<leftarrow> g; _ \<leftarrow> stateAssert (X v) []; h v od);
      corres_underlying S False nf' r P Q (do v \<leftarrow> g; h v od) f \<rbrakk> \<Longrightarrow>
-   corres_underlying S False nf' r P Q (do v \<leftarrow> g; _ \<leftarrow> stateAssert X []; h v od) f"
-  apply (simp add: corres_underlying_def stateAssert_def get_def assert_def return_def no_fail_def fail_def cong: if_cong)
+   corres_underlying S False nf' r P Q (do v \<leftarrow> g; _ \<leftarrow> stateAssert (X v) []; h v od) f"
+  apply (simp add: corres_underlying_def stateAssert_def get_def assert_def return_def no_fail_def
+                   fail_def
+              cong: if_cong)
   apply (clarsimp simp: split_def Nondet_Monad.bind_def split: if_splits)
   apply (erule allE, erule (1) impE)
   apply (drule (1) bspec, clarsimp)+

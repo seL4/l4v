@@ -517,7 +517,7 @@ lemma lookupPTSlotFromLevel_inv:
    apply (subst lookupPTSlotFromLevel.simps)
    apply (wpsimp simp: pteAtIndex_def wp: getPTE_wp)
   apply (subst lookupPTSlotFromLevel.simps)
-  apply (wpsimp simp: pteAtIndex_def checkPTAt_def wp: getPTE_wp|assumption)+
+  apply (wpsimp simp: pteAtIndex_def checkPTAt_def wp: getPTE_wp stateAssert_inv|assumption)+
   done
 
 declare lookupPTSlotFromLevel_inv[wp]
@@ -531,7 +531,7 @@ next
   case (Suc level)
   show ?case
     by (subst lookupPTFromLevel.simps, simp add: checkPTAt_def cong: if_cong)
-       (wpsimp wp: Suc getPTE_wp simp: pteAtIndex_def)
+       (wpsimp wp: Suc getPTE_wp stateAssert_inv simp: pteAtIndex_def)
 qed
 
 lemma size_maxPTLevel[simp]:

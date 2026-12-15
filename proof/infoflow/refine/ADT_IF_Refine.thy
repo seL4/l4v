@@ -169,11 +169,6 @@ lemma corres_return_same_trivial:
 crunch device_memory_update
   for (no_fail) no_fail[wp]
 
-lemma corres_ex_abs_lift':
-  "\<lbrakk> corres_underlying state_relation False False r S P' f f'; \<lbrace>P\<rbrace> f \<lbrace>\<lambda>_. Q\<rbrace> \<rbrakk>
-   \<Longrightarrow> \<lbrace>ex_abs (P and S) and P'\<rbrace> f' \<lbrace>\<lambda>_. ex_abs Q\<rbrace>"
-  by (fastforce simp: corres_underlying_def valid_def ex_abs_def)
-
 lemma getCurThread_corres':
   "corres_underlying state_relation nf nf' (=) \<top> \<top> (gets cur_thread) getCurThread"
   by (simp add: getCurThread_def curthread_relation)
@@ -313,7 +308,7 @@ lemma doUserOp_if_ex_abs[wp]:
    doUserOp_if f tc
    \<lbrace>\<lambda>_. ex_abs (einvs and no_domain_caps)\<rbrace>"
   apply (rule hoare_pre)
-   apply (rule corres_ex_abs_lift'[OF do_user_op_if_corres'])
+   apply (rule corres_ex_abs_lift[OF do_user_op_if_corres'])
    apply (rule_tac Q'="\<lambda>a. invs and ct_running and valid_list and valid_sched and no_domain_caps" in hoare_strengthen_post)
     apply (wp do_user_op_if_invs)
    apply clarsimp
