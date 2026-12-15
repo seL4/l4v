@@ -289,7 +289,7 @@ lemmas [Arch_assms] =
   hvmf_invs_lift
 
 lemma checkInterrupt_ccorres'[Arch_assms]:
-  "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+  "ccorres dc xfdc invs' UNIV []
            (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
@@ -308,11 +308,9 @@ lemma checkInterrupt_ccorres'[Arch_assms]:
          apply (ctac (no_vcg) add: handleSpuriousIRQ_ccorres)
       apply wp
      apply (simp add: guard_is_UNIV_def)
-    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> (\<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow>
-                                                sch_act_not (ksCurThread s) s)"
-                    in hoare_post_imp)
+    apply (rule_tac Q'="\<lambda>_. invs'" in hoare_post_imp)
      apply (solves clarsimp)
-    apply (wpsimp wp: dmo_getActiveIRQ_inKernel_sch_act_not)
+    apply wpsimp
     apply assumption
    apply assumption
   apply (clarsimp simp: invs'_def valid_state'_def)

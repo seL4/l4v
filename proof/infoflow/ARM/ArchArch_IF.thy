@@ -603,10 +603,6 @@ crunch flush_table
    simp: invalidateLocalTLB_ASID_def crunch_simps)
 
 crunch flush_table
-  for sched_act: "\<lambda> s. P (scheduler_action s)"
-  (wp: crunch_wps simp: crunch_simps)
-
-crunch flush_table
   for wuc: "\<lambda> s. P (work_units_completed s)"
   (wp: crunch_wps simp: crunch_simps)
 
@@ -616,7 +612,7 @@ lemma flush_table_reads_respects:
        apply (rule flush_table_states_equiv_for)
       apply (rule flush_table_cur_thread)
      apply (rule flush_table_cur_domain)
-    apply (rule flush_table_sched_act)
+    apply (rule flush_table_scheduler_action)
    apply (rule flush_table_wuc)
   apply wp
   done
@@ -682,10 +678,6 @@ lemma lookup_pt_slot_reads_respects:
   by (wpsimp wp: get_pde_rev)
 
 crunch flush_page
-  for sched_act: "\<lambda>s. P (scheduler_action s)"
-  (wp: crunch_wps simp: if_apply_def2)
-
-crunch flush_page
   for wuc: "\<lambda>s. P (work_units_completed s)"
   (wp: crunch_wps simp: if_apply_def2)
 
@@ -698,7 +690,7 @@ crunch flush_page
 lemma flush_page_reads_respects:
   "reads_respects aag l \<top> (flush_page page_size pd asid vptr)"
   by (blast intro: reads_respects_unobservable_unit_return flush_page_states_equiv_for
-                   flush_page_cur_thread flush_page_cur_domain flush_page_sched_act
+                   flush_page_cur_thread flush_page_cur_domain flush_page_scheduler_action
                    flush_page_wuc flush_page_irq_state_of_state)
 
 (* clagged some help from unmap_page_respects in Arch_AC *)
@@ -901,11 +893,7 @@ lemma arm_asid_table_delete_ev2:
 crunch invalidate_asid_entry
   for states_equiv_for: "states_equiv_for P Q R S st"
 crunch invalidate_asid_entry
-  for sched_act: "\<lambda>s. P (scheduler_action s)"
-crunch invalidate_asid_entry
   for wuc: "\<lambda>s. P (work_units_completed s)"
-crunch flush_space
-  for sched_act: "\<lambda>s. P (scheduler_action s)"
 crunch flush_space
   for wuc: "\<lambda>s. P (work_units_completed s)"
 crunch flush_space
@@ -961,8 +949,9 @@ lemma delete_asid_pool_reads_respects:
               apply (wp)+
             apply (rule equiv_valid_2_unobservable)
   by (wp mapM_wp' invalidate_asid_entry_states_equiv_for flush_space_states_equiv_for
-         invalidate_asid_entry_cur_thread invalidate_asid_entry_sched_act invalidate_asid_entry_wuc
-         flush_space_cur_thread flush_space_sched_act flush_space_wuc return_ev2
+         invalidate_asid_entry_cur_thread invalidate_asid_entry_scheduler_action
+         invalidate_asid_entry_wuc flush_space_cur_thread flush_space_scheduler_action
+         flush_space_wuc return_ev2
       | rule conjI | drule (1) requiv_arm_asid_table_asid_high_bits_of_asid_eq'
       | clarsimp | simp add: equiv_valid_2_def)+
 

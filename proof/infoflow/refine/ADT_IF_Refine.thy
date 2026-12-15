@@ -1,4 +1,5 @@
 (*
+ * Copyright 2026, Proofcraft Pty Ltd
  * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
  *
  * SPDX-License-Identifier: GPL-2.0-only
@@ -8,6 +9,9 @@ theory ADT_IF_Refine
 imports "InfoFlow.ArchADT_IF" "Refine.ArchEmptyFail_H"
 begin
 
+(* The last conjunct of the assertion is only needed in the preemption case. This whole function is
+   in the normal state monad, not the exception monad, because we do not want to skip over the
+   assert and return in the preemption case. *)
 definition kernelEntry_if where
   "kernelEntry_if e tc \<equiv> do
      t \<leftarrow> getCurThread;
@@ -15,12 +19,23 @@ definition kernelEntry_if where
      r \<leftarrow> handleEvent e;
      stateAssert
        (\<lambda>s. (e \<noteq> Interrupt \<longrightarrow> 0 < ksDomainTime s) \<and>
-            (e = Interrupt \<longrightarrow> ksDomainTime s = 0 \<longrightarrow> ksSchedulerAction s = ChooseNewThread)) [];
+            (e = Interrupt \<longrightarrow> ksDomainTime s = 0 \<longrightarrow> ksSchedulerAction s = ChooseNewThread) \<and>
+            (r \<noteq> Inr () \<longrightarrow> sch_act_sane s)) [];
      return (r,tc)
    od"
 
 crunch kernelEntry_if
   for (empty_fail) empty_fail
+
+(* deal with the exception in the non-exception monad *)
+lemma handle_event_preempted_scheduler_act_sane:
+  "\<lbrace>invs and valid_sched and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and schact_is_rct\<rbrace>
+   handle_event e
+   \<lbrace>\<lambda>rv s::det_state. rv \<noteq> Inr () \<longrightarrow> scheduler_act_sane s\<rbrace>"
+  apply (rule hoare_strengthen_post)
+   apply (rule handle_event_scheduler_act_sane_ct_not_queued[unfolded validE_E_def validE_def])
+  apply (clarsimp split: sum.splits)
+  done
 
 definition kernelExit_if where
   "kernelExit_if tc \<equiv> do
@@ -354,9 +369,16 @@ lemma checkActiveIRQ_ex_abs[wp]:
   apply (clarsimp simp: ex_abs_def)
   done
 
+lemma sch_act_sane_cross_rev:
+  "\<lbrakk> (s, s') \<in> state_relation; sch_act_sane s' \<rbrakk> \<Longrightarrow> scheduler_act_sane s"
+  by (cases "scheduler_action s")
+     (auto simp: state_relation_def sch_act_sane_def scheduler_act_not_def)
+
 lemma handle_preemption_if_corres:
   "corres (=) (einvs and valid_domain_list and (\<lambda>s. 0 < domain_time s))
-              (invs') (handle_preemption_if tc) (handlePreemption_if tc)"
+              (invs' and sch_act_sane) (handle_preemption_if tc) (handlePreemption_if tc)"
+  apply (rule corres_cross_add_abs_guard[where Q=scheduler_act_sane])
+   apply (fastforce intro: sch_act_sane_cross_rev)
   apply (simp add: handlePreemption_if_def handle_preemption_if_def)
   apply (corres corres: maybeHandleInterrupt_corres)
       apply (rule corres_stateAssert_assume_stronger[where Q=\<top> and
@@ -368,7 +390,8 @@ lemma handle_preemption_if_corres:
   done
 
 lemma handlePreemption_ex_abs[wp]:
-  "\<lbrace>invs' and ex_abs (einvs and no_domain_caps) and (\<lambda>s. 0 < ksDomainTime s)\<rbrace>
+  "\<lbrace>invs' and sch_act_sane and ex_abs (einvs and no_domain_caps) and
+    (\<lambda>s. 0 < ksDomainTime s)\<rbrace>
    handlePreemption_if tc
    \<lbrace>\<lambda>_. ex_abs (einvs and no_domain_caps)\<rbrace>"
   apply (rule hoare_pre)
@@ -581,9 +604,11 @@ locale global_automaton_invs =
     "preserves InUserMode InUserMode invs do_user_op"
   assumes do_user_op_invs_entry:
     "preserves InUserMode (KernelEntry e) invs do_user_op"
+  (* Restrict KernelPreempted obligations to actually preempted executions *)
   assumes kernel_call_invs:
     "e \<noteq> Interrupt
-     \<Longrightarrow> preserves (KernelEntry e) KernelPreempted invs (kernel_call e)"
+     \<Longrightarrow> preserves (KernelEntry e) KernelPreempted invs
+                   (kernel_call e \<inter> {(s, preempted, s'). preempted})"
   assumes kernel_call_invs_sched:
     "preserves (KernelEntry e) (KernelSchedule (e = Interrupt)) invs (kernel_call e)"
   assumes handle_preemption_invs:
@@ -610,8 +635,9 @@ lemma ADT_invs: "ADT \<Turnstile> invs"
    apply (rule init_invs)
   apply (clarsimp simp: step_adt global_automaton_if_def)
   apply (elim disjE exE conjE,simp_all)
-           apply (rule preservesE[OF kernel_call_invs])
-              apply (rule preservesE[OF kernel_call_invs],assumption+)
+           apply (erule preservesE[OF kernel_call_invs])
+             apply (rule IntI, assumption, simp)
+            apply assumption+
           apply (rule preservesE[OF kernel_call_invs_sched],assumption+)
          apply (rule preservesE[OF handle_preemption_invs],assumption+)
         apply (rule preservesE[OF schedule_invs],assumption+)
@@ -655,6 +681,20 @@ lemma preserves_lift'':
                                  \<exists>r. ((r, tc), s') \<in> fst (f e a b) \<and> ba = (r \<noteq> Inr ())}"
   by (fastforce simp: preserves_def valid_def)
 
+lemma preserves_lift_preempted:
+  "(\<And>tc. \<lbrace>\<lambda>s. ((tc, s), mode) \<in> P\<rbrace>
+          f e tc
+          \<lbrace>\<lambda>rv s'. fst rv \<noteq> Inr () \<longrightarrow> ((snd rv, s'), mode') \<in> P\<rbrace>)
+   \<Longrightarrow> preserves mode mode' P
+         ({((tc, s), preempted, tc', s') | tc s preempted tc' s'.
+             \<exists>r. ((r, tc'), s') \<in> fst (f e tc s) \<and> preempted = (r \<noteq> Inr ())}
+          \<inter> {(s, preempted, s'). preempted})"
+  by (fastforce simp: preserves_def valid_def)
+
+lemma preserves_Int1:
+  "preserves mode mode' P f \<Longrightarrow> preserves mode mode' P (f \<inter> g)"
+  by (fastforce simp: preserves_def)
+
 lemma preserves_lift''':
   "(\<And>tc. \<lbrace>\<lambda>s. ((tc,s),mode) \<in> P\<rbrace> f tc \<lbrace>\<lambda>tc' s'. ((tc',s'),mode') \<in> P\<rbrace>)
    \<Longrightarrow> preserves mode mode' P {(s, u, s'). s' \<in> fst (case s of (x, xa) \<Rightarrow> f x xa)}"
@@ -691,6 +731,7 @@ definition full_invs_if' where
                           ksSchedulerAction (internal_state_if s) = ResumeCurrentThread
           | InIdleMode \<Rightarrow> ct_idle' (internal_state_if s) \<and>
                           ksSchedulerAction (internal_state_if s) = ResumeCurrentThread
+          | KernelPreempted \<Rightarrow> sch_act_sane (internal_state_if s)
           | _ \<Rightarrow> True)}"
 
 defs step_restrict_def:
@@ -730,7 +771,7 @@ lemma abstract_invs:
           apply (clarsimp simp: active_from_running)
          apply (wp do_user_op_if_invs kernel_entry_if_invs kernel_entry_if_valid_sched; clarsimp)
         (* KernelEntry \<rightarrow> KernelPreempted *)
-        apply (rule preserves_lifts, simp add: full_invs_if_def)
+        apply (rule preserves_Int1, rule preserves_lifts, simp add: full_invs_if_def)
         subgoal by (wpsimp wp: kernel_entry_if_invs kernel_entry_if_valid_sched
                                kernel_entry_if_valid_domain_list
                                kernel_entry_if_noIRQ_domain_time_inv;
@@ -785,6 +826,11 @@ lemmas kernelEntry_if_valid_domain_time =
   kernelEntry_if_domain_time_inv_noIRQ
   kernelEntry_if_valid_domain_time_any
 
+lemma kernelEntry_if_preempted_sch_act_sane:
+  "\<lbrace>\<top>\<rbrace> kernelEntry_if e tc \<lbrace>\<lambda>rv s. fst rv \<noteq> Inr () \<longrightarrow> sch_act_sane s\<rbrace>"
+  unfolding kernelEntry_if_def
+  by wpsimp
+
 lemma handlePreemption_if_valid_domain_time:
   "\<lbrace>\<top>\<rbrace>
    handlePreemption_if tc
@@ -838,9 +884,11 @@ lemma haskell_invs:
                   | wp (once) hoare_vcg_disj_lift | clarsimp simp: ex_abs_pred_conjD1)+
           apply (wp | wp (once) hoare_vcg_disj_lift hoare_drop_imps)+
          apply (clarsimp simp: ex_abs_pred_conjD1)
-        apply (rule preserves_lifts)
-        apply (simp add: full_invs_if'_def)
-        apply (wpsimp wp: kernelEntry_if_valid_domain_time)
+        apply (rule preserves_lift_preempted)
+        apply (simp add: full_invs_if'_def imp_conjR)
+        apply (wp hoare_drop_imp kernelEntry_if_valid_domain_time)
+         apply (rule kernelEntry_if_preempted_sch_act_sane)
+        apply clarsimp
      subgoal for e
        apply (rule preserves_lifts, simp add: full_invs_if'_def)
        apply wp
@@ -963,7 +1011,10 @@ lemma fw_sim_abs_conc:
                          abs.step_adt conc.step_adt)
    apply (clarsimp simp: global_automaton_if_def)
    apply (elim disjE exE conjE,simp_all)
-            apply (rule step_corres_bothE[OF corres_kernel_call conc.kernel_call_invs],assumption+,auto)[1]
+            apply (rule step_corresE[OF corres_kernel_call], assumption+)
+            apply (erule preservesE[OF conc.kernel_call_invs], fastforce, assumption)
+            apply (fastforce simp: has_srel_state_def lift_fst_rel_def
+                             intro: set_mp[OF extras_abs_intro])
            apply (rule step_corres_bothE[OF corres_kernel_call conc.kernel_call_invs_sched],assumption+,auto)[1]
           apply (rule step_corres_bothE[OF corres_handle_preemption conc.handle_preemption_invs],assumption+,auto)[1]
          apply (rule step_corres_bothE[OF corres_schedule conc.schedule_invs],assumption+,auto)[1]

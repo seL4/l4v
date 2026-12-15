@@ -23,7 +23,7 @@ lemma handleInvocation_ccorres'[Arch_assms]:
   done
 
 lemma checkInterrupt_ccorres'[Arch_assms]:
-  "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+  "ccorres dc xfdc invs' UNIV []
            (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
@@ -311,16 +311,6 @@ lemma obs_cpspace_user_data_relation[Arch_assms]:
   done
 
 declare handleSpuriousIRQ_ccorres[Arch_assms]
-
-lemma dmo_getActiveIRQ_inKernel_sch_act_not:
-  "\<lbrace>\<lambda>s. \<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>
-   doMachineOp (getActiveIRQ inKernel)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>"
-  unfolding doMachineOp_def
-  apply (cases inKernel; wpsimp)
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
-  done
 
 lemma hvmf_invs_lift[Arch_assms]:
   "\<lbrakk> \<And>s m. P (s\<lparr>ksMachineState := ksMachineState s\<lparr>machine_state_rest := m\<rparr>\<rparr>) = P s \<rbrakk>

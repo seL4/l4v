@@ -34,18 +34,8 @@ lemma handleSpuriousIRQ_ccorres:
   apply (clarsimp simp: return_def)
   done
 
-lemma dmo_getActiveIRQ_inKernel_sch_act_not:
-  "\<lbrace>\<lambda>s. \<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>
-   doMachineOp (getActiveIRQ inKernel)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>"
-  unfolding doMachineOp_def
-  apply (cases inKernel; wpsimp)
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
-  done
-
 lemma checkInterrupt_ccorres'[Arch_assms]:
-  "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+  "ccorres dc xfdc invs' UNIV []
            (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
@@ -64,11 +54,8 @@ lemma checkInterrupt_ccorres'[Arch_assms]:
          apply (ctac (no_vcg) add: handleSpuriousIRQ_ccorres)
       apply wp
      apply (simp add: guard_is_UNIV_def)
-    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> (\<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow>
-                                                sch_act_not (ksCurThread s) s)"
-                    in hoare_post_imp)
-     apply (solves clarsimp)
-    apply (wpsimp wp: dmo_getActiveIRQ_inKernel_sch_act_not)
+    apply (clarsimp simp: non_kernel_IRQs_def)
+    apply (wpsimp wp: hoare_drop_imps)
     apply assumption
    apply assumption
   apply (clarsimp simp: invs'_def valid_state'_def)
