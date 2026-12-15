@@ -682,14 +682,14 @@ lemma ccorres_add_gets:
 
 lemma ccorres_get_registers:
   "\<lbrakk> \<And>cptr msgInfo. ccorres dc xfdc
-     ((\<lambda>s. P s \<and> Q s \<and>
+     ((\<lambda>s. P s \<and> Q s \<and> Q' s \<and>
            obj_at' (\<lambda>tcb. (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.capRegister = cptr
                       \<and>   (user_regs o atcbContextGet o tcbArch) tcb AARCH64_H.msgInfoRegister = msgInfo)
              (ksCurThread s) s) and R)
      (\<lbrace>\<acute>cptr = cptr\<rbrace> \<inter> \<lbrace>\<acute>msgInfo = msgInfo\<rbrace>) hs m c \<rbrakk>
       \<Longrightarrow>
    ccorres dc xfdc
-     (P and Q and ct_in_state' \<top> and R)
+     (P and Q and Q' and ct_in_state' \<top> and R)
      {s. \<exists>v. cslift s (ksCurThread_' (globals s)) = Some v
               \<and> cptr_' s = index (registers_C (tcbContext_C (tcbArch_C v))) (unat Kernel_C.capRegister)
               \<and> msgInfo_' s = index (registers_C (tcbContext_C (tcbArch_C v))) (unat Kernel_C.msgInfoRegister)} hs

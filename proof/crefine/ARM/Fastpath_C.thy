@@ -1708,7 +1708,8 @@ lemma signed_n_msgRegisters_to_H:
 lemma fastpath_call_ccorres:
   notes hoare_TrueI[simp]
   shows "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s
+     (\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> ct_in_state' ((=) Running) s
+                  \<and> ksSchedulerAction s = ResumeCurrentThread
                   \<and> obj_at' (\<lambda>tcb. (user_regs o atcbContextGet o tcbArch) tcb ARM_H.capRegister = cptr
                                  \<and>  (user_regs o atcbContextGet o tcbArch) tcb ARM_H.msgInfoRegister = msginfo)
                         (ksCurThread s) s)
@@ -2515,7 +2516,8 @@ lemma fastpath_reply_cap_check_ccorres:
 lemma fastpath_reply_recv_ccorres:
   notes hoare_TrueI[simp]
   shows "ccorres dc xfdc
-       (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s
+       (\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> ct_in_state' ((=) Running) s
+               \<and> ksSchedulerAction s = ResumeCurrentThread
                \<and> obj_at' (\<lambda>tcb.  (user_regs o atcbContextGet o tcbArch) tcb capRegister = cptr
                               \<and>  (user_regs o atcbContextGet o tcbArch) tcb msgInfoRegister = msginfo)
                      (ksCurThread s) s)

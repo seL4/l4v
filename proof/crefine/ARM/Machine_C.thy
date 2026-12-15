@@ -251,7 +251,8 @@ assumes clearExMonitor_fp_ccorres:
 *)
 assumes slowpath_ccorres:
   "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> ct_in_state' ((=) Running) s)
+     (\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> ct_in_state' ((=) Running) s \<and>
+          ksSchedulerAction s = ResumeCurrentThread)
      ({s. syscall_' s = syscall_from_H ev})
      [SKIP]
      (callKernel (SyscallEvent ev)) (Call slowpath_'proc)"
