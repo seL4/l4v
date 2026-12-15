@@ -1755,7 +1755,7 @@ lemma cteInsert_mdb_chain_0:
   apply (wp hoare_vcg_imp_lift hoare_vcg_all_lift setUntypedCapAsFull_ctes_of
     setUntypedCapAsFull_ctes_of_no_0  mdb_inv_preserve_modify_map
     setUntypedCapAsFull_mdb_chain_0 mdb_inv_preserve_fun_upd | simp del:fun_upd_apply)+
-  apply (wp getCTE_wp)+
+  apply (wp getCTE_wp stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   apply (subgoal_tac "src \<noteq> 0")
    prefer 2
@@ -1794,7 +1794,7 @@ lemma cteInsert_untyped_mdb:
             setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map
             setUntypedCapAsFull_untyped_mdb' mdb_inv_preserve_fun_upd,
          simp)
-  apply (wp getCTE_wp)+
+  apply (wp getCTE_wp stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   apply (prop_tac "src \<noteq> 0", fastforce simp: valid_mdb_ctes_def no_0_def)
   apply (prop_tac "dest \<noteq> 0", fastforce simp: valid_mdb_ctes_def no_0_def)
@@ -1873,7 +1873,7 @@ lemma (in CSpace_R) cteInsert_mdb_chunked:
             setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map
             setUntypedCapAsFull_mdb_chunked mdb_inv_preserve_fun_upd,
          simp)
-  apply (wp getCTE_wp)+
+  apply (wp getCTE_wp stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   apply (prop_tac "src \<noteq> 0", fastforce simp: valid_mdb_ctes_def no_0_def)
   apply (prop_tac "dest \<noteq> 0", fastforce simp: valid_mdb_ctes_def no_0_def)
@@ -1904,7 +1904,7 @@ lemma (in CSpace_R) cteInsert_untyped_inc':
   apply (wp hoare_vcg_imp_lift hoare_vcg_all_lift setUntypedCapAsFull_ctes_of
     setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map
     setUntypedCapAsFull_untyped_mdb' mdb_inv_preserve_fun_upd)
-  apply (wp getCTE_wp setUntypedCapAsFull_ctes)+
+  apply (wp getCTE_wp setUntypedCapAsFull_ctes stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   apply (subgoal_tac "src \<noteq> 0")
    prefer 2
@@ -2002,7 +2002,7 @@ lemma cteInsert_irq_control:
   apply (wp hoare_vcg_imp_lift hoare_vcg_all_lift setUntypedCapAsFull_ctes_of
     setUntypedCapAsFull_ctes_of_no_0 setUntypedCapAsFull_irq_control mdb_inv_preserve_fun_upd
     mdb_inv_preserve_modify_map,simp)
-  apply (wp getCTE_wp)+
+  apply (wp getCTE_wp stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   apply (subgoal_tac "src \<noteq> 0")
    prefer 2
@@ -2113,7 +2113,7 @@ lemma cteInsert_no_0:
   apply (wp updateMDB_ctes_of_no_0 getCTE_wp')
       apply (clarsimp simp: cte_wp_at_ctes_of simp del: fun_upd_apply)
       apply (wp hoare_vcg_imp_lift hoare_vcg_all_lift setUntypedCapAsFull_ctes_of
-                setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map getCTE_wp
+                setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map getCTE_wp stateAssert_inv
                 setUntypedCapAsFull_valid_dlist mdb_inv_preserve_fun_upd
              | simp)+
   apply (intro conjI impI)
@@ -2135,7 +2135,7 @@ lemma cteInsert_valid_dlist:
       apply (clarsimp simp: cte_wp_at_ctes_of simp del: fun_upd_apply)
       apply (wp hoare_vcg_imp_lift hoare_vcg_all_lift setUntypedCapAsFull_ctes_of
         setUntypedCapAsFull_ctes_of_no_0 mdb_inv_preserve_modify_map getCTE_wp
-        setUntypedCapAsFull_valid_dlist mdb_inv_preserve_fun_upd | simp)+
+        setUntypedCapAsFull_valid_dlist mdb_inv_preserve_fun_upd stateAssert_inv | simp)+
   apply (intro conjI impI)
   apply (clarsimp simp:cte_wp_at_ctes_of)
   apply (intro conjI)
@@ -2214,7 +2214,7 @@ lemma cteInsert_mdb'[wp]:
         setUntypedCapAsFull_valid_nullcaps setUntypedCapAsFull_ut_revocable
         setUntypedCapAsFull_class_links setUntypedCapAsFull_reply_masters_rvk_fb
         mdb_inv_preserve_fun_upd
-        mdb_inv_preserve_modify_map getCTE_wp| simp del:fun_upd_apply)+
+        mdb_inv_preserve_modify_map getCTE_wp stateAssert_inv | simp del:fun_upd_apply)+
   apply (clarsimp simp:cte_wp_at_ctes_of simp del:fun_upd_apply)
   defer
   apply (clarsimp simp:valid_mdb_ctes_def valid_mdb'_def simp del:fun_upd_apply)+
@@ -2691,7 +2691,8 @@ lemma cteInsert_iflive'[wp]:
   apply (wp updateCap_iflive' hoare_drop_imps)
        apply (clarsimp simp:cte_wp_at_ctes_of)
        apply (wp hoare_vcg_conj_lift hoare_vcg_ex_lift hoare_vcg_ball_lift getCTE_wp
-                 setUntypedCapAsFull_ctes_of setUntypedCapAsFull_if_live_then_nonz_cap')+
+                 setUntypedCapAsFull_ctes_of setUntypedCapAsFull_if_live_then_nonz_cap'
+                 stateAssert_inv)+
   apply (clarsimp simp:cte_wp_at_ctes_of)
   apply (intro conjI)
   apply (rule_tac x = "case (ctes_of s dest) of Some a \<Rightarrow>a" in exI)
@@ -2770,7 +2771,7 @@ lemma cteInsert_ifunsafe'[wp]:
    \<lbrace>\<lambda>rv s. if_unsafe_then_cap' s\<rbrace>"
   apply (simp add: ifunsafe'_def3 cteInsert_def setUntypedCapAsFull_def
              split del: if_split)
-  apply (wp getCTE_wp)
+  apply (wp getCTE_wp stateAssert_inv)
   apply (clarsimp simp: cte_wp_at_ctes_of ex_cte_cap_to'_def
                         cteCaps_of_def
                  dest!: modify_map_K_D
@@ -2854,7 +2855,7 @@ crunch setUntypedCapAsFull
 lemma cteInsert_idle'[wp]:
  "\<lbrace>valid_idle'\<rbrace> cteInsert cap src dest \<lbrace>\<lambda>rv. valid_idle'\<rbrace>"
   apply (simp add: cteInsert_def)
-  apply (wp updateMDB_idle' updateCap_idle' | rule hoare_drop_imp | simp)+
+  apply (wp updateMDB_idle' updateCap_idle' stateAssert_inv | rule hoare_drop_imp | simp)+
   done
 
 lemma setCTE_arch[wp]:
@@ -2916,7 +2917,7 @@ lemma cteInsert_valid_irq_handlers'[wp]:
    cteInsert cap src dest
    \<lbrace>\<lambda>rv. valid_irq_handlers'\<rbrace>"
   apply (simp add: valid_irq_handlers'_def cteInsert_def irq_issued'_def setUntypedCapAsFull_def)
-  apply (wp getCTE_wp)
+  apply (wp getCTE_wp stateAssert_inv)
   apply (clarsimp simp:cte_wp_at_ctes_of)
   apply (intro conjI impI)
    apply (clarsimp simp:ran_dom modify_map_dom)
@@ -3055,7 +3056,7 @@ lemma (in CSpace_R) cteInsert_valid_globals[wp]:
   \<lbrace>\<lambda>rv. valid_global_refs'\<rbrace>"
   apply (simp add: cteInsert_def)
   apply (rule hoare_pre)
-   apply (wp getCTE_wp)
+   apply (wp getCTE_wp stateAssert_inv)
   apply (clarsimp simp: cte_wp_at_ctes_of badge_derived'_def dest!: is_derived'_genD)
   apply (frule capMaster_eq_capBits_eq)
   apply (drule capMaster_capRange)
@@ -3081,7 +3082,7 @@ lemma cteInsert_vms'[wp]:
   apply (simp add: cteInsert_def valid_machine_state'_def pointerInDeviceData_def
                    pointerInUserData_def)
   apply (intro hoare_vcg_all_lift hoare_vcg_disj_lift)
-   apply (wp setObject_typ_at_inv setObject_ksMachine updateObject_default_inv |
+   apply (wp setObject_typ_at_inv setObject_ksMachine updateObject_default_inv stateAssert_inv |
           intro hoare_drop_imp|assumption)+
   done
 
@@ -3242,7 +3243,7 @@ lemma cteInsert_untyped_ranges_zero[wp]:
   apply (rule hoare_pre)
    apply (rule untyped_ranges_zero_lift, wp)
    apply (simp add: cteInsert_def setUntypedCapAsFull_def)
-   apply (wp getCTE_wp' | simp)+
+   apply (wp getCTE_wp' stateAssert_inv | simp)+
   apply (clarsimp simp: cte_wp_at_ctes_of modify_map_def cteCaps_of_def
                         fun_upd_def[symmetric])
   apply (intro impI conjI allI; erule
@@ -3392,7 +3393,7 @@ lemma lookupSlotForCNodeOp_inv'[wp]:
 lemma loadWordUser_inv [wp]:
   "\<lbrace>P\<rbrace> loadWordUser p \<lbrace>\<lambda>rv. P\<rbrace>"
   unfolding loadWordUser_def
-  by (wp dmo_inv' loadWord_inv)
+  by (wp dmo_inv' loadWord_inv stateAssert_inv)
 
 lemma capTransferFromWords_inv:
   "\<lbrace>P\<rbrace> capTransferFromWords buffer \<lbrace>\<lambda>_. P\<rbrace>"

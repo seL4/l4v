@@ -1009,7 +1009,7 @@ lemma cap_insert_objs' [wp]:
    cteInsert cap src dest
    \<lbrace>\<lambda>_. valid_objs'\<rbrace>"
   apply (simp add: cteInsert_def updateCap_def setUntypedCapAsFull_def cong: if_cong)
-  apply (wpsimp wp: setCTE_valid_objs | wp getCTE_wp')+
+  apply (wpsimp wp: setCTE_valid_objs stateAssert_inv | wp getCTE_wp')+
   apply (clarsimp simp: cte_wp_at_ctes_of gen_isCap_simps
                   dest!: ctes_of_valid_cap'')
   done
@@ -1022,7 +1022,7 @@ lemma cteInsert_weak_cte_wp_at:
   unfolding cteInsert_def error_def updateCap_def setUntypedCapAsFull_def
   apply (simp add: bind_assoc split del: if_split)
   apply (wp setCTE_weak_cte_wp_at updateMDB_weak_cte_wp_at hoare_weak_lift_imp | simp)+
-   apply (wp getCTE_ctes_wp)+
+   apply (wp getCTE_ctes_wp stateAssert_inv)+
    apply (clarsimp simp: gen_isCap_simps split:if_split_asm| rule conjI)+
   done
 

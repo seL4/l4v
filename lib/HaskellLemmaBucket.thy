@@ -123,6 +123,10 @@ lemma stateAssert_wp:
   "\<lbrace>\<lambda>s. P s \<longrightarrow> Q () s\<rbrace> stateAssert P e \<lbrace>Q\<rbrace>"
   by (clarsimp simp: stateAssert_def) wp
 
+lemma stateAssert_inv:
+  "stateAssert P e \<lbrace>Q\<rbrace>"
+  unfolding stateAssert_def by wpsimp
+
 lemma empty_fail_stateAssert[intro!, simp]:
   "empty_fail (stateAssert P l)"
   unfolding stateAssert_def by simp

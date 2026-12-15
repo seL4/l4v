@@ -614,6 +614,22 @@ lemma bindE_split_recursive_asm:
   apply (drule(1) bspec, simp split: sum.splits)
   done
 
+lemma bindE_prefix_inv:
+  assumes I: "\<lbrace>P\<rbrace> m' \<lbrace>\<lambda>_. I\<rbrace>"
+  assumes eq: "m' = m >>=E (\<lambda>_. returnOk c)"
+  assumes f: "\<And>x. \<lbrace>I and Q' x\<rbrace> f x \<lbrace>Q\<rbrace>, \<lbrace>E\<rbrace>"
+  assumes m: "\<lbrace>P\<rbrace> m \<lbrace>Q'\<rbrace>, \<lbrace>E\<rbrace>"
+  shows "\<lbrace>P\<rbrace> m >>=E f \<lbrace>Q\<rbrace>, \<lbrace>E\<rbrace>"
+proof -
+  have "\<lbrace>P\<rbrace> m \<lbrace>\<lambda>_. I\<rbrace>, -"
+    using I
+    by (fastforce simp: eq valid_def validE_R_def validE_def bindE_def bind_def lift_def
+                        returnOk_def return_def throwError_def
+                 split: sum.splits)
+  then show ?thesis
+    by (wpsimp wp: f hoare_vcg_conj_liftE1 m simp: pred_conj_def)
+qed
+
 lemma validE_R_abstract_rv:
   "\<lbrace>P\<rbrace> f \<lbrace>\<lambda>rv s. \<forall>rv'. Q rv' s\<rbrace>,- \<Longrightarrow> \<lbrace>P\<rbrace> f \<lbrace>Q\<rbrace>,-"
   by (erule hoare_strengthen_postE_R, simp)
