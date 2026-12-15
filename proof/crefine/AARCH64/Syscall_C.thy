@@ -1669,7 +1669,7 @@ lemma ccorres_vgicMaintenance:
   notes virq_virq_pending_set_virqEOIIRQEN_spec = virq_virq_pending_set_virqEOIIRQEN_spec'
   shows
   "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s)
+     invs'
      UNIV hs
      vgicMaintenance (Call VGICMaintenance_'proc)"
   (is "ccorres _ _ ?PRE _ _ _ _")
@@ -1875,6 +1875,7 @@ proof -
         apply (rule ccorres_symb_exec_r)
           apply (ctac) (* isRunnable *)
             apply (clarsimp simp: when_def to_bool_def)
+            apply (rule ccorres_stateAssert)
             apply (rule ccorres_cond[where R=\<top>], simp)
              apply (ctac add: handleFault_ccorres)
             apply (rule ccorres_return_Skip)
@@ -1883,7 +1884,8 @@ proof -
          apply vcg
         apply (rule conseqPre, vcg, clarsimp)
        apply clarsimp
-       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs')
+       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs'
+                             sch_act_sane_asrt_def sch_act_sane_not)
       apply clarsimp
       apply (drule (1) obj_at_cslift_tcb)
       apply (clarsimp simp: cfault_rel_def seL4_Fault_VGICMaintenance_lift_def
@@ -1945,6 +1947,7 @@ proof -
         apply (rule ccorres_symb_exec_r)
           apply (ctac) (* isRunnable *)
             apply (clarsimp simp: when_def to_bool_def)
+            apply (rule ccorres_stateAssert)
             apply (rule ccorres_cond[where R=\<top>], simp)
              apply (ctac add: handleFault_ccorres)
             apply (rule ccorres_return_Skip)
@@ -1953,7 +1956,8 @@ proof -
          apply vcg
         apply (rule conseqPre, vcg, clarsimp)
        apply clarsimp
-       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs')
+       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs'
+                             sch_act_sane_asrt_def sch_act_sane_not)
       apply clarsimp
       apply (drule (1) obj_at_cslift_tcb)
       apply (clarsimp simp: cfault_rel_def seL4_Fault_VGICMaintenance_lift_def
@@ -1964,8 +1968,6 @@ proof -
              fastforce simp: unat_of_nat_eq mask_def
                        dest!: word_ctz_less[where w=eisr0] word_ctz_less[where w=eisr1])
       done
-                apply wpsimp
-                apply wps
                 apply wpsimp
                apply clarsimp
                apply vcg
@@ -1991,6 +1993,7 @@ proof -
         apply (rule ccorres_symb_exec_r)
           apply (ctac) (* isRunnable *)
             apply (clarsimp simp: when_def to_bool_def)
+            apply (rule ccorres_stateAssert)
             apply (rule ccorres_cond[where R=\<top>], simp)
              apply (ctac add: handleFault_ccorres)
             apply (rule ccorres_return_Skip)
@@ -1999,7 +2002,8 @@ proof -
          apply vcg
         apply (rule conseqPre, vcg, clarsimp)
        apply clarsimp
-       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs')
+       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs'
+                             sch_act_sane_asrt_def sch_act_sane_not)
       apply clarsimp
       apply (drule (1) obj_at_cslift_tcb)
       apply (clarsimp simp: cfault_rel_def seL4_Fault_VGICMaintenance_lift_def
@@ -2097,7 +2101,7 @@ lemma ccorres_VPPIEvent:
   notes Collect_const[simp del]
   shows
   "ccorres dc xfdc
-     (\<lambda>s. invs' s \<and> sch_act_not (ksCurThread s) s \<and> irqVPPIEventIndex irq \<noteq> None)
+     (\<lambda>s. invs' s \<and> irqVPPIEventIndex irq \<noteq> None)
      \<lbrace>\<acute>irq = ucast irq\<rbrace> hs
      (vppiEvent irq) (Call VPPIEvent_'proc)"
   (is "ccorres _ _ ?PRE _ _ _ _")
@@ -2146,6 +2150,7 @@ proof -
         apply (rule ccorres_symb_exec_r)
           apply (ctac) (* isRunnable *)
             apply (clarsimp simp: when_def to_bool_def)
+            apply (rule ccorres_stateAssert)
             apply (rule ccorres_cond[where R=\<top>], simp)
              apply (ctac add: handleFault_ccorres)
             apply (rule ccorres_return_Skip)
@@ -2154,7 +2159,8 @@ proof -
          apply vcg
         apply (rule conseqPre, vcg, clarsimp)
        apply clarsimp
-       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs')
+       apply (clarsimp simp: pred_tcb_at'_def tcb_runnable_imp_simple tcb_at_invs'
+                             sch_act_sane_asrt_def sch_act_sane_not)
       apply clarsimp
       apply (drule (1) obj_at_cslift_tcb)
       apply (clarsimp simp: cfault_rel_def seL4_Fault_VPPIEvent_lift_def
@@ -2178,7 +2184,7 @@ qed
 
 lemma ccorres_handleReservedIRQ:
   "ccorres dc xfdc
-    (invs' and (\<lambda>s. irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s))
+    invs'
     (UNIV \<inter> {s. irq_' s = ucast irq}) hs
     (handleReservedIRQ irq) (Call handleReservedIRQ_'proc)"
   supply Collect_const[simp del]
@@ -2234,7 +2240,7 @@ method maybe_maskInterrupt_before_ack =
 
 lemma handleInterrupt_ccorres:
   "ccorres dc xfdc
-     (invs' and (\<lambda>s. irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s))
+     invs'
      \<lbrace>\<acute>irq = ucast irq\<rbrace>
      hs
      (handleInterrupt irq)
@@ -2364,18 +2370,8 @@ lemma handleSpuriousIRQ_ccorres:
   apply (clarsimp simp: return_def)
   done
 
-lemma dmo_getActiveIRQ_inKernel_sch_act_not:
-  "\<lbrace>\<lambda>s. \<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>
-   doMachineOp (getActiveIRQ inKernel)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s\<rbrace>"
-  unfolding doMachineOp_def
-  apply (cases inKernel; wpsimp)
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
-  done
-
 lemma checkInterrupt_ccorres:
-  "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+  "ccorres dc xfdc invs' UNIV []
            (liftE (maybeHandleInterrupt inKernel)) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
@@ -2399,11 +2395,9 @@ lemma checkInterrupt_ccorres:
       apply wp
      apply (simp add: guard_is_UNIV_def)
     apply clarsimp
-    apply (rule_tac Q'="\<lambda>rv s. invs' s \<and> (\<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow>
-                                                sch_act_not (ksCurThread s) s)"
-                    in hoare_post_imp)
+    apply (rule_tac Q'="\<lambda>_. invs'" in hoare_post_imp)
      apply (solves clarsimp)
-    apply (wpsimp wp: dmo_getActiveIRQ_inKernel_sch_act_not)
+    apply wpsimp
     apply assumption
    apply assumption
   apply (clarsimp simp: invs'_def valid_state'_def)
