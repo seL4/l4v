@@ -129,7 +129,7 @@ locale ADT_IF_Refine_C = kernel_m +
                      od))
              (handleHypervisorFault_C_body_if (hyp_fault_type_from_H flt))"
   assumes checkInterrupt_ccorres':
-    "ccorres dc xfdc (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s)) UNIV []
+    "ccorres dc xfdc invs' UNIV []
              (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
   assumes hvmf_invs_lift:
     "\<lbrakk> \<And>s m. P (s\<lparr>ksMachineState := ksMachineState s\<lparr>machine_state_rest := m\<rparr>\<rparr>) = P s \<rbrakk>
@@ -177,49 +177,32 @@ definition
       {(s, b, (tc,s'))|s b tc s' r. ((r,tc),s') \<in> fst (split (kernelEntry_C_if fp e) s) \<and>
                    b = (case r of Inl x \<Rightarrow> True | Inr x \<Rightarrow> False)}"
 
-lemma handleInterrupt_no_fail:
-  "no_fail (ex_abs (einvs) and invs'
-                           and (\<lambda>s. intStateIRQTable (ksInterruptState s) a \<noteq> irqstate.IRQInactive)
-                           and (\<lambda>s. a \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s))
-           (handleInterrupt a)"
-  apply (rule no_fail_pre)
-  apply (rule corres_nofail)
-    apply (rule handleInterrupt_corres)
-   apply (erule FalseE)
-  apply (fastforce simp: ex_abs_def non_kernel_IRQs_def)
-  done
-
 lemma handleSpuriousIRQ_no_fail[intro!, wp, simp]:
   "no_fail \<top> handleSpuriousIRQ"
   unfolding handleSpuriousIRQ_def
   using if_split[split]
   by wpsimp
 
+lemma maybeHandleInterrupt_no_fail:
+  "no_fail (invs' and ex_abs (einvs and scheduler_act_sane)) (maybeHandleInterrupt in_kernel)"
+  apply (rule no_fail_pre)
+   apply (rule corres_nofail)
+    apply (rule maybeHandleInterrupt_corres)
+   apply (erule FalseE)
+  apply (clarsimp simp: ex_abs_def)
+  done
+
 lemma handleEvent_Interrupt_no_fail:
-  "no_fail (invs' and ex_abs einvs and (\<lambda>s. ksSchedulerAction s = ResumeCurrentThread)) (handleEvent Interrupt)"
-  apply (simp add: handleEvent_def maybeHandleInterrupt_def)
-  apply (wpsimp wp: handleInterrupt_no_fail)
-    apply (simp add: crunch_simps)
-    apply (rule_tac Q'="\<lambda>r s. ex_abs (einvs) s \<and> invs' s \<and>
-                             (\<forall>irq. r = Some irq
-                                    \<longrightarrow> intStateIRQTable (ksInterruptState s) irq \<noteq> irqstate.IRQInactive)
-                                      \<and> (\<forall>irq. r = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> sch_act_not (ksCurThread s) s)"
-                 in hoare_strengthen_post)
-     apply (rule hoare_vcg_conj_lift)
-      apply (rule corres_ex_abs_lift)
-       apply (rule dmo_getActiveIRQ_corres)
-      apply wpsimp
-     apply (wpsimp wp: doMachineOp_getActiveIRQ_IRQ_active)
-     apply (wp hoare_vcg_all_lift hoare_drop_imps)
-     apply wpsimp
-    apply clarsimp
-   apply wpsimp
-  apply (clarsimp simp: invs'_def valid_state'_def)
+  "no_fail (invs' and ex_abs einvs and (\<lambda>s. ksSchedulerAction s = ResumeCurrentThread))
+           (handleEvent Interrupt)"
+  apply (wpsimp simp: handleEvent_def wp: maybeHandleInterrupt_no_fail)
+  apply (clarsimp simp: ex_abs_def)
+  apply (fastforce simp: sch_act_sane_def intro: sch_act_sane_cross_rev)
   done
 
 lemma handleInterrupt_if_ccorres:
   "ccorres (K dc \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-           (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s))
+           invs'
            UNIV
            []
            (liftE (maybeHandleInterrupt inKernel))
@@ -425,7 +408,7 @@ lemma kernelEntry_corres_C:
 
 lemma handleInterrupt_if_ccorres':
   "ccorres dc (liftxf errstate id (K ()) ret__unsigned_long_')
-           (\<lambda>s. invs' s \<and> (\<not>inKernel \<longrightarrow> sch_act_not (ksCurThread s) s))
+           invs'
            (UNIV)
            []
            (maybeHandleInterrupt inKernel)
@@ -441,36 +424,9 @@ lemma handleInterrupt_if_ccorres':
   apply simp
   done
 
-lemma dmo_getActiveIRQ_notin_non_kernel_IRQs[wp]:
-  "\<lbrace>\<top>\<rbrace> doMachineOp (getActiveIRQ True) \<lbrace>\<lambda>irq _. irq \<notin> Some ` non_kernel_IRQs\<rbrace>"
-  unfolding doMachineOp_def
-  apply wpsimp
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
-  done
-
-lemma maybeHandleInterrupt_True_no_fail:
-  "no_fail (invs' and ex_abs einvs) (maybeHandleInterrupt True)"
-  apply (simp add: handleEvent_def maybeHandleInterrupt_def)
-  apply (wpsimp wp: handleInterrupt_no_fail)
-    apply (simp add: crunch_simps)
-    apply (rule_tac Q'="\<lambda>r s. ex_abs (einvs) s \<and> invs' s \<and> r \<notin> Some ` non_kernel_IRQs \<and>
-                             (\<forall>irq. r = Some irq
-                                    \<longrightarrow> intStateIRQTable (ksInterruptState s) irq \<noteq> irqstate.IRQInactive)"
-                 in hoare_strengthen_post)
-     apply (rule hoare_vcg_conj_lift)
-      apply (rule corres_ex_abs_lift)
-       apply (rule dmo_getActiveIRQ_corres)
-      apply wpsimp
-     apply (wpsimp wp: doMachineOp_getActiveIRQ_IRQ_active)
-    apply clarsimp
-   apply wpsimp
-  apply (clarsimp simp: invs'_def valid_state'_def)
-  done
-
 lemma handle_preemption_corres_C:
   "corres_underlying rf_sr False False (=)
-     (invs' and (\<lambda>s. 0 < ksDomainTime s) and ex_abs einvs) \<top>
+     (invs' and sch_act_sane and (\<lambda>s. 0 < ksDomainTime s) and ex_abs einvs) \<top>
      (handlePreemption_if tc) (handlePreemption_C_if tc)"
   apply (simp add: handlePreemption_if_def handlePreemption_C_if_def)
   apply (rule corres_stateAssert_no_fail)
@@ -488,12 +444,14 @@ lemma handle_preemption_corres_C:
            apply (ctac add: handleInterrupt_if_ccorres')
           apply simp
          prefer 3
-         apply (rule maybeHandleInterrupt_True_no_fail)
+         apply (rule maybeHandleInterrupt_no_fail)
         apply clarsimp
        apply simp
       apply simp
      apply (rule wp_post_taut)+
-   apply (fastforce simp: ex_abs_def schedaction_related)+
+   apply (clarsimp simp: ex_abs_def)
+   apply (fastforce intro: sch_act_sane_cross_rev)
+  apply simp
   done
 
 definition

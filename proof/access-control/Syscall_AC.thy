@@ -1285,7 +1285,7 @@ lemma call_kernel_integrity':
   apply (wpsimp wp: activate_thread_respects schedule_integrity_pasMayEditReadyQueues dmo_wp
                     handle_interrupt_integrity_autarch handle_interrupt_pas_refined
                     handle_spurious_irq_invs)
-    apply (rule_tac Q'="\<lambda>rv ms. (rv \<noteq> None \<longrightarrow> the rv \<notin> non_kernel_IRQs) \<and>
+    apply (rule_tac Q'="\<lambda>rv ms. (scheduler_act_sane s \<and> ct_not_queued s) \<and>
                                 (rv = None \<longrightarrow> Q ms) \<and>
                                 (\<forall>irq. rv = Some irq \<longrightarrow>
                                    P True (domain_sep_inv (pasMaySendIrqs aag) st' s) ms)"
@@ -1295,9 +1295,10 @@ lemma call_kernel_integrity':
                                     (pasMaySendIrqs aag \<or> interrupt_states s irq \<noteq> IRQSignal)
                                     ms)"
                 for Q P in hoare_strengthen_post[rotated], fastforce simp: domain_sep_inv_def)
-    apply (wpsimp wp: getActiveIRQ_rv_None getActiveIRQ_inv hoare_drop_imps hoare_vcg_all_lift)
+    apply (wpsimp wp: getActiveIRQ_inv hoare_drop_imps hoare_vcg_all_lift)
    apply (rule hoare_strengthen_postE,
           rule hoare_vcg_conj_liftE_E[OF handle_event_ct_in_cur_domainE],
+          rule hoare_vcg_conj_liftE_E[OF handle_event_scheduler_act_sane_ct_not_queued],
           rule_tac Q="integrity aag X st and pas_refined aag and einvs and valid_cur_hyp
                                          and guarded_pas_domain aag
                                          and domain_sep_inv (pasMaySendIrqs aag) st'

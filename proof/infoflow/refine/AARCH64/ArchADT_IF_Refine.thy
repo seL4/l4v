@@ -387,16 +387,20 @@ lemma kernel_entry_if_corres[Arch_assms]:
           apply fastforce
          apply fastforce
         apply (rule corres_split[OF handleEvent_corres_arch_extras])
-          apply (rule corres_stateAssert_assume_stronger[where Q=\<top> and
-                        P="\<lambda>s. valid_domain_list s \<and>
-                               (event \<noteq> Interrupt \<longrightarrow> 0 < domain_time s) \<and>
-                               (event = Interrupt \<longrightarrow> domain_time s = 0 \<longrightarrow>
-                                 scheduler_action s = choose_new_thread)"])
+          apply (rename_tac r r')
+          apply (rule_tac Q=\<top> and
+                          P="\<lambda>s. valid_domain_list s \<and>
+                                 (event \<noteq> Interrupt \<longrightarrow> 0 < domain_time s) \<and>
+                                 (event = Interrupt \<longrightarrow> domain_time s = 0 \<longrightarrow>
+                                   scheduler_action s = choose_new_thread) \<and>
+                                 (r \<noteq> Inr () \<longrightarrow> scheduler_act_sane s)"
+                          in corres_stateAssert_assume_stronger)
            apply (clarsimp simp: prod_lift_def)
+          apply (prop_tac "r' \<noteq> Inr () \<longrightarrow> sch_act_sane s'", fastforce intro: sch_act_sane_cross)
           apply (clarsimp simp: state_relation_def)
          apply (wp add: threadSet_invs_trivial thread_set_invs_trivial thread_set_ct_in_state
                         threadSet_ct_running' thread_set_not_state_valid_sched
-                        hoare_vcg_const_imp_lift
+                        hoare_vcg_const_imp_lift handle_event_preempted_scheduler_act_sane
                         handle_interrupt_valid_domain_time handle_event_valid_domain_time_IRQ
                         handle_event_noIRQ_domain_time_inv
                         no_domain_caps_sep_inv_lift[OF thread_set_tcb_arch_update_domain_sep_inv]
@@ -406,7 +410,7 @@ lemma kernel_entry_if_corres[Arch_assms]:
                 | wpc
                 | wps
                 | wp (once) hoare_drop_imp)+
-   apply (fastforce simp: invs_def cur_tcb_def valid_state_def)
+   apply (fastforce simp: invs_def cur_tcb_def valid_state_def intro: active_from_running)
   apply force
   done
 

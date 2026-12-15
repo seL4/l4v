@@ -442,8 +442,10 @@ crunch handle_spurious_irq
   and integrity[Arch_assms, wp]: "integrity aag X st"
   (ignore: do_machine_op)
 
-crunch arch_post_cap_deletion, prepare_thread_delete
+crunch arch_post_cap_deletion
   for scheduler_action[Arch_assms, wp]: "\<lambda>s. P (scheduler_action s)"
+
+declare prepare_thread_delete_scheduler_action[Arch_assms]
 
 lemma arch_invoke_irq_control_in_cur_domainE[Arch_assms, wp]:
   "\<lbrace>\<lambda>s::det_state. in_cur_domain t s\<rbrace>
