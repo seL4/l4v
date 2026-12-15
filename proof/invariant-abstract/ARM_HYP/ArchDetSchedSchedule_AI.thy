@@ -445,6 +445,20 @@ crunch prepare_thread_delete, arch_post_cap_deletion, arch_finalise_cap
   and etcbs_of[wp, Arch_assms]: "\<lambda>s. P (etcbs_of s)"
   (wp: crunch_wps simp: crunch_simps)
 
+crunch prepare_thread_delete, arch_finalise_cap
+  for ready_queues[wp, Arch_assms]: "\<lambda>s. P (ready_queues s)"
+  and scheduler_action[wp, Arch_assms]: "\<lambda>s. P (scheduler_action s)"
+  and st_tcb_at[wp, Arch_assms]: "st_tcb_at Q t"
+  (wp: crunch_wps simp: crunch_simps)
+
+lemma arch_perform_invocation_no_exception[Arch_assms]:
+  "\<lbrace>\<top>\<rbrace> arch_perform_invocation i -, \<lbrace>E\<rbrace>"
+  by (wpsimp simp: arch_perform_invocation_def)
+
+lemma arch_invoke_irq_control_no_exception[Arch_assms]:
+  "\<lbrace>\<top>\<rbrace> arch_invoke_irq_control i -, \<lbrace>E\<rbrace>"
+  by (cases i; wpsimp)
+
 lemmas DetSchedSchedule_AI_assms = Arch_assms (* extract accumulated assumptions *)
 
 end

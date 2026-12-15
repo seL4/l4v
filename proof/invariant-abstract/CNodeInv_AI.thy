@@ -208,22 +208,39 @@ locale CNodeInv_AI =
 
 locale CNodeInv_AI_2 = CNodeInv_AI state_ext_t
   for state_ext_t :: "'state_ext::state_ext itself" +
-  assumes rec_del_invs':
-    "\<And>(s::'state_ext state) call.
-      s \<turnstile> \<lbrace>\<lambda>x. invs x \<and> valid_rec_del_call call x \<and>
-              (\<not> exposed_rdcall call \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) x) \<and>
-              emptyable (slot_rdcall call) x \<and>
-              (case call of ReduceZombieCall cap sl ex \<Rightarrow> \<not> cap_removeable cap sl \<and>
-                    (\<forall>t\<in>obj_refs cap. halted_if_tcb t x)
-                | _ \<Rightarrow> True)\<rbrace>
-          rec_del call
-          \<lbrace>\<lambda>rv s. invs s \<and>
-              (case call of CTEDeleteCall _ bool \<Rightarrow> True
-                | FinaliseSlotCall sl x \<Rightarrow> (fst rv \<or> x \<longrightarrow> cte_wp_at (replaceable s sl NullCap) sl s) \<and>
-                    (snd rv \<noteq> NullCap \<longrightarrow> post_cap_delete_pre (snd rv) ((caps_of_state s) (sl \<mapsto> cap.NullCap)))
-                | ReduceZombieCall cap sl x \<Rightarrow> \<not> x \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) sl s) \<and>
-                    emptyable (slot_rdcall call) s\<rbrace>,
-          \<lbrace>\<lambda>rv. invs\<rbrace>"
+  assumes rec_del_invs'':
+    "\<And>(s::'state_ext state) call Q.
+       \<lbrakk> \<And>cap p. \<lbrace>Q and invs\<rbrace> set_cap cap p \<lbrace>\<lambda>_. Q\<rbrace>;
+         \<And>slot free_irq. \<lbrace>Q and invs\<rbrace> empty_slot slot free_irq \<lbrace>\<lambda>_. Q\<rbrace>;
+         \<And>cap final. \<lbrace>Q and invs\<rbrace> finalise_cap cap final \<lbrace>\<lambda>_. Q\<rbrace>;
+         \<And>a b. \<lbrace>Q and invs and cte_at a and cte_at b and K (a \<noteq> b)\<rbrace>
+               cap_swap_for_delete a b
+               \<lbrace>\<lambda>_. Q\<rbrace>;
+         \<lbrace>Q and invs\<rbrace> preemption_point \<lbrace>\<lambda>_. Q\<rbrace> \<rbrakk>
+       \<Longrightarrow> s \<turnstile> \<lbrace>Q and invs and valid_rec_del_call call and
+              (\<lambda>s. \<not> exposed_rdcall call \<longrightarrow>
+                   ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) s) and
+              emptyable (slot_rdcall call) and
+              (\<lambda>s. case call of
+                       ReduceZombieCall cap sl ex \<Rightarrow>
+                         \<not> cap_removeable cap sl \<and> (\<forall>t\<in>obj_refs cap. halted_if_tcb t s)
+                     | _ \<Rightarrow> True)\<rbrace>
+             rec_del call
+             \<lbrace>\<lambda>rv s. Q s \<and> invs s \<and>
+                     (case call of
+                          FinaliseSlotCall sl x \<Rightarrow>
+                            (fst rv \<or> x \<longrightarrow> cte_wp_at (replaceable s sl NullCap) sl s) \<and>
+                            (snd rv \<noteq> NullCap \<longrightarrow>
+                             post_cap_delete_pre (snd rv) ((caps_of_state s) (sl \<mapsto> NullCap)))
+                        | ReduceZombieCall cap sl x \<Rightarrow>
+                            \<not> x \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) sl s
+                        | _ \<Rightarrow> True) \<and>
+                     emptyable (slot_rdcall call) s\<rbrace>,
+             \<lbrace>\<lambda>_. Q and invs\<rbrace>"
+
+lemmas (in CNodeInv_AI_2) rec_del_invs' =
+  rec_del_invs''[where Q=\<top>, simplified hoare_TrueI pred_conj_def simp_thms,
+                 OF TrueI TrueI TrueI TrueI, simplified]
 
 
 lemma mask_cap_all:

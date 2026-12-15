@@ -550,7 +550,7 @@ lemma post_cap_delete_pre_is_final_cap':
      apply simp+
   done
 
-lemma rec_del_invs'':
+lemma rec_del_invs''[Arch_assms]:
   notes Inr_in_liftE_simp[simp del]
   assumes set_cap_Q[wp]: "\<And>cap p. \<lbrace>Q and invs\<rbrace> set_cap cap p \<lbrace>\<lambda>_.Q\<rbrace>"
   assumes empty_slot_Q[wp]: "\<And>slot free_irq. \<lbrace>Q and invs\<rbrace> empty_slot slot free_irq\<lbrace>\<lambda>_.Q\<rbrace>"
@@ -558,7 +558,7 @@ lemma rec_del_invs'':
   assumes cap_swap_for_delete_Q[wp]: "\<And>a b. \<lbrace>Q and invs and cte_at a and cte_at b and K (a \<noteq> b)\<rbrace>
                                               cap_swap_for_delete a b
                                              \<lbrace>\<lambda>_.Q\<rbrace>"
-  assumes preemption_point_Q: "\<And>cap final. \<lbrace>Q and invs\<rbrace> preemption_point \<lbrace>\<lambda>_.Q\<rbrace>"
+  assumes preemption_point_Q: "\<lbrace>Q and invs\<rbrace> preemption_point \<lbrace>\<lambda>_.Q\<rbrace>"
   shows
   "s \<turnstile> \<lbrace>Q and invs and valid_rec_del_call call
            and (\<lambda>s. \<not> exposed_rdcall call
@@ -784,9 +784,6 @@ next
     done
 qed
 
-
-lemmas rec_del_invs'[Arch_assms] = rec_del_invs'' [where Q=\<top>,
-  simplified hoare_TrueI pred_conj_def simp_thms, OF TrueI TrueI TrueI TrueI, simplified]
 
 lemmas CNodeInv_AI_2_assms = Arch_assms (* extract accumulated assumptions *)
 

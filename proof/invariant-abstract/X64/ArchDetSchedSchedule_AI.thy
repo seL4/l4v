@@ -393,6 +393,38 @@ crunch prepare_thread_delete, arch_post_cap_deletion, arch_finalise_cap
   and etcbs_of[wp, Arch_assms]: "\<lambda>s. P (etcbs_of s)"
   (wp: mapM_x_wp_inv_weak crunch_wps simp: crunch_simps ignore: set_object)
 
+lemma flush_table_ready_queues[wp]:
+  "flush_table pml4 vptr pt vspace \<lbrace>\<lambda>s. P (ready_queues s)\<rbrace>"
+  unfolding flush_table_def
+  by (wpsimp wp: mapM_x_wp')
+
+lemma flush_table_scheduler_action[wp]:
+  "flush_table pml4 vptr pt vspace \<lbrace>\<lambda>s. P (scheduler_action s)\<rbrace>"
+  unfolding flush_table_def
+  by (wpsimp wp: mapM_x_wp')
+
+crunch prepare_thread_delete, arch_finalise_cap
+  for ready_queues[wp, Arch_assms]: "\<lambda>s. P (ready_queues s)"
+  and scheduler_action[wp, Arch_assms]: "\<lambda>s. P (scheduler_action s)"
+  (wp: crunch_wps simp: crunch_simps)
+
+crunch prepare_thread_delete
+  for st_tcb_at[wp, Arch_assms]: "st_tcb_at Q t"
+  (wp: crunch_wps simp: crunch_simps)
+
+lemma arch_finalise_cap_st_tcb_at[Arch_assms]:
+  "arch_finalise_cap cap final \<lbrace>st_tcb_at Q t\<rbrace>"
+  by wp
+
+lemma arch_perform_invocation_no_exception[Arch_assms]:
+  "\<lbrace>\<top>\<rbrace> arch_perform_invocation i -, \<lbrace>E\<rbrace>"
+  by (wpsimp simp: arch_perform_invocation_def)
+
+lemma arch_invoke_irq_control_no_exception[Arch_assms]:
+  "\<lbrace>\<top>\<rbrace> arch_invoke_irq_control i -, \<lbrace>E\<rbrace>"
+  unfolding arch_invoke_irq_control_def without_preemption_def
+  by (wpsimp wp: liftE_validE_E)
+
 lemmas DetSchedSchedule_AI_assms = Arch_assms (* extract accumulated assumptions *)
 
 end

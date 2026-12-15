@@ -1,4 +1,5 @@
 (*
+ * Copyright 2026, Proofcraft Pty Ltd
  * Copyright 2014, General Dynamics C4 Systems
  *
  * SPDX-License-Identifier: GPL-2.0-only
@@ -913,6 +914,28 @@ locale DetSchedSchedule_AI =
     "handle_spurious_irq \<lbrace>valid_sched :: det_state \<Rightarrow> _\<rbrace>"
   assumes handle_spurious_irq_valid_idle[wp]:
     "handle_spurious_irq \<lbrace>valid_idle :: det_state \<Rightarrow> _\<rbrace>"
+  (* FIXME: this duplicates prepare_thread_delete_cur_thread etc, but changing that draws
+            a lot more lemmas into det_state. *)
+  assumes prepare_thread_delete_cur_thread_det[wp]:
+    "\<And>P t. prepare_thread_delete t \<lbrace>\<lambda>s::det_state. P (cur_thread s)\<rbrace>"
+  assumes prepare_thread_delete_ready_queues[wp]:
+    "\<And>P t. prepare_thread_delete t \<lbrace>\<lambda>s::det_state. P (ready_queues s)\<rbrace>"
+  assumes prepare_thread_delete_scheduler_action[wp]:
+    "\<And>P t. prepare_thread_delete t \<lbrace>\<lambda>s::det_state. P (scheduler_action s)\<rbrace>"
+  assumes prepare_thread_delete_st_tcb_at[wp]:
+    "\<And>Q t t'. prepare_thread_delete t' \<lbrace>st_tcb_at Q t :: det_state \<Rightarrow> _\<rbrace>"
+  assumes arch_finalise_cap_cur_thread_det[wp]:
+    "\<And>P cap final. arch_finalise_cap cap final \<lbrace>\<lambda>s::det_state. P (cur_thread s)\<rbrace>"
+  assumes arch_finalise_cap_ready_queues[wp]:
+    "\<And>P cap final. arch_finalise_cap cap final \<lbrace>\<lambda>s::det_state. P (ready_queues s)\<rbrace>"
+  assumes arch_finalise_cap_scheduler_action[wp]:
+    "\<And>P cap final. arch_finalise_cap cap final \<lbrace>\<lambda>s::det_state. P (scheduler_action s)\<rbrace>"
+  assumes arch_finalise_cap_st_tcb_at[wp]:
+    "\<And>Q t cap final. arch_finalise_cap cap final \<lbrace>st_tcb_at Q t :: det_state \<Rightarrow> _\<rbrace>"
+  assumes arch_perform_invocation_no_exception:
+    "\<And>i E. \<lbrace>\<top>\<rbrace> arch_perform_invocation i -, \<lbrace>E :: _ \<Rightarrow> det_state \<Rightarrow> _\<rbrace>"
+  assumes arch_invoke_irq_control_no_exception:
+    "\<And>i E. \<lbrace>\<top>\<rbrace> arch_invoke_irq_control i -, \<lbrace>E :: _ \<Rightarrow> det_state \<Rightarrow> _\<rbrace>"
 
 context DetSchedSchedule_AI begin
 
@@ -3021,8 +3044,9 @@ lemma reschedule_required_not_queued:
   done
 
 context DetSchedSchedule_AI begin
+
 lemma cancel_all_ipc_not_queued:
-  "\<lbrace>st_tcb_at active t and valid_objs and not_queued t and scheduler_act_not t
+  "\<lbrace>st_tcb_at simple t and valid_objs and not_queued t and scheduler_act_not t
         and sym_refs \<circ> state_refs_of\<rbrace>
      cancel_all_ipc epptr
    \<lbrace>\<lambda>rv. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
@@ -3043,12 +3067,12 @@ lemma cancel_all_ipc_not_queued:
          | wpc | wp (once) hoare_vcg_all_lift)+
    apply safe
    apply (rename_tac xa)
-   apply (drule_tac P="\<lambda>ts. \<not> active ts" and ep="SendEP xa" in
+   apply (drule_tac P="\<lambda>ts. \<not> simple ts" and ep="SendEP xa" in
           ep_queued_st_tcb_at[rotated, rotated])
        apply (simp_all only: st_tcb_at_not)
       apply (simp add: obj_at_def)+
   apply (rename_tac xa)
-  apply (drule_tac P="\<lambda>ts. \<not> active ts" and ep="RecvEP xa" in ep_queued_st_tcb_at[rotated, rotated])
+  apply (drule_tac P="\<lambda>ts. \<not> simple ts" and ep="RecvEP xa" in ep_queued_st_tcb_at[rotated, rotated])
       apply (simp_all only: st_tcb_at_not)
      apply (fastforce simp: obj_at_def)+
   done
@@ -3059,7 +3083,7 @@ crunch set_simple_ko
   (wp: hoare_drop_imps)
 
 lemma cancel_all_signals_not_queued:
-  "\<lbrace>st_tcb_at active t and valid_objs and not_queued t and scheduler_act_not t
+  "\<lbrace>st_tcb_at simple t and valid_objs and not_queued t and scheduler_act_not t
          and sym_refs \<circ> state_refs_of\<rbrace>
     cancel_all_signals epptr
    \<lbrace>\<lambda>rv. not_queued t\<rbrace>"
@@ -3074,7 +3098,7 @@ lemma cancel_all_signals_not_queued:
          | wpc | wp (once) hoare_vcg_all_lift)+
    apply safe
   apply (rename_tac ep x y)
-  apply (drule_tac P="\<lambda>ts. \<not> active ts" and ep=ep in
+  apply (drule_tac P="\<lambda>ts. \<not> simple ts" and ep=ep in
          ntfn_queued_st_tcb_at[rotated, rotated])
   apply (simp_all only: st_tcb_at_not)
   apply (fastforce simp: obj_at_def)+
@@ -3125,7 +3149,7 @@ crunch unbind_maybe_notification, unbind_notification
 context DetSchedSchedule_AI begin
 
 lemma fast_finalise_not_queued:
-  "\<lbrace>not_queued t and (st_tcb_at active t and valid_objs and scheduler_act_not t and
+  "\<lbrace>not_queued t and (st_tcb_at simple t and valid_objs and scheduler_act_not t and
     sym_refs \<circ> state_refs_of)\<rbrace>
    fast_finalise cap final
    \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
@@ -3194,7 +3218,8 @@ lemma handle_recv_valid_sched:
     apply (simp add: valid_fault_def)
     apply (wp hoare_drop_imps hoare_vcg_all_liftE_R)
    apply (wpsimp wp: delete_caller_cap_not_queued | strengthen invs_valid_tcb_ctable_strengthen)+
-  apply (auto simp: ct_in_state_def tcb_at_invs objs_valid_tcb_ctable invs_valid_objs)
+  apply (auto simp: ct_in_state_def tcb_at_invs objs_valid_tcb_ctable invs_valid_objs
+              elim!: pred_tcb_weakenE)
   done
 
 lemma handle_recv_valid_sched':
@@ -3435,6 +3460,338 @@ lemma valid_sched_ct_not_queued:
     not_queued (cur_thread s) s"
   by (fastforce simp: valid_sched_def ct_not_in_q_def)
 
+(* Preempted invocations do not enqueue the current thread. *)
+
+(* Thread is in a state that will not be enqueued anywhere (ready queue, scheduler action, endpoints, notifications) *)
+definition stays_not_queued :: "obj_ref \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
+  "stays_not_queued t \<equiv> not_queued t and scheduler_act_not t and st_tcb_at simple t"
+
+abbreviation (input) ct_stays_not_queued :: "'z::state_ext state \<Rightarrow> bool" where
+  "ct_stays_not_queued s \<equiv> stays_not_queued (cur_thread s) s"
+
+lemmas ct_stays_not_queued_lift = hoare_lift_Pf2[where f=cur_thread and P=stays_not_queued]
+
+lemma ct_stays_not_queued_eq:
+  "ct_active s \<Longrightarrow> ct_stays_not_queued s = (scheduler_act_sane s \<and> ct_not_queued s)"
+  by (auto simp: stays_not_queued_def ct_in_state_def elim!: pred_tcb_weakenE)
+
+lemma ct_stays_not_queuedD:
+  "ct_stays_not_queued s \<Longrightarrow> scheduler_act_sane s \<and> ct_not_queued s"
+  by (simp add: stays_not_queued_def)
+
+lemma without_preemption_validE_E:
+  "\<lbrace>\<top>\<rbrace> without_preemption f -, \<lbrace>E\<rbrace>"
+  by (simp add: without_preemption_def liftE_validE_E)
+
+lemmas no_exception_wps = liftE_validE_E without_preemption_validE_E
+
+context DetSchedSchedule_AI begin
+
+lemma stays_not_queued_lift:
+  assumes "f \<lbrace>not_queued t\<rbrace>"
+  assumes "f \<lbrace>scheduler_act_not t\<rbrace>"
+  assumes "f \<lbrace>st_tcb_at simple t\<rbrace>"
+  shows "f \<lbrace>stays_not_queued t\<rbrace>"
+  unfolding stays_not_queued_def pred_conj_def
+  by (wpsimp wp: assms)
+
+lemma cancel_ipc_st_tcb_at_simple[wp]:
+  "cancel_ipc t' \<lbrace>st_tcb_at simple t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding cancel_ipc_def
+  by (wpsimp wp: blocked_ipc_st_tcb_at_general cancel_signal_st_tcb_at_general gts_wp)
+
+lemma suspend_st_tcb_at_simple[wp]:
+  "suspend t' \<lbrace>st_tcb_at simple t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding suspend_def
+  by (wpsimp wp: sts_st_tcb_at_cases hoare_drop_imps)
+
+lemma finalise_cap_st_tcb_at_simple[wp]:
+  "finalise_cap cap final \<lbrace>st_tcb_at simple t :: det_state \<Rightarrow> _\<rbrace>"
+  by (cases cap; wpsimp wp: deleting_irq_handler_st_tcb_at)
+
+crunch finalise_cap
+  for scheduler_act_not[wp]: "scheduler_act_not t :: det_state \<Rightarrow> _"
+  (wp: crunch_wps simp: crunch_simps)
+
+lemma reply_cancel_ipc_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace> reply_cancel_ipc t' \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding reply_cancel_ipc_def stays_not_queued_def
+  apply (wpsimp wp: cap_delete_one_not_queued select_wp)
+   apply (rule_tac Q'="\<lambda>_. not_queued t and st_tcb_at simple t and scheduler_act_not t and invs"
+                in hoare_post_imp)
+    apply (clarsimp simp: invs_valid_objs invs_sym_refs)
+   apply (wpsimp wp: thread_set_invs_trivial[OF ball_tcb_cap_casesI]
+                     thread_set_no_change_tcb_state)+
+  done
+
+lemma tcb_sched_action_dequeue_not_queued_inv:
+  "tcb_sched_action tcb_sched_dequeue t' \<lbrace>not_queued t\<rbrace>"
+  unfolding tcb_sched_action_def
+  by (wpsimp simp: not_queued_def tcb_sched_dequeue_def)
+
+crunch blocked_cancel_ipc, cancel_signal, update_restart_pc
+  for not_queued: "not_queued t"
+  (wp: crunch_wps tcb_sched_action_dequeue_not_queued_inv simp: crunch_simps)
+
+lemma cancel_ipc_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace> cancel_ipc t' \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding cancel_ipc_def
+  by (wpsimp wp: reply_cancel_ipc_not_queued blocked_cancel_ipc_not_queued cancel_signal_not_queued
+                 gts_wp
+           simp: stays_not_queued_def)
+
+lemma suspend_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace> suspend t' \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding suspend_def
+  by (wpsimp wp: cancel_ipc_not_queued update_restart_pc_not_queued
+                 tcb_sched_action_dequeue_not_queued_inv hoare_drop_imps)
+
+lemma deleting_irq_handler_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace>
+   deleting_irq_handler irq
+   \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding deleting_irq_handler_def
+  by (wpsimp wp: cap_delete_one_not_queued
+           simp: invs_valid_objs invs_sym_refs stays_not_queued_def)
+
+lemma finalise_cap_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace> finalise_cap cap final \<lbrace>\<lambda>_. not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  apply (cases cap; simp split del: if_split;
+         wpsimp wp: suspend_not_queued deleting_irq_handler_not_queued
+                    unbind_notification_invs stays_not_queued_lift
+                    cancel_all_ipc_not_queued cancel_all_signals_not_queued
+                    unbind_maybe_notification_valid_objs
+              simp: invs_valid_objs invs_sym_refs)
+  apply (auto simp: stays_not_queued_def invs_valid_objs invs_sym_refs)
+  done
+
+lemma finalise_cap_stays_not_queued:
+  "\<lbrace>stays_not_queued t and invs\<rbrace>
+   finalise_cap cap final
+   \<lbrace>\<lambda>_. stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding stays_not_queued_def pred_conj_def
+  by (wpsimp wp: finalise_cap_not_queued simp: stays_not_queued_def)
+
+lemma preemption_point_stays_not_queued[wp]:
+  "preemption_point \<lbrace>stays_not_queued t\<rbrace>"
+  "preemption_point \<lbrace>ct_stays_not_queued\<rbrace>"
+  by (wpsimp wp: stays_not_queued_lift ct_stays_not_queued_lift preemption_point_inv)+
+
+crunch cap_swap_for_delete
+  for not_queued[wp]: "not_queued t :: det_state \<Rightarrow> _"
+  and scheduler_act_not[wp]: "scheduler_act_not t :: det_state \<Rightarrow> _"
+  (wp: crunch_wps simp: crunch_simps)
+
+lemma rec_del_helpers_stays_not_queued[wp]:
+  "set_cap cap p \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  "empty_slot sl irq \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  "cap_swap_for_delete p p' \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  by (wpsimp wp: stays_not_queued_lift empty_slot_not_queued)+
+
+lemma cap_delete_stays_not_queued:
+  "\<lbrace>stays_not_queued t and invs and emptyable ptr\<rbrace>
+   cap_delete ptr
+   \<lbrace>\<lambda>_. stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding cap_delete_def
+  apply wpsimp
+   apply (rule hoare_strengthen_postE, rule use_spec)
+     apply (rule rec_del_invs''[where Q="stays_not_queued t"];
+            wpsimp wp: finalise_cap_stays_not_queued)
+    apply simp+
+  done
+
+(* FIXME: duplication because of det_state *)
+crunch cap_delete
+  for cur_thread_det[wp]: "\<lambda>s::det_state. P (cur_thread s)"
+  (wp: crunch_wps preemption_point_inv simp: crunch_simps)
+
+lemma cap_delete_ct_stays_not_queued:
+  "\<lbrace>ct_stays_not_queued and invs and emptyable ptr\<rbrace>
+   cap_delete ptr
+   \<lbrace>\<lambda>_. ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  apply (rule hoare_weaken_pre)
+   apply (rule_tac f=cur_thread in hoare_lift_Pf2)
+    apply (wpsimp wp: cap_delete_stays_not_queued)+
+  done
+
+lemma cap_revoke_ct_stays_not_queued:
+  "\<lbrace>ct_stays_not_queued and invs\<rbrace> cap_revoke ptr \<lbrace>\<lambda>_. ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  apply (rule hoare_strengthen_post[where Q'="\<lambda>_. ct_stays_not_queued and invs"])
+   apply (rule validE_valid, rule cap_revoke_preservation_desc_of[where Q="\<lambda>_. emptyable"])
+     apply (wpsimp wp: cap_delete_ct_stays_not_queued simp: pred_conj_def)
+    apply (fastforce simp: emptyable_def dest: reply_slot_not_descendant)
+   apply (wpsimp wp: preemption_point_inv[where P=invs])
+  apply simp
+  done
+
+crunch reschedule_required
+  for pred_tcb_at[wp]: "pred_tcb_at proj P t"
+
+lemma reschedule_required_scheduler_act_not[wp]:
+  "reschedule_required \<lbrace>scheduler_act_not t\<rbrace>"
+  unfolding reschedule_required_def set_scheduler_action_def
+  by (wpsimp simp: scheduler_act_not_def)
+
+lemma reschedule_required_stays_not_queued[wp]:
+  "reschedule_required \<lbrace>stays_not_queued t\<rbrace>"
+  unfolding stays_not_queued_def pred_conj_def
+  by (wpsimp wp: reschedule_required_not_queued hoare_vcg_conj_lift)
+
+crunch option_update_thread, set_mcpriority, cap_insert
+  for not_queued[wp]: "not_queued t :: det_state \<Rightarrow> _"
+  and scheduler_act_not[wp]: "scheduler_act_not t :: det_state \<Rightarrow> _"
+  (wp: crunch_wps simp: crunch_simps)
+
+lemma tc_helpers_stays_not_queued[wp]:
+  "option_update_thread a (tcb_fault_handler_update \<circ> h) b \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  "set_mcpriority a m \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  "cap_insert cap src dest \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  "thread_set (tcb_ipc_buffer_update f) a \<lbrace>stays_not_queued t :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding option_update_thread_def set_mcpriority_def
+  by (wpsimp wp: stays_not_queued_lift thread_set_no_change_tcb_state)+
+
+crunch option_update_thread, set_mcpriority, reschedule_required
+  for cur_thread[wp]: "\<lambda>s. P (cur_thread s)"
+
+lemma tc_helpers_ct_stays_not_queued[wp]:
+  "option_update_thread a (tcb_fault_handler_update \<circ> h) b \<lbrace>ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  "set_mcpriority a m \<lbrace>ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  "cap_insert cap src dest \<lbrace>ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  "thread_set (tcb_ipc_buffer_update f) a \<lbrace>ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  "reschedule_required \<lbrace>ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  by (wpsimp wp: ct_stays_not_queued_lift)+
+
+(* Avoid unfolding and option splitting below in tc_ct_stays_not_queued. We know the overall
+   invocation is wellformed. This means each of the later stages where parts of the invocation are
+   set to None are also wellformed and can be discharged automatically. *)
+lemma tcb_inv_wf_ThreadControl_prefix:
+  "tcb_inv_wf (ThreadControl a sl b mcp pr e f g) s \<Longrightarrow>
+   tcb_inv_wf (ThreadControl a sl b mcp None e f None) s \<and>
+   tcb_inv_wf (ThreadControl a sl b mcp None e None None) s \<and>
+   tcb_inv_wf (ThreadControl a sl b mcp None None None None) s"
+  by (auto split: option.splits)
+
+lemma tc_ct_stays_not_queued:
+  "\<lbrace>ct_stays_not_queued and invs and tcb_inv_wf (ThreadControl a sl b mcp pr e f g)\<rbrace>
+   invoke_tcb (ThreadControl a sl b mcp pr e f g)
+   -, \<lbrace>\<lambda>_. ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  apply (simp only: invoke_tcb.simps validE_E_def K_bind_def bindE_assoc[symmetric])
+  (* Note bindE_assoc above. Split off last statements/tail of invoke_tcb (cannot throw) *)
+  apply (rule_tac Q'="\<lambda>_. \<top>" in bindE_wp, wpsimp)
+  apply (rule_tac Q'="\<lambda>_. \<top>" in bindE_wp, wpsimp)
+  apply (rule_tac m'="invoke_tcb (ThreadControl a sl b mcp None e f None)"
+              and c="[]"
+              and I=invs
+              and Q'="\<lambda>_. ct_stays_not_queued"
+               in bindE_prefix_inv)
+     apply (rule hoare_weaken_pre, rule tcbinv_invs)
+     apply (clarsimp dest!: tcb_inv_wf_ThreadControl_prefix)
+    apply (simp add: bindE_assoc returnOk_liftE[symmetric])
+   apply (wpsimp wp: check_cap_inv
+                     hoare_strengthen_postE[OF valid_validE[OF cap_delete_ct_stays_not_queued]]
+               simp: emptyable_def)
+  apply (rule_tac m'="invoke_tcb (ThreadControl a sl b mcp None e None None)"
+              and c="[]"
+              and I=invs
+              and Q'="\<lambda>_. ct_stays_not_queued"
+               in bindE_prefix_inv)
+     apply (rule hoare_weaken_pre, rule tcbinv_invs)
+     apply (clarsimp dest!: tcb_inv_wf_ThreadControl_prefix)
+    apply (simp add: bindE_assoc returnOk_liftE[symmetric])
+   apply (wpsimp wp: check_cap_inv valid_validE[OF cap_delete_ct_stays_not_queued]
+               simp: emptyable_def)
+  apply (rule_tac m'="invoke_tcb (ThreadControl a sl b mcp None None None None)"
+              and c="[]"
+              and I=invs
+              and Q'="\<lambda>_. ct_stays_not_queued"
+               in bindE_prefix_inv)
+     apply (rule hoare_weaken_pre, rule tcbinv_invs)
+     apply (clarsimp dest!: tcb_inv_wf_ThreadControl_prefix)
+    apply (simp add: bindE_assoc returnOk_liftE[symmetric])
+   apply (wpsimp wp: check_cap_inv valid_validE[OF cap_delete_ct_stays_not_queued]
+               simp: emptyable_def)
+  apply wpsimp
+   apply (rule hoare_strengthen_post, rule tc_helpers_ct_stays_not_queued(1))
+   apply simp+
+  done
+
+lemma invoke_cnode_ct_stays_not_queued:
+  "\<lbrace>ct_stays_not_queued and invs and valid_cnode_inv i\<rbrace>
+   invoke_cnode i
+   -, \<lbrace>\<lambda>_. ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  unfolding invoke_cnode_def
+  by (wpsimp wp: valid_validE_E[OF cap_revoke_ct_stays_not_queued]
+                 valid_validE_E[OF cap_delete_ct_stays_not_queued] no_exception_wps
+           simp: real_cte_emptyable_strg[rule_format])
+
+lemma invoke_untyped_scheduler_act_sane_ct_not_queued:
+  "invoke_untyped ui \<lbrace>\<lambda>s::det_state. scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  unfolding not_queued_def scheduler_act_not_def
+  apply (rule hoare_weaken_pre, wps, wp hoare_vcg_all_lift)
+  apply simp
+  done
+
+lemma invoke_tcb_ct_stays_not_queued:
+  "\<lbrace>ct_stays_not_queued and invs and tcb_inv_wf ti\<rbrace>
+   invoke_tcb ti
+   -, \<lbrace>\<lambda>_. ct_stays_not_queued :: det_state \<Rightarrow> _\<rbrace>"
+  apply (cases ti; (solves \<open>wpsimp wp: no_exception_wps\<close>)?)
+   (* ThreadControl case, hypsubst substitutes the case equation into the conclusion *)
+   apply (hypsubst, rule tc_ct_stays_not_queued)
+  apply (rename_tac ntfn, case_tac ntfn; wpsimp wp: no_exception_wps)
+  done
+
+lemma perform_invocation_scheduler_act_sane_ct_not_queued:
+  "\<lbrace>invs and ct_active and scheduler_act_sane and ct_not_queued and valid_invocation i\<rbrace>
+   perform_invocation blocking call i
+   -, \<lbrace>\<lambda>_ s::det_state. scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  apply (cases i; simp)
+           apply (wpsimp wp: valid_validE_E[OF invoke_untyped_scheduler_act_sane_ct_not_queued])
+          apply (wpsimp wp: no_exception_wps)
+         apply (wpsimp wp: no_exception_wps)
+        apply (wpsimp wp: no_exception_wps)
+       apply (rule hoare_strengthen_postE_E, rule hoare_weaken_preE_E)
+         apply (rule invoke_tcb_ct_stays_not_queued)
+        apply (simp add: ct_stays_not_queued_eq)
+       apply (simp add: ct_stays_not_queuedD)
+      apply (wpsimp wp: no_exception_wps)
+     apply (simp add: validE_E_def)
+     apply (wp hoare_strengthen_postE[OF invoke_cnode_ct_stays_not_queued[unfolded validE_E_def]])
+       apply (simp add: ct_stays_not_queuedD)+
+     apply (simp add: ct_stays_not_queued_eq)
+    apply (rename_tac irq_inv, case_tac irq_inv;
+           wpsimp wp: arch_invoke_irq_control_no_exception no_exception_wps)
+   apply (wpsimp wp: no_exception_wps)
+  apply (wpsimp wp: arch_perform_invocation_no_exception)
+  done
+
+lemma set_thread_state_scheduler_act_not[wp]:
+  "set_thread_state t st \<lbrace>scheduler_act_not t'\<rbrace>"
+  unfolding set_thread_state_def set_thread_state_act_def set_scheduler_action_def
+  by (wpsimp wp: gts_wp set_object_wp simp: scheduler_act_not_def)
+
+crunch set_thread_state
+  for scheduler_act_sane[wp]: scheduler_act_sane
+  (wp: sch_act_sane_lift)
+
+lemma handle_invocation_scheduler_act_sane_ct_not_queued:
+  "\<lbrace>invs and valid_sched and ct_active and schact_is_rct\<rbrace>
+   handle_invocation calling blocking
+   -, \<lbrace>\<lambda>_ s::det_state. scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  apply (simp add: handle_invocation_def ts_Restart_case_helper split_def
+                   liftE_liftM_liftME liftME_def bindE_assoc validE_E_def)
+  apply (wpsimp wp: syscall_valid sts_invs_minor2 ct_in_state_set
+                    hoare_strengthen_postE[OF perform_invocation_scheduler_act_sane_ct_not_queued
+                                              [unfolded validE_E_def]]
+                    hoare_vcg_all_lift hoare_vcg_disj_lift
+                split_del: if_split)
+  apply (fastforce simp: ct_in_state_def valid_sched_ct_not_queued schact_is_rct_def
+                   elim!: pred_tcb_weakenE st_tcb_ex_cap
+                   dest: st_tcb_at_idle_thread)
+  done
+
+end
+
 context DetSchedSchedule_AI begin
 lemma handle_reply_valid_sched:
   "\<lbrace>valid_sched and ct_active and invs\<rbrace> handle_reply \<lbrace>\<lambda>rv. valid_sched :: det_state \<Rightarrow> _\<rbrace>"
@@ -3488,7 +3845,7 @@ lemma do_reply_transfer_not_queued[wp]:
   apply (simp add: do_reply_transfer_def)
   apply (wp cap_delete_one_not_queued hoare_vcg_if_lift | wpc |
          clarsimp split del: if_split | wp (once) hoare_drop_imps)+
-   apply (simp add: invs_def valid_state_def valid_pspace_def)+
+   apply (fastforce simp: invs_def valid_state_def valid_pspace_def elim!: pred_tcb_weakenE)+
   done
 
 lemma do_reply_transfer_schedact_not[wp]:
@@ -3620,6 +3977,16 @@ lemma handle_event_valid_sched:
               fastforce simp: valid_fault_def)+
   done
 
+lemma handle_event_scheduler_act_sane_ct_not_queued:
+  "\<lbrace>invs and valid_sched and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and schact_is_rct\<rbrace>
+   handle_event e
+   -, \<lbrace>\<lambda>_ s::det_state. scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  apply (cases e; simp; (solves \<open>wpsimp wp: no_exception_wps\<close>)?)
+  apply (rename_tac syscall)
+  apply (case_tac syscall; simp add: handle_send_def handle_call_def;
+         wpsimp wp: handle_invocation_scheduler_act_sane_ct_not_queued no_exception_wps)
+  done
+
 crunch activate_thread
   for valid_list[wp]: valid_list
 crunch guarded_switch_to, switch_to_idle_thread, choose_thread
@@ -3660,14 +4027,18 @@ lemma call_kernel_valid_sched:
      apply (rule_tac Q'="\<lambda>rv. invs" in hoare_strengthen_post)
       apply wp
      apply (erule invs_valid_idle)
-    apply (rule hoare_strengthen_post[where Q'="\<lambda>irq s. irq \<notin> Some ` non_kernel_IRQs \<and> valid_sched s \<and> invs s"])
-     apply (wpsimp wp: getActiveIRQ_neq_non_kernel)
+    apply (rule_tac Q'="\<lambda>_ s. valid_sched s \<and> invs s \<and> scheduler_act_sane s \<and> ct_not_queued s"
+                 in hoare_strengthen_post)
+     apply (wpsimp wp: ct_not_queued_lift sch_act_sane_lift)
     apply auto[1]
-   apply (rule_tac Q'="\<lambda>rv. valid_sched and invs" and
-                   E'="\<lambda>rv. valid_sched and invs" in hoare_strengthen_postE)
+   apply (rule_tac Q'="\<lambda>_. valid_sched and invs" and
+                   E'="\<lambda>_ s. (scheduler_act_sane s \<and> ct_not_queued s) \<and> (valid_sched and invs) s"
+                in hoare_strengthen_postE)
+     apply (rule hoare_vcg_conj_liftE_E)
+      apply (rule handle_event_scheduler_act_sane_ct_not_queued)
      apply (rule valid_validE)
      apply (wp handle_event_valid_sched)
-    apply (force intro: active_from_running)+
+    apply (force intro: active_from_running simp: schact_is_rct_def)+
   done
 
 end
