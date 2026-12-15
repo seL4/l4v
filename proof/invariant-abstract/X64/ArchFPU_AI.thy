@@ -398,10 +398,21 @@ lemma call_kernel_cur_fpu_in_cur_domain:
    \<lbrace>\<lambda>_. cur_fpu_in_cur_domain\<rbrace>"
   unfolding call_kernel_def maybe_handle_interrupt_def
   apply (wpsimp wp: handle_spurious_irq_invs | strengthen invs_valid_objs invs_hyp_sym_refs)+
-    apply (rule hoare_post_imp[where Q'="\<lambda>irq s. irq \<notin> Some ` non_kernel_IRQs \<and> cur_fpu_in_cur_domain s \<and> valid_sched s \<and> invs s"])
+    apply (rule hoare_post_imp[where Q'="\<lambda>_ s. (scheduler_act_sane s \<and> ct_not_queued s) \<and>
+                                                cur_fpu_in_cur_domain s \<and> valid_sched s \<and> invs s"])
      apply fastforce
-    apply (wpsimp wp: getActiveIRQ_neq_non_kernel handle_event_valid_sched
-           | strengthen invs_valid_objs invs_hyp_sym_refs)+
+    apply (wpsimp wp: ct_not_queued_lift sch_act_sane_lift)
+   apply (rule_tac E'="\<lambda>_ s. (scheduler_act_sane s \<and> ct_not_queued s) \<and>
+                             (cur_fpu_in_cur_domain and valid_sched and invs) s"
+               and Q'="\<lambda>_. cur_fpu_in_cur_domain and valid_sched and invs"
+                in hoare_strengthen_postE)
+     apply (rule hoare_vcg_conj_liftE_E)
+      apply (rule handle_event_scheduler_act_sane_ct_not_queued)
+     apply (rule valid_validE)
+     apply (wpsimp wp: handle_event_valid_sched)
+    apply (fastforce simp: valid_sched_def)
+   apply fastforce
+  apply (clarsimp simp: valid_sched_def schact_is_rct_def)
   done
 
 end
