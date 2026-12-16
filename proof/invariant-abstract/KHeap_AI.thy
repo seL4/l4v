@@ -15,8 +15,6 @@ arch_requalify_consts
   vspace_obj_pred
 
 arch_requalify_facts
-  getActiveIRQ_neq_non_kernel
-  dmo_getActiveIRQ_non_kernel
   pspace_in_kernel_window_atyp_lift
   valid_vspace_objs_lift_weak
   vs_lookup_vspace_obj_at_lift

@@ -216,7 +216,7 @@ where
     return ()
   od)"
 
-| "handle_event Interrupt = (without_preemption $ maybe_handle_interrupt False)"
+| "handle_event Interrupt = without_preemption maybe_handle_interrupt"
 
 | "handle_event (VMFaultEvent fault_type) = (without_preemption $ do
     thread \<leftarrow> gets cur_thread;
@@ -241,7 +241,7 @@ text \<open>
 definition
   call_kernel :: "event \<Rightarrow> (unit,'z::state_ext) s_monad" where
   "call_kernel ev \<equiv> do
-       handle_event ev <handle> (\<lambda>_. without_preemption $ maybe_handle_interrupt True);
+       handle_event ev <handle> (\<lambda>_. without_preemption maybe_handle_interrupt);
        schedule;
        activate_thread
    od"

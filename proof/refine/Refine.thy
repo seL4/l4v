@@ -365,7 +365,7 @@ lemma kernel_corres':
              (call_kernel event)
              (do _ \<leftarrow> runExceptT $
                       handleEvent event `~catchError~`
-                        (\<lambda>_. withoutPreemption $ maybeHandleInterrupt True);
+                        (\<lambda>_. withoutPreemption maybeHandleInterrupt);
                  _ \<leftarrow> ThreadDecls_H.schedule;
                  activateThread
               od)"

@@ -2229,11 +2229,6 @@ lemma handleEvent_valid_duplicates':
               | wpc)+
   done
 
-lemma dmo_getActiveIRQ_notin_non_kernel_IRQs[wp]:
-  "\<lbrace>\<top>\<rbrace> doMachineOp (getActiveIRQ True) \<lbrace>\<lambda>irq _. irq \<notin> Some ` non_kernel_IRQs\<rbrace>"
-  unfolding doMachineOp_def
-  by (wpsimp simp: getActiveIRQ_def in_monad split: if_split_asm)
-
 (* nothing extra needed on this architecture *)
 defs fastpathKernelAssertions_def:
   "fastpathKernelAssertions \<equiv> \<lambda>s. True"
@@ -2249,8 +2244,7 @@ lemma callKernel_valid_duplicates':
                     hoare_drop_imp[where Q'="\<lambda>_. kernelExitAssertions"]
                     hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"]
                     schedule_sch_act_simple he_invs' hoare_vcg_if_lift3
-                simp: no_irq_getActiveIRQ
-         | strengthen non_kernel_IRQs_strg, simp cong: conj_cong)+
+                simp: no_irq_getActiveIRQ)
     apply (rule hoare_strengthen_postE)
       apply (rule valid_validE)
       prefer 2

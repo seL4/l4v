@@ -104,9 +104,9 @@ definition
    do_machine_op $ ackInterrupt irq
   od"
 
-definition maybe_handle_interrupt :: "bool \<Rightarrow> (unit, 'z::state_ext) s_monad" where
-  "maybe_handle_interrupt in_kernel \<equiv> do
-     irq_opt \<leftarrow> do_machine_op $ getActiveIRQ in_kernel;
+definition maybe_handle_interrupt :: "(unit, 'z::state_ext) s_monad" where
+  "maybe_handle_interrupt \<equiv> do
+     irq_opt \<leftarrow> do_machine_op getActiveIRQ;
      case irq_opt of
        None \<Rightarrow> handle_spurious_irq
      | Some irq \<Rightarrow> handle_interrupt irq

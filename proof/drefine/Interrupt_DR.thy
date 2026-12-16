@@ -350,12 +350,12 @@ lemma no_blocked_tcbs_irq_state_independent[intro!, simp]:
   by (simp add: irq_state_independent_A_def no_blocked_tcbs_def pred_tcb_at_def obj_at_def)
 
 lemma dmo_getActiveIRQ_dcorres:
-  "dcorres dc \<top> \<top> (return ()) (do_machine_op (getActiveIRQ in_kernel))"
+  "dcorres dc \<top> \<top> (return ()) (do_machine_op getActiveIRQ)"
   by (rule dcorres_machine_op_noop)
      (wpsimp simp: getActiveIRQ_def irq_state_independent_def)
 
 lemma maybe_handle_interrupt_no_blocked_dcorres:
-  "dcorres dc \<top> (invs and no_blocked_tcbs) (return ()) (maybe_handle_interrupt in_kernel)"
+  "dcorres dc \<top> (invs and no_blocked_tcbs) (return ()) maybe_handle_interrupt"
   unfolding maybe_handle_interrupt_def fun_app_def
   apply (rule corres_add_noop_lhs)
   apply (rule corres_split_forwards'[where Q="\<lambda>_. \<top>" and Q'="\<lambda>_. invs and no_blocked_tcbs"])
@@ -370,7 +370,7 @@ lemma maybe_handle_interrupt_no_blocked_dcorres:
   done
 
 lemma handle_pending_interrupts_corres:
-  "dcorres dc \<top> invs handle_pending_interrupts (maybe_handle_interrupt in_kernel)"
+  "dcorres dc \<top> invs handle_pending_interrupts maybe_handle_interrupt"
   unfolding handle_pending_interrupts_def
   apply (rule dcorres_expand_pfx)
   apply (clarsimp simp: gets_def bind_assoc)

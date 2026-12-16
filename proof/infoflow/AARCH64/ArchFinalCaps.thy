@@ -439,13 +439,6 @@ lemma handle_reserved_irq_silc_inv[Arch_assms]:
   unfolding handle_reserved_irq_def
   by (cases "irq = irqVGICMaintenance"; wpsimp wp: vgic_maintenance_silc_inv vppi_event_silc_inv)
 
-lemma handle_reserved_irq_non_kernel_IRQs[Arch_assms]:
-  "\<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace> handle_reserved_irq irq \<lbrace>\<lambda>_. P\<rbrace>"
-  unfolding handle_reserved_irq_def
-  apply (rule hoare_gen_asm)
-  apply (wpsimp wp: when_wp[where P'="\<bottom>"] simp: non_kernel_IRQs_def irq_vppi_event_index_def)
-  done
-
 lemmas FinalCaps_3_assms = Arch_assms (* extract accumulated assumptions *)
 
 end (* Arch *)

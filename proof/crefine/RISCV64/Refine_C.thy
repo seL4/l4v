@@ -43,7 +43,7 @@ lemma ucast_8_32_neq:
 
 lemma checkInterrupt_ccorres:
   "ccorres dc xfdc invs' UNIV []
-           (liftE (maybeHandleInterrupt inKernel)) (Call checkInterrupt_'proc)"
+           (liftE maybeHandleInterrupt) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
    apply (rule ccorres_guard_imp)

@@ -825,7 +825,7 @@ text \<open>
 \<close>
 definition handle_preemption_if :: "user_context \<Rightarrow> (user_context,det_ext) s_monad" where
   "handle_preemption_if tc \<equiv>
-   do maybe_handle_interrupt True;
+   do maybe_handle_interrupt;
       return tc
    od"
 
@@ -884,19 +884,13 @@ arch_requalify_consts
   context_matches_state
 
 locale ADT_IF =
-  assumes dmo_getActiveIRQ_wp':
-    "\<lbrace>(\<lambda>s. P (irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)))
-             (s\<lparr>machine_state := (machine_state s\<lparr>irq_state := irq_state (machine_state s) + 1\<rparr>)\<rparr>))
-      and domain_sep_inv False (st :: det_state) and valid_irq_states\<rbrace>
-     do_machine_op (getActiveIRQ in_kernel)
-     \<lbrace>P\<rbrace>"
   assumes dmo_getActiveIRQ_wp:
     "\<lbrace>\<lambda>s :: det_state. P (irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)))
                          (s\<lparr>machine_state := (machine_state s\<lparr>irq_state := irq_state (machine_state s) + 1\<rparr>)\<rparr>)\<rbrace>
-     do_machine_op (getActiveIRQ False)
+     do_machine_op getActiveIRQ
      \<lbrace>P\<rbrace>"
   assumes dmo_getActiveIRQ_valid_irq_states[wp]:
-    "do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>s :: det_state. valid_irq_states s\<rbrace>"
+    "do_machine_op getActiveIRQ \<lbrace>\<lambda>s :: det_state. valid_irq_states s\<rbrace>"
   assumes deleted_irq_handler_valid_irq_states[wp]:
     "deleted_irq_handler irq \<lbrace>\<lambda>s :: det_state. valid_irq_states s\<rbrace>"
   assumes arch_finalise_cap_valid_irq_states[wp]:
@@ -916,11 +910,11 @@ locale ADT_IF =
   assumes thread_set_tcb_context_valid_cur_hyp[wp]:
     "thread_set (tcb_arch_update (arch_tcb_context_set tc)) tcb \<lbrace>\<lambda>s :: det_state. valid_cur_hyp s\<rbrace>"
   assumes maybe_handle_interrupt_cur_hyp_in_cur_domain:
-    "maybe_handle_interrupt in_kernel \<lbrace>cur_hyp_in_cur_domain\<rbrace>"
+    "maybe_handle_interrupt \<lbrace>cur_hyp_in_cur_domain\<rbrace>"
   assumes maybe_handle_interrupt_cur_fpu_in_cur_domain:
-    "maybe_handle_interrupt in_kernel \<lbrace>cur_fpu_in_cur_domain\<rbrace>"
+    "maybe_handle_interrupt \<lbrace>cur_fpu_in_cur_domain\<rbrace>"
   assumes maybe_handle_interrupt_valid_cur_hyp:
-    "\<lbrace>valid_cur_hyp and invs\<rbrace> maybe_handle_interrupt in_kernel \<lbrace>\<lambda>_ s :: det_state. valid_cur_hyp s\<rbrace>"
+    "\<lbrace>valid_cur_hyp and invs\<rbrace> maybe_handle_interrupt \<lbrace>\<lambda>_ s :: det_state. valid_cur_hyp s\<rbrace>"
   assumes handle_event_cur_hyp_in_cur_domain[wp]:
     "\<lbrace>cur_hyp_in_cur_domain and invs and ct_in_cur_domain and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and (\<lambda>s. scheduler_action s = resume_cur_thread)\<rbrace>
      handle_event e
@@ -994,8 +988,6 @@ locale ADT_IF_2 = ADT_IF +
     "\<And>P. arch_activate_idle_thread t \<lbrace>\<lambda>s :: det_state. P (cur_thread s)\<rbrace>"
   assumes arch_activate_idle_thread_scheduler_action[wp]:
     "\<And>P. arch_activate_idle_thread t \<lbrace>\<lambda>s :: det_state. P (scheduler_action s)\<rbrace>"
-  assumes handle_reserved_irq_non_kernel_IRQs:
-    "\<And>P. \<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace> handle_reserved_irq irq \<lbrace>\<lambda>_ s :: det_state. P s\<rbrace>"
   assumes arch_perform_invocation_noErr[wp]:
     "\<And>Q. \<lbrace>\<top>\<rbrace> arch_perform_invocation i -, \<lbrace>\<lambda>rv s :: det_state. Q rv s\<rbrace>"
   assumes arch_invoke_irq_control_noErr[wp]:
@@ -1003,10 +995,10 @@ locale ADT_IF_2 = ADT_IF +
   assumes init_arch_objects_irq_state_of_state[wp]:
     "\<And>P. init_arch_objects new_type dev ptr num_objects obj_sz refs \<lbrace>\<lambda>s. P (irq_state_of_state s)\<rbrace>"
   assumes getActiveIRQ_None:
-    "(None, s') \<in> fst (do_machine_op (getActiveIRQ False) (s :: det_state))
+    "(None, s') \<in> fst (do_machine_op getActiveIRQ (s :: det_state))
      \<Longrightarrow> irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)) = None"
   assumes getActiveIRQ_Some:
-    "(Some irq, s') \<in> fst (do_machine_op (getActiveIRQ False) s)
+    "(Some irq, s') \<in> fst (do_machine_op getActiveIRQ s)
      \<Longrightarrow> irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)) = Some irq"
   assumes kernel_entry_if_idle_equiv:
     "\<lbrace>invs and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and domain_sep_inv irqs st and idle_equiv st
@@ -1115,6 +1107,26 @@ lemma kernel_entry_if_valid_sched:
                    thread_set_no_change_tcb_state ct_in_state_thread_state_lift
                    thread_set_not_state_valid_sched hoare_weak_lift_imp)+
 
+(* handle_event_scheduler_act_sane_ct_not_queued without the exception monad *)
+lemma handle_event_preempted_sched:
+  "\<lbrace>invs and valid_sched and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and schact_is_rct\<rbrace>
+   handle_event e
+   \<lbrace>\<lambda>rv s :: det_state. rv = Inl () \<longrightarrow> scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  apply (rule hoare_strengthen_post)
+   apply (rule handle_event_scheduler_act_sane_ct_not_queued[unfolded validE_E_def validE_def])
+  apply (clarsimp split: sum.splits)
+  done
+
+lemma kernel_entry_if_preempted_sched:
+  "\<lbrace>invs and valid_sched and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and schact_is_rct\<rbrace>
+   kernel_entry_if e tc
+   \<lbrace>\<lambda>rv s. fst rv = Inl () \<longrightarrow> scheduler_act_sane s \<and> ct_not_queued s\<rbrace>"
+  unfolding kernel_entry_if_def
+  by (wpsimp simp: ran_tcb_cap_cases arch_tcb_update_aux2 schact_is_rct_def
+               wp: handle_event_preempted_sched thread_set_invs_trivial
+                   thread_set_no_change_tcb_state ct_in_state_thread_state_lift
+                   thread_set_not_state_valid_sched hoare_weak_lift_imp)
+
 lemma kernel_entry_if_irq_masks:
   "\<lbrace>(\<lambda>s. P (irq_masks_of_state s)) and domain_sep_inv False st and invs\<rbrace>
    kernel_entry_if e tc
@@ -1205,46 +1217,24 @@ crunch handle_preemption_if
   and cur_fpu_in_cur_domain: cur_fpu_in_cur_domain
   and valid_cur_hyp: "\<lambda>s :: det_state. valid_cur_hyp s"
 
-lemma handle_kernel_interrupt_domain_sep_inv:
-  "\<lbrace>domain_sep_inv irqs st and K (irq \<notin> non_kernel_IRQs)\<rbrace>
-   handle_interrupt irq
-   \<lbrace>\<lambda>_ s :: det_ext state. domain_sep_inv irqs st s\<rbrace>"
-  apply (simp add: handle_interrupt_def)
-  apply (rule conjI; rule impI; rule hoare_pre)
-  by (wpsimp wp: send_signal_pas_refined get_cap_wp handle_reserved_irq_non_kernel_IRQs
-           simp: get_irq_slot_def get_irq_state_def)+
-
 lemma handle_preemption_if_domain_sep_inv:
-  "handle_preemption_if e \<lbrace>domain_sep_inv irqs st\<rbrace>"
-  apply (wpsimp simp: handle_preemption_if_def maybe_handle_interrupt_def
-                wp: handle_kernel_interrupt_domain_sep_inv)
-   apply (rule_tac Q'="\<lambda>rv s. domain_sep_inv irqs st s \<and> (rv \<noteq> None \<longrightarrow> the rv \<notin> non_kernel_IRQs)"
-                in hoare_strengthen_post)
-    apply (wpsimp wp: getActiveIRQ_rv_None)+
-  done
+  "\<lbrace>domain_sep_inv irqs st and invs\<rbrace>
+   handle_preemption_if tc
+   \<lbrace>\<lambda>_ s :: det_state. domain_sep_inv irqs st s\<rbrace>"
+  unfolding handle_preemption_if_def maybe_handle_interrupt_def
+  by (wpsimp
+      | strengthen invs_valid_objs invs_mdb invs_sym_refs
+      | wp hoare_drop_imps)+
 
 lemmas handle_preemption_if_no_domain_caps[wp] =
-  no_domain_caps_sep_inv_lift[OF handle_preemption_if_domain_sep_inv]
-
-lemma handle_kernel_interrupt_pas_refined:
-  "\<lbrace>pas_refined aag and K (irq \<notin> non_kernel_IRQs)\<rbrace>
-   handle_interrupt irq
-   \<lbrace>\<lambda>_. pas_refined aag\<rbrace>"
-  apply (simp add: handle_interrupt_def)
-  apply (rule conjI; rule impI;rule hoare_pre)
-  apply ((wp send_signal_pas_refined get_cap_wp handle_reserved_irq_non_kernel_IRQs
-         | wpc
-         | simp add: get_irq_slot_def get_irq_state_def)+)
-  done
+  no_domain_caps_sep_inv_lift_r[OF handle_preemption_if_domain_sep_inv]
 
 lemma handle_preemption_if_pas_refined[wp]:
-  "handle_preemption_if tc \<lbrace>pas_refined aag\<rbrace>"
-  apply (wpsimp simp: handle_preemption_if_def maybe_handle_interrupt_def
-                wp: handle_kernel_interrupt_pas_refined)
-   apply (rule_tac Q'="\<lambda>rv s. pas_refined aag s \<and> (rv \<noteq> None \<longrightarrow> the rv \<notin> non_kernel_IRQs)"
-                in hoare_strengthen_post)
-    apply (wpsimp wp: getActiveIRQ_rv_None)+
-  done
+  "\<lbrace>pas_refined aag and invs and (\<lambda>s. ct_active s \<longrightarrow> is_subject aag (cur_thread s))\<rbrace>
+   handle_preemption_if tc
+   \<lbrace>\<lambda>_. pas_refined aag\<rbrace>"
+  unfolding handle_preemption_if_def maybe_handle_interrupt_def
+  by (wpsimp wp: handle_interrupt_pas_refined hoare_drop_imps)
 
 lemma handle_preemption_if_valid_domain_list[wp]:
   "handle_preemption_if tc \<lbrace>valid_domain_list\<rbrace>"
@@ -1466,7 +1456,7 @@ text \<open>
 definition check_active_irq_if ::
   "user_context \<Rightarrow> (irq option \<times> user_context, ('z :: state_ext)) s_monad" where
   "check_active_irq_if tc \<equiv>
-   do irq \<leftarrow> do_machine_op (getActiveIRQ False);
+   do irq \<leftarrow> do_machine_op getActiveIRQ;
       return (irq, tc)
    od"
 
@@ -1499,6 +1489,8 @@ definition full_invs_if :: "observable_if set" where
                           scheduler_action (internal_state_if s) = resume_cur_thread
           | InIdleMode \<Rightarrow> ct_idle (internal_state_if s) \<and>
                           scheduler_action (internal_state_if s) = resume_cur_thread
+          | KernelPreempted \<Rightarrow> scheduler_act_sane (internal_state_if s) \<and>
+                              ct_not_queued (internal_state_if s)
           | _ \<Rightarrow> True) }"
 
 
@@ -1524,9 +1516,14 @@ lemma check_active_irq_if_wp:
   by (wpsimp wp: dmo_getActiveIRQ_wp simp: check_active_irq_if_def)
 
 lemma handle_preemption_if_only_timer_irq_inv[wp]:
-  "handle_preemption_if tc \<lbrace>only_timer_irq_inv irq st\<rbrace>"
-  by (wp only_timer_irq_inv_pres handle_preemption_if_irq_masks handle_preemption_if_domain_sep_inv
-      | simp | blast)+
+  "\<lbrace>only_timer_irq_inv irq st and invs\<rbrace>
+   handle_preemption_if tc
+   \<lbrace>\<lambda>_. only_timer_irq_inv irq st\<rbrace>"
+  apply (rule hoare_pre)
+   apply (rule only_timer_irq_inv_pres[where P=invs and Q="domain_sep_inv False st"])
+    apply (wpsimp wp: handle_preemption_if_irq_masks handle_preemption_if_domain_sep_inv)+
+  apply (clarsimp simp: only_timer_irq_inv_def)
+  done
 
 end (* ADT_IF_2 *)
 
@@ -1769,7 +1766,7 @@ lemma handle_invocation_domain_time_inv:
              simp_del: split_paired_All)
 
 lemma maybe_handle_interrupt_false:
-  "\<lbrace>\<bottom>\<rbrace> maybe_handle_interrupt in_kernel \<lbrace>Q\<rbrace>"
+  "\<lbrace>\<bottom>\<rbrace> maybe_handle_interrupt \<lbrace>Q\<rbrace>"
   by wpsimp
 
 lemma handle_event_noIRQ_domain_time_inv:
@@ -1959,6 +1956,8 @@ definition invs_if :: "observable_if \<Rightarrow> bool" where
                       scheduler_action (internal_state_if s) = resume_cur_thread
       | InIdleMode \<Rightarrow> ct_idle (internal_state_if s) \<and>
                       scheduler_action (internal_state_if s) = resume_cur_thread
+      | KernelPreempted \<Rightarrow> scheduler_act_sane (internal_state_if s) \<and>
+                          ct_not_queued (internal_state_if s)
       | _ \<Rightarrow> True)"
 
 lemma invs_if_s0[simp]:
@@ -2145,15 +2144,11 @@ lemma Init_ADT_if:
   by (simp add: ADT_A_if_def)
 
 lemma handle_preemption_if_valid_sched[wp]:
-  "\<lbrace>valid_sched and invs\<rbrace>
-   handle_preemption_if irq
+  "\<lbrace>valid_sched and invs and scheduler_act_sane and ct_not_queued\<rbrace>
+   handle_preemption_if tc
    \<lbrace>\<lambda>_. valid_sched\<rbrace>"
-  apply (wpsimp simp: handle_preemption_if_def maybe_handle_interrupt_def cong: if_cong)
-   apply (rule_tac Q'="\<lambda>rv. valid_sched and invs and K (rv \<notin> Some ` non_kernel_IRQs)"
-                in hoare_strengthen_post[rotated])
-    apply clarsimp
-   apply (wpsimp wp: getActiveIRQ_neq_non_kernel)+
-  done
+  unfolding handle_preemption_if_def maybe_handle_interrupt_def
+  by (wpsimp wp: handle_interrupt_valid_sched hoare_vcg_all_lift hoare_drop_imps)
 
 locale ADT_valid_initial_state =
   ADT_IF_2 initial_aag + valid_initial_state _ _ _ initial_aag for initial_aag
@@ -2163,6 +2158,18 @@ crunch schedule_if
   for cur_hyp_in_cur_domain[wp]: "cur_hyp_in_cur_domain"
   and cur_fpu_in_cur_domain[wp]: "cur_fpu_in_cur_domain"
   and valid_cur_hyp[wp]: "\<lambda>s :: det_state. valid_cur_hyp s"
+
+lemma handle_preemption_if_pas_refined_initial_aag:
+  "\<lbrace>\<lambda>s. pas_refined initial_aag s \<and> invs s \<and> guarded_pas_domain initial_aag s\<rbrace>
+   handle_preemption_if tc
+   \<lbrace>\<lambda>_ s. pas_refined initial_aag s\<rbrace>"
+  apply (simp only: pas_refined_cur[symmetric] guarded_pas_domain_cur[symmetric])
+  apply (rule hoare_pre)
+   apply (rule current_aag_lift[where Q="\<lambda>aag _. pas_refined aag"])
+    apply (rule handle_preemption_if_pas_refined)
+   apply wp
+  apply (clarsimp dest!: guarded_pas_is_subject_current_aag)
+  done
 
 lemma invs_if_Step_ADT_A_if:
   notes active_from_running[simp]
@@ -2175,6 +2182,8 @@ lemma invs_if_Step_ADT_A_if:
            apply (frule kernel_entry_if_was_not_Interrupt)
            apply (frule use_valid[OF _ kernel_entry_if_det_inv])
             apply simp
+           apply (frule use_valid[OF _ kernel_entry_if_preempted_sched])
+            apply (fastforce simp: schact_is_rct_def)
            apply simp
            apply (erule use_valid)
             apply (rule current_aag_lift)
@@ -2245,7 +2254,8 @@ lemma invs_if_Step_ADT_A_if:
                     handle_preemption_if_det_inv ct_idle_lift
                     handle_preemption_if_cur_hyp_in_cur_domain
                     handle_preemption_if_cur_fpu_in_cur_domain
-                    handle_preemption_if_valid_cur_hyp)
+                    handle_preemption_if_valid_cur_hyp
+                    handle_preemption_if_pas_refined_initial_aag)
          apply clarsimp
         apply (simp add: kernel_schedule_if_def | elim exE conjE)+
         apply (erule use_valid)
@@ -2639,7 +2649,7 @@ lemma preemption_point_irq_state_inv'[wp]:
   apply (wpsimp wp: OR_choiceE_wp[where P'="?P" and P''="?P"]
               simp: reset_work_units_def)+
       apply simp
-     apply (wpsimp wp: OR_choiceE_wp dmo_getActiveIRQ_wp'[where st=sta] simp: reset_work_units_def)+
+     apply (wpsimp wp: OR_choiceE_wp dmo_getActiveIRQ_wp simp: reset_work_units_def)+
      apply (clarsimp simp: irq_state_inv_def)
      apply (simp add: next_irq_state_Suc[OF _ recurring_next_irq_state_dom])
      apply (clarsimp simp: irq_state_next_def)

@@ -35,8 +35,8 @@ locale Machine_R =
      doMachineOp (maskInterrupt m irq)
      \<lbrace>\<lambda>_. P\<rbrace>"
   assumes dmo_getirq_inv[wp]:
-    "\<And>P in_kernel.
-     irq_state_independent_H P \<Longrightarrow> \<lbrace>P\<rbrace> doMachineOp (getActiveIRQ in_kernel) \<lbrace>\<lambda>rv. P\<rbrace>"
+    "\<And>P.
+     irq_state_independent_H P \<Longrightarrow> \<lbrace>P\<rbrace> doMachineOp getActiveIRQ \<lbrace>\<lambda>rv. P\<rbrace>"
   assumes setIRQState_irq_states'[wp]:
     "\<And>state irq. setIRQState state irq \<lbrace>valid_irq_states'\<rbrace>"
   assumes frameRegisters_def':
@@ -45,10 +45,5 @@ locale Machine_R =
     "gpRegisters = MachineExports.gpRegisters"
   assumes tlsBaseRegister_def':
     "tlsBaseRegister = MachineExports.tlsBaseRegister"
-  assumes doMachineOp_getActiveIRQ_non_kernel[wp]:
-    "\<And>P.
-     \<lbrace>\<top>\<rbrace>
-     doMachineOp (getActiveIRQ True)
-     \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> P irq s\<rbrace>"
 
 end

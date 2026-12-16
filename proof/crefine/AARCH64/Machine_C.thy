@@ -41,22 +41,20 @@ assumes resetTimer_ccorres:
 
 (* This is not very correct, however our current implementation of Hardware in haskell is stateless *)
 assumes isIRQPending_ccorres:
-  "\<And>in_kernel.
-     ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
-      \<top> UNIV []
-      (doMachineOp (getActiveIRQ in_kernel)) (Call isIRQPending_'proc)"
+  "ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
+    \<top> UNIV []
+    (doMachineOp getActiveIRQ) (Call isIRQPending_'proc)"
 
 assumes getActiveIRQ_Normal:
   "\<Gamma> \<turnstile> \<langle>Call getActiveIRQ_'proc, Normal s\<rangle> \<Rightarrow> s' \<Longrightarrow> isNormal s'"
 
 assumes getActiveIRQ_ccorres:
-  "\<And>in_kernel.
-   ccorres
+  "ccorres
      (\<lambda>irq c_irq.
         case irq of None \<Rightarrow> c_irq = irqInvalid
                   | Some x \<Rightarrow> c_irq = ucast x \<and> c_irq \<noteq> irqInvalid)
      ret__unsigned_long_' \<top> UNIV hs
-     (doMachineOp (getActiveIRQ in_kernel)) (Call getActiveIRQ_'proc)"
+     (doMachineOp getActiveIRQ) (Call getActiveIRQ_'proc)"
 
 assumes setIRQTrigger_ccorres:
   "ccorres dc xfdc \<top> (\<lbrace>\<acute>irq = ucast irq\<rbrace> \<inter> \<lbrace>\<acute>trigger = from_bool trigger\<rbrace>) []

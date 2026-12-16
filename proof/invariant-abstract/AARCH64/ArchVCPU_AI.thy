@@ -856,7 +856,7 @@ lemma handle_recv_valid_cur_vcpu[wp]:
 
 lemma maybe_handle_interrupt_valid_cur_vcpu[wp]:
   "\<lbrace>valid_cur_vcpu and invs\<rbrace>
-   maybe_handle_interrupt in_kernel
+   maybe_handle_interrupt
    \<lbrace>\<lambda>_. valid_cur_vcpu\<rbrace>"
   unfolding maybe_handle_interrupt_def
   by wpsimp

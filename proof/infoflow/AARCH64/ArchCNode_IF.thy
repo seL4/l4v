@@ -96,7 +96,7 @@ clear_named_theorems Arch_assms (* accumulate assumptions for CNode_IF_3 locale 
 lemma dmo_getActiveIRQ_reads_respects[Arch_assms]:
   notes gets_ev[wp del]
   shows "reads_respects aag l (invs and only_timer_irq_inv irq st)
-                       (do_machine_op (getActiveIRQ in_kernel))"
+                       (do_machine_op getActiveIRQ)"
   apply (rule do_machine_op_reads_respects')
    apply (simp add: getActiveIRQ_def)
    apply (wp irq_state_increment_reads_respects_memory irq_state_increment_reads_respects_device
@@ -108,7 +108,7 @@ lemma dmo_getActiveIRQ_reads_respects[Arch_assms]:
   done
 
 lemma dmo_getActiveIRQ_globals_equiv[Arch_assms]:
-  "do_machine_op (getActiveIRQ in_kernel) \<lbrace>globals_equiv st\<rbrace>"
+  "do_machine_op getActiveIRQ \<lbrace>globals_equiv st\<rbrace>"
   unfolding globals_equiv_def arch_globals_equiv_def idle_equiv_def
   apply (rule hoare_weaken_pre)
    apply wps

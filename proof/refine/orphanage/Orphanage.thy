@@ -1755,7 +1755,7 @@ theorem callKernel_no_orphans[wp]:
    \<lbrace> \<lambda>rv s. no_orphans s \<rbrace>"
   unfolding callKernel_def maybeHandleInterrupt_def
   apply (wpsimp wp: hoare_drop_imp[where f=activateThread] schedule_invs'
-         | wp (once) hoare_post_imp[where f="doMachineOp (getActiveIRQ True)"
+         | wp (once) hoare_post_imp[where f="doMachineOp getActiveIRQ"
                                       and Q'="\<lambda>_ s. no_orphans s \<and> invs' s"])+
   done
 

@@ -167,9 +167,9 @@ We attempt to retrieve the current IRQ from the IRQ controller. If this fails,
 we call the platform-defined spurious IRQ handler (on most platforms this is
 empty). Otherwise, we handle the interrupt.
 
-> maybeHandleInterrupt :: Bool -> Kernel ()
-> maybeHandleInterrupt inKernel = do
->     maybeIRQ <- doMachineOp (getActiveIRQ inKernel)
+> maybeHandleInterrupt :: Kernel ()
+> maybeHandleInterrupt = do
+>     maybeIRQ <- doMachineOp getActiveIRQ
 >     case maybeIRQ of
 >         Nothing -> handleSpuriousIRQ
 >         Just irq -> handleInterrupt irq

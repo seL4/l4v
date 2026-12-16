@@ -83,7 +83,7 @@ crunch handle_vm_fault, handle_hypervisor_fault
   (wp: dmo_wp no_irq simp: no_irq_getDFSR no_irq_getFAR no_irq_getIFSR)
 
 lemma dmo_getActiveIRQ_irq_masks[Arch_assms, wp]:
-  "do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
+  "do_machine_op getActiveIRQ \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
   apply (rule hoare_pre, rule dmo_wp)
   apply (simp add: getActiveIRQ_def | wp | simp add: no_irq_def | clarsimp)+
   done
@@ -95,7 +95,7 @@ lemma dmo_handleSpuriousIRQ_mop_irq_masks[wp]:
   done
 
 lemma dmo_getActiveIRQ_return_axiom[Arch_assms, wp]:
-  "\<lbrace>\<top>\<rbrace> do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>rv s. (\<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ)\<rbrace>"
+  "\<lbrace>\<top>\<rbrace> do_machine_op getActiveIRQ \<lbrace>\<lambda>rv s. (\<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ)\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply (rule hoare_pre, rule dmo_wp)
    apply (insert irq_oracle_max_irq)

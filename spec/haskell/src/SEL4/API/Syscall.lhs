@@ -95,7 +95,7 @@ System call events are dispatched here to the appropriate system call handlers, 
 Interrupt handling is performed by "maybeHandleInterrupt", defined in
 \autoref{sec:object.interrupt.kernel.handling}.
 
-> handleEvent Interrupt = withoutPreemption $ maybeHandleInterrupt False
+> handleEvent Interrupt = withoutPreemption maybeHandleInterrupt
 
 \subsubsection{Unknown System Calls}
 

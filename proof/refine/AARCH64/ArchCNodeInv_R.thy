@@ -65,10 +65,9 @@ lemma in_preempt'[Arch_assms]:
                    select_f_def select_def getWorkUnits_def setWorkUnits_def
                    modifyWorkUnits_def return_def returnOk_def
               split: option.splits if_splits)
-   apply (erule disjE)
-     apply (cases "workUnitsLimit \<le> ksWorkUnitsCompleted s + 1", drule (1) mp,
-            rule exI[where x="\<lambda>x. 0"], rule exI[where x=Suc], force,
-            rule exI[where x="\<lambda>x. x + 1"], rule exI[where x=id], force)+
+   apply (cases "workUnitsLimit \<le> ksWorkUnitsCompleted s + 1", drule (1) mp,
+          rule exI[where x="\<lambda>x. 0"], rule exI[where x=Suc], force,
+          rule exI[where x="\<lambda>x. x + 1"], rule exI[where x=id], force)
   apply (rule exI[where x="\<lambda>x. x + 1"], rule exI[where x=id], force)
   done
 

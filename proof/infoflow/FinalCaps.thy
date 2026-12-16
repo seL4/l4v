@@ -2871,10 +2871,6 @@ locale FinalCaps_3 = FinalCaps_2 +
     "\<lbrace>silc_inv aag st and invs and pas_refined aag and is_subject aag o cur_thread and K (is_subject aag t)\<rbrace>
      handle_hypervisor_fault t hvft
      \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
-  assumes handle_reserved_irq_in_kernel_inv:
-    "\<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace>
-     handle_reserved_irq irq
-     \<lbrace>\<lambda>_. P :: det_state \<Rightarrow> bool\<rbrace>"
 begin
 
 lemma handle_interrupt_silc_inv:
@@ -2904,13 +2900,6 @@ lemma handle_interrupt_silc_inv':
   apply fastforce
   done
 
-lemma handle_interrupt_in_kernel_silc_inv:
-  "\<lbrace>silc_inv aag st and K (irq \<notin> non_kernel_IRQs)\<rbrace>
-   handle_interrupt irq
-   \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
-  unfolding handle_interrupt_def get_irq_state_def
-  by (wpsimp wp: handle_reserved_irq_in_kernel_inv)
-
 lemma handle_event_silc_inv:
   "\<lbrace>silc_inv aag st and einvs and simple_sched_action and pas_refined aag
                     and domain_sep_inv (pasMaySendIrqs aag) st'
@@ -2937,22 +2926,6 @@ crunch schedule
   (    wp: OR_choice_weak_wp crunch_wps dxo_wp_weak
    ignore: set_scheduler_action
      simp: crunch_simps)
-
-(* FIXME IF: delete if unused *)
-lemma call_kernel_silc_inv:
-  "\<lbrace>silc_inv aag st and einvs and simple_sched_action and pas_refined aag
-                    and (\<lambda>s. ev \<noteq> Interrupt \<longrightarrow> ct_active s)
-                    and is_subject aag \<circ> cur_thread and domain_sep_inv (pasMaySendIrqs aag) st'\<rbrace>
-   call_kernel ev
-   \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
-  unfolding call_kernel_def maybe_handle_interrupt_def
-  apply (wpsimp wp: handle_interrupt_in_kernel_silc_inv handle_event_silc_inv[where st'=st'])
-  apply (rule_tac Q'="\<lambda>rv s. rv \<notin> Some ` non_kernel_IRQs \<and> silc_inv aag st s" in hoare_strengthen_post[rotated])
-   apply clarsimp
-  apply (wpsimp wp: getActiveIRQ_neq_non_kernel)
-  apply (wpsimp wp: handle_event_silc_inv[where st'=st'])
-  apply clarsimp
-  done
 
 end (* FinalCaps_3 *)
 

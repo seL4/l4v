@@ -273,7 +273,7 @@ lemma send_signal_interrupt_states[wp_unsafe]:
 context Interrupt_AI begin
 
 lemma maybe_handle_interrupt_invs[wp]:
-  "maybe_handle_interrupt in_kernel \<lbrace>invs :: 'a state \<Rightarrow> _\<rbrace>"
+  "maybe_handle_interrupt \<lbrace>invs :: 'a state \<Rightarrow> _\<rbrace>"
   unfolding maybe_handle_interrupt_def
   by (wpsimp wp: handle_spurious_irq_invs simp: invs_irq_state_independent)
 

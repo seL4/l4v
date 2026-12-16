@@ -174,7 +174,7 @@ definition
   check_active_irq :: "(bool,'z :: state_ext) s_monad"
   where
   "check_active_irq \<equiv> do
-      irq \<leftarrow> do_machine_op $ getActiveIRQ False;
+      irq \<leftarrow> do_machine_op getActiveIRQ;
       return (irq \<noteq> None)
   od"
 

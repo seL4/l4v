@@ -38,24 +38,21 @@ assumes ioapicMapPinToVector_ccorres:
      (doMachineOp (ioapicMapPinToVector ioapic pin level polarity vector))
      (Call ioapic_map_pin_to_vector_'proc)"
 
-(* FIXME x64: double-check this, assumption is ccorres holds regardless of in_kernel *)
 (* FIXME x64: accessor function relation was complicated on ARM, testing if you don't
               need it to be that way *)
 assumes getActiveIRQ_ccorres:
-"\<And>in_kernel.
-   ccorres (\<lambda>(a::8 word option) c::64 word.
+  "ccorres (\<lambda>(a::8 word option) c::64 word.
      case a of None \<Rightarrow> c = (0xFF::64 word)
      | Some (x::8 word) \<Rightarrow> c = ucast x \<and> c \<noteq> (0xFF::64 word))
      ret__unsigned_long_'
      \<top> UNIV hs
- (doMachineOp (getActiveIRQ in_kernel)) (Call getActiveIRQ_'proc)"
+     (doMachineOp getActiveIRQ) (Call getActiveIRQ_'proc)"
 
 (* This is not very correct, however our current implementation of Hardware in haskell is stateless *)
 assumes isIRQPending_ccorres:
-  "\<And>in_kernel.
-     ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
-      \<top> UNIV []
-      (doMachineOp (getActiveIRQ in_kernel)) (Call isIRQPending_'proc)"
+  "ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
+    \<top> UNIV []
+    (doMachineOp getActiveIRQ) (Call isIRQPending_'proc)"
 
 assumes getActiveIRQ_Normal:
   "\<Gamma> \<turnstile> \<langle>Call getActiveIRQ_'proc, Normal s\<rangle> \<Rightarrow> s' \<Longrightarrow> isNormal s'"

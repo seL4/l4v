@@ -130,7 +130,7 @@ locale ADT_IF_Refine_C = kernel_m +
              (handleHypervisorFault_C_body_if (hyp_fault_type_from_H flt))"
   assumes checkInterrupt_ccorres':
     "ccorres dc xfdc invs' UNIV []
-             (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
+             maybeHandleInterrupt (Call checkInterrupt_'proc)"
   assumes hvmf_invs_lift:
     "\<lbrakk> \<And>s m. P (s\<lparr>ksMachineState := ksMachineState s\<lparr>machine_state_rest := m\<rparr>\<rparr>) = P s \<rbrakk>
      \<Longrightarrow> \<lbrace>P\<rbrace> handleVMFault t hf \<lbrace>\<lambda>_ _. True\<rbrace>, \<lbrace>\<lambda>_. P\<rbrace>"
@@ -184,7 +184,7 @@ lemma handleSpuriousIRQ_no_fail[intro!, wp, simp]:
   by wpsimp
 
 lemma maybeHandleInterrupt_no_fail:
-  "no_fail (invs' and ex_abs (einvs and scheduler_act_sane)) (maybeHandleInterrupt in_kernel)"
+  "no_fail (invs' and ex_abs (einvs and scheduler_act_sane)) maybeHandleInterrupt"
   apply (rule no_fail_pre)
    apply (rule corres_nofail)
     apply (rule maybeHandleInterrupt_corres)
@@ -205,7 +205,7 @@ lemma handleInterrupt_if_ccorres:
            invs'
            UNIV
            []
-           (liftE (maybeHandleInterrupt inKernel))
+           (liftE maybeHandleInterrupt)
            (handleInterruptEntry_C_body_if)"
   apply (rule ccorres_guard_imp2)
    apply (simp add: handleInterruptEntry_C_body_if_def)
@@ -411,7 +411,7 @@ lemma handleInterrupt_if_ccorres':
            invs'
            (UNIV)
            []
-           (maybeHandleInterrupt inKernel)
+           maybeHandleInterrupt
            (handleInterruptEntry_C_body_if)"
   apply (rule ccorres_guard_imp2)
    apply (simp add: handleInterruptEntry_C_body_if_def)

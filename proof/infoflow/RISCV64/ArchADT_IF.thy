@@ -19,31 +19,17 @@ context Arch begin arch_global_naming
 
 clear_named_theorems Arch_assms (* accumulate assumptions for ADT_IF locale *)
 
-lemma dmo_getActiveIRQ_wp'[Arch_assms]:
-  "\<lbrace>(\<lambda>s. P (irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)))
-           (s\<lparr>machine_state := (machine_state s\<lparr>irq_state := irq_state (machine_state s) + 1\<rparr>)\<rparr>))
-    and domain_sep_inv False st and valid_irq_states\<rbrace>
-   do_machine_op (getActiveIRQ in_kernel)
-   \<lbrace>P\<rbrace>"
-  apply (simp add: do_machine_op_def getActiveIRQ_def non_kernel_IRQs_def)
-  apply (wp modify_wp | wpc)+
-  apply clarsimp
-  apply (erule use_valid)
-   apply (wp modify_wp)
-  apply (auto simp: Let_def non_kernel_IRQs_def irq_at_def split: if_splits)
-  done
-
 lemma dmo_getActiveIRQ_wp[Arch_assms]:
   "\<lbrace>(\<lambda>s. P (irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)))
            (s\<lparr>machine_state := (machine_state s\<lparr>irq_state := irq_state (machine_state s) + 1\<rparr>)\<rparr>))\<rbrace>
-   do_machine_op (getActiveIRQ False)
+   do_machine_op getActiveIRQ
    \<lbrace>P\<rbrace>"
-  apply (simp add: do_machine_op_def getActiveIRQ_def non_kernel_IRQs_def)
+  apply (simp add: do_machine_op_def getActiveIRQ_def)
   apply (wp modify_wp | wpc)+
   apply clarsimp
   apply (erule use_valid)
    apply (wp modify_wp)
-  apply (auto simp: Let_def non_kernel_IRQs_def irq_at_def split: if_splits)
+  apply (auto simp: Let_def irq_at_def split: if_splits)
   done
 
 lemma deleted_irq_handler_valid_irq_states[Arch_assms,wp]:
@@ -57,7 +43,7 @@ lemma dmo_valid_irq_states[Arch_assms,wp]:
   by (wpsimp, erule use_valid; assumption)
 
 lemma dmo_getActiveIRQ_valid_irq_states[Arch_assms,wp]:
-  "do_machine_op (getActiveIRQ in_kernel) \<lbrace>valid_irq_states\<rbrace>"
+  "do_machine_op getActiveIRQ \<lbrace>valid_irq_states\<rbrace>"
   unfolding getActiveIRQ_def by wpsimp
 
 crunch setVSpaceRoot, sfence, hwASIDFlush
@@ -180,14 +166,14 @@ lemma arch_invoke_irq_control_noErr[Arch_assms, wp]:
   by (cases a; wpsimp)
 
 lemma getActiveIRQ_None[Arch_assms]:
-  "(None,s') \<in> fst (do_machine_op (getActiveIRQ False) s) \<Longrightarrow>
+  "(None,s') \<in> fst (do_machine_op getActiveIRQ s) \<Longrightarrow>
    irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)) = None"
   apply (erule use_valid)
    apply (wp dmo_getActiveIRQ_wp)
   by simp
 
 lemma getActiveIRQ_Some[Arch_assms]:
-  "(Some i, s') \<in> fst (do_machine_op (getActiveIRQ False) s)
+  "(Some i, s') \<in> fst (do_machine_op getActiveIRQ s)
    \<Longrightarrow> irq_at (irq_state (machine_state s) + 1) (irq_masks (machine_state s)) = Some i"
   apply (erule use_valid)
    apply (wp dmo_getActiveIRQ_wp)
@@ -395,10 +381,6 @@ crunch create_cap
 crunch arch_invoke_irq_control
   for irq_state_of_state[Arch_assms, wp]: "\<lambda>s. P (irq_state_of_state s)"
   (wp: dmo_wp crunch_wps simp: setIRQTrigger_def machine_op_lift_def machine_rest_lift_def)
-
-lemma handle_reserved_irq_non_kernel_IRQs[Arch_assms]:
-  "\<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace> handle_reserved_irq irq \<lbrace>\<lambda>_. P\<rbrace>"
-  by (wpsimp simp: handle_reserved_irq_def)
 
 lemma thread_set_pas_refined[Arch_assms]:
   assumes cps: "\<And>tcb. \<forall>(getF, v)\<in>ran tcb_cap_cases. getF (f tcb) = getF tcb"

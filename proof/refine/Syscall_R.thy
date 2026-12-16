@@ -1932,7 +1932,7 @@ lemmas handleReply_ct_in_state_simple[wp] =
 
 lemma (in Syscall_R) maybeHandleInterrupt_corres:
   "corres dc (einvs and scheduler_act_sane) invs'
-          (maybe_handle_interrupt in_kernel) (maybeHandleInterrupt in_kernel)"
+          maybe_handle_interrupt maybeHandleInterrupt"
   unfolding maybe_handle_interrupt_def maybeHandleInterrupt_def
   apply (corres corres: corres_machine_op handleInterrupt_corres[@lift_corres_args]
          | corres_cases_both)+
@@ -2211,15 +2211,10 @@ lemma handleRecv_ksCurThread[wp]:
   unfolding handleRecv_def
   by ((simp, wp hoare_drop_imps) | wpc | wpsimp wp: hoare_drop_imps)+
 
-lemma non_kernel_IRQs_strg:
-  "invs' s \<and> irq \<notin> Some ` non_kernel_IRQs \<Longrightarrow>
-    (\<forall>x. irq = Some x \<longrightarrow> invs' s \<and> (x \<in> non_kernel_IRQs \<longrightarrow> P))"
-  by auto
-
 context Syscall_R begin
 
 lemma maybeHandleInterrupt_invs'[wp]:
-  "maybeHandleInterrupt in_kernel \<lbrace>invs'\<rbrace>"
+  "maybeHandleInterrupt \<lbrace>invs'\<rbrace>"
   unfolding maybeHandleInterrupt_def
   by (wpsimp wp: hoare_drop_imp[where Q'="\<lambda>rv _. rv = None"] hoare_vcg_all_lift hoare_drop_imp)
 
