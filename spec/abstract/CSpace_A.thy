@@ -397,9 +397,8 @@ where
   od"
 
 text \<open>The type of possible recursive deletes.\<close>
-datatype
-  rec_del_call
-  = CTEDeleteCall cslot_ptr bool
+datatype rec_del_call =
+    CTEDeleteCall cslot_ptr bool
   | ReduceZombieCall cap cslot_ptr bool
 
 text \<open>Locate the nth capability beyond some base capability slot.\<close>
@@ -485,18 +484,17 @@ lemma fast_finalise_def2:
   supply K_def[simp]
   by (cases cap, simp_all add: liftM_def assert_def can_fast_finalise_def)
 
-text \<open>The finalisation process on a Zombie or Null capability is finished for
-all Null capabilities and for Zombies that cover no slots or only the slot they
-are currently stored in.\<close>
-primrec (nonexhaustive)
-  cap_removeable :: "cap \<Rightarrow> cslot_ptr \<Rightarrow> bool"
-where
-  "cap_removeable NullCap slot = True"
-| "cap_removeable (Zombie slot' bits n) slot =
-    ((n = 0) \<or> (n = 1 \<and> (slot', replicate (zombie_cte_bits bits) False) = slot))"
+text \<open>
+  The finalisation process on a Zombie or Null capability is finished for
+  all Null capabilities and for Zombies that cover no slots or only the slot they
+  are currently stored in.\<close>
+primrec (nonexhaustive) cap_removeable :: "cap \<Rightarrow> cslot_ptr \<Rightarrow> bool" where
+    "cap_removeable NullCap slot = True"
+  | "cap_removeable (Zombie slot' bits n) slot =
+       ((n = 0) \<or> (n = 1 \<and> (slot', replicate (zombie_cte_bits bits) False) = slot))"
 
 text \<open>
-  The complete recursive delete operation.
+  The recursive delete operation.
 
   @{term "rec_del (CTEDeleteCall slot exposed)"} is a tail-recursive loop that finishes only when
   @{text slot} is empty.
@@ -523,76 +521,66 @@ text \<open>
     @{term CTEDeleteCall} is trying to clear. After a preemption point, the loop tries again.
 
   The combination of strategies ensures that the process will eventually be able to clear the
-  original slot, even when the CNode graph contains loops.
-\<close>
-function (sequential)
-  rec_del :: "rec_del_call \<Rightarrow> (unit,'z::state_ext) p_monad"
-where
-  "rec_del (CTEDeleteCall slot exposed) s =
-   (doE
-      cap \<leftarrow> without_preemption $ get_cap slot;
-      if cap = NullCap
-      then returnOk ()
-      else doE
-        is_final \<leftarrow> without_preemption $ is_final_cap cap;
-        (remainder, cleanup_info) \<leftarrow> without_preemption $ finalise_cap cap is_final;
-        if cap_removeable remainder slot
-        then without_preemption $ empty_slot slot cleanup_info
-        else doE
-          without_preemption $ set_cap remainder slot;
-          rec_del (ReduceZombieCall remainder slot exposed);
-          preemption_point;
-          rec_del (CTEDeleteCall slot exposed)
-        odE
-      odE
-    odE) s"
+  original slot, even when the CNode graph contains loops.\<close>
+function (sequential) rec_del :: "rec_del_call \<Rightarrow> (unit,'z::state_ext) p_monad" where
+    "rec_del (CTEDeleteCall slot exposed) s =
+       (doE
+          cap \<leftarrow> without_preemption $ get_cap slot;
+          if cap = NullCap
+          then returnOk ()
+          else doE
+            is_final \<leftarrow> without_preemption $ is_final_cap cap;
+            (remainder, cleanup_info) \<leftarrow> without_preemption $ finalise_cap cap is_final;
+            if cap_removeable remainder slot
+            then without_preemption $ empty_slot slot cleanup_info
+            else doE
+              without_preemption $ set_cap remainder slot;
+              rec_del (ReduceZombieCall remainder slot exposed);
+              preemption_point;
+              rec_del (CTEDeleteCall slot exposed)
+            odE
+          odE
+        odE) s"
 
-| "rec_del (ReduceZombieCall (Zombie ptr bits (Suc n)) slot False) s =
-   (doE
-      cn \<leftarrow> returnOk $ first_cslot_of (Zombie ptr bits (Suc n));
-      assertE (cn \<noteq> slot);
-      without_preemption $ cap_swap_for_delete cn slot
-    odE) s"
+  | "rec_del (ReduceZombieCall (Zombie ptr bits (Suc n)) slot False) s =
+       (doE
+          cn \<leftarrow> returnOk $ first_cslot_of (Zombie ptr bits (Suc n));
+          assertE (cn \<noteq> slot);
+          without_preemption $ cap_swap_for_delete cn slot
+        odE) s"
 
-| "rec_del (ReduceZombieCall (Zombie ptr bits (Suc n)) slot True) s =
-   (doE
-      end_slot \<leftarrow> returnOk (ptr, nat_to_cref (zombie_cte_bits bits) n);
-      rec_del (CTEDeleteCall end_slot False);
-      new_cap \<leftarrow> without_preemption $ get_cap slot;
-      if new_cap = Zombie ptr bits (Suc n)
-      then without_preemption $ set_cap (Zombie ptr bits n) slot
-      else assertE (new_cap = NullCap
-                    \<or> is_zombie new_cap
-                       \<and> first_cslot_of new_cap = slot
-                       \<and> first_cslot_of (Zombie ptr bits (Suc n)) \<noteq> slot)
-    odE) s"
+  | "rec_del (ReduceZombieCall (Zombie ptr bits (Suc n)) slot True) s =
+       (doE
+          end_slot \<leftarrow> returnOk (ptr, nat_to_cref (zombie_cte_bits bits) n);
+          rec_del (CTEDeleteCall end_slot False);
+          new_cap \<leftarrow> without_preemption $ get_cap slot;
+          if new_cap = Zombie ptr bits (Suc n)
+          then without_preemption $ set_cap (Zombie ptr bits n) slot
+          else assertE (new_cap = NullCap
+                        \<or> is_zombie new_cap
+                          \<and> first_cslot_of new_cap = slot
+                          \<and> first_cslot_of (Zombie ptr bits (Suc n)) \<noteq> slot)
+        odE) s"
 
-| "rec_del (ReduceZombieCall cap slot exposed) s = fail s"
+  | "rec_del (ReduceZombieCall cap slot exposed) s = fail s"
   by pat_completeness auto
 
 text \<open>Delete a capability by calling the recursive delete operation.\<close>
-definition
-  cap_delete :: "cslot_ptr \<Rightarrow> (unit,'z::state_ext) p_monad" where
- "cap_delete slot \<equiv> rec_del (CTEDeleteCall slot True)"
+definition cap_delete :: "cslot_ptr \<Rightarrow> (unit,'z::state_ext) p_monad" where
+  "cap_delete slot \<equiv> rec_del (CTEDeleteCall slot True)"
 
 text \<open>Helper functions for the type of recursive delete calls.\<close>
-primrec
-  exposed_rdcall :: "rec_del_call \<Rightarrow> bool"
-where
-  "exposed_rdcall (CTEDeleteCall slot exposed) = exposed"
-| "exposed_rdcall (ReduceZombieCall cap slot exposed) = exposed"
+primrec exposed_rdcall :: "rec_del_call \<Rightarrow> bool" where
+    "exposed_rdcall (CTEDeleteCall slot exposed) = exposed"
+  | "exposed_rdcall (ReduceZombieCall cap slot exposed) = exposed"
 
-primrec
-  isCTEDeleteCall :: "rec_del_call \<Rightarrow> bool"
-where
-  "isCTEDeleteCall (CTEDeleteCall slot exposed) = True"
-| "isCTEDeleteCall (ReduceZombieCall cap slot exposed) = False"
+primrec isCTEDeleteCall :: "rec_del_call \<Rightarrow> bool" where
+    "isCTEDeleteCall (CTEDeleteCall slot exposed) = True"
+  | "isCTEDeleteCall (ReduceZombieCall cap slot exposed) = False"
 
-primrec
-  slot_rdcall :: "rec_del_call \<Rightarrow> cslot_ptr"
-where
-  "slot_rdcall (CTEDeleteCall slot exposed) = slot"
-| "slot_rdcall (ReduceZombieCall cap slot exposed) = slot"
+primrec slot_rdcall :: "rec_del_call \<Rightarrow> cslot_ptr" where
+    "slot_rdcall (CTEDeleteCall slot exposed) = slot"
+  | "slot_rdcall (ReduceZombieCall cap slot exposed) = slot"
 
 text \<open>Revoke the derived capabilities of a given capability, deleting them
 all.\<close>

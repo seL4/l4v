@@ -281,7 +281,7 @@ proof (induct s rule: rec_del.induct,
            | wpc
            | simp split: prod.splits
            | intro impI conjI allI
-           | (rule ssubst[rotated, where s="fst x" for x], rule "1",simp+)
+           | (rule ssubst[rotated, where s="fst x" for x], rule "1", simp+)
            | wp (once) drop_sbcorres_underlying)+
     done
 next

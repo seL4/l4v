@@ -2657,7 +2657,8 @@ lemma finalise_cap_irq_state_inv:
 lemma rec_del_irq_state_inv':
   notes drop_spec_valid[wp_split del] drop_spec_validE[wp_split del] rec_del.simps[simp del]
   shows
-    "s \<turnstile> \<lbrace>irq_state_inv st and domain_sep_inv False (sta :: det_state) and valid_irq_states and K (irq_is_recurring irq st)\<rbrace>
+    "s \<turnstile> \<lbrace>irq_state_inv st and domain_sep_inv False (sta :: det_state) and valid_irq_states
+          and K (irq_is_recurring irq st)\<rbrace>
          rec_del call
          \<lbrace>\<lambda>_ s. domain_sep_inv False sta s \<and> valid_irq_states s \<and> irq_state_inv st s\<rbrace>,
          \<lbrace>\<lambda>_. irq_state_next st\<rbrace>"

@@ -1228,7 +1228,12 @@ proof (induct s rule: rec_del.induct, simp_all only: rec_del_fails drop_spec_ev[
           apply (frule silc_inv_not_subject[THEN not_sym])
           apply (clarsimp simp: invs_psp_aligned invs_arch_state invs_vspace_objs)
           apply (rule conjI)
-           apply (erule replaceable_zombie_not_transferable)(* WHY *)
+           \<comment> \<open>Needed by @{text set_cap_pas_refined_not_transferable}, for writing the Zombie to the
+              slot. The policy must give a CDT parent @{text Control} over a non-transferable
+              child, but only @{text DeleteDerived} over a transferable one, so replacing a
+              transferable cap with a Zombie could require new authority. A cap that finalises to
+              a Zombie is never transferable.\<close>
+           apply (erule replaceable_zombie_not_transferable)
           apply (rule conjI)
            apply (fastforce simp: domain_sep_inv_def domain_sep_inv_cap_def only_timer_irq_inv_def)
           apply (rule conjI[rotated], force)
@@ -1328,10 +1333,10 @@ lemma rec_del_CTEDelete_transferable_reads_respects_f:
      (silc_inv aag st and is_transferable_in slot and K (aag_can_read_not_silc aag (fst slot)))
      (rec_del (CTEDeleteCall slot exposed))"
   apply (subst rec_del.simps[abs_def])
-  apply (wp reads_respects_f[OF empty_slot_reads_respects, where st=st] empty_slot_silc_inv
-         | wpc | simp)+
-               apply ((wp ev_pre_cont hoare_pre_cont | simp add: validE_R_def)+)[7]
-        apply (wp liftE_ev finalise_cap_transferable_ev | simp)+
+  apply (wpsimp wp: reads_respects_f[OF empty_slot_reads_respects, where st=st] empty_slot_silc_inv)
+               apply ((wp ev_pre_cont hoare_pre_cont)+)[7]
+        apply (wpsimp wp: liftE_ev finalise_cap_transferable_ev)
+       apply wpsimp
        apply (rule hoare_post_imp[OF _ finalise_cap_transferable[
                      where P="silc_inv aag st and K (aag_can_read_not_silc aag (fst slot))"]],
               fastforce)

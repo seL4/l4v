@@ -471,7 +471,7 @@ text \<open>For caps that can be deleted in one step without recursion.\<close>
 lemma dcorres_rec_del_fast:
   "can_fast_delete (transform_cap cap) \<Longrightarrow>
    dcorres (dc \<oplus> dc) \<top>
-     ((invs and valid_pdpt_objs and not_idle_thread (fst slot)) and cte_wp_at ((=) cap) slot)
+     (invs and valid_pdpt_objs and not_idle_thread (fst slot) and cte_wp_at ((=) cap) slot)
      (liftE (do CSpace_D.finalise_cap (transform_cap cap);
                 PageTableUnmap_D.empty_slot (transform_cslot_ptr slot)
              od))
@@ -484,7 +484,7 @@ lemma dcorres_rec_del_fast:
    apply (rule corres_guard_imp, rule empty_slot_NullCap_dcorres; simp)
   apply (simp add: liftE_bindE)
   apply (rule_tac Q'="\<lambda>_. (invs and valid_pdpt_objs and not_idle_thread (fst slot))
-                           and cte_wp_at ((=) cap) slot"
+                          and cte_wp_at ((=) cap) slot"
                in corres_symb_exec_r)
      apply (simp add: liftE_def split_def bind_assoc)
      apply (rule corres_guard_imp)
@@ -506,13 +506,14 @@ lemma dcorres_rec_del_fast:
   done
 
 lemma delete_cap_corres':
-  "dcorres (dc \<oplus> dc) \<top> (cte_at (a, b) and invs and emptyable (a, b)
-                         and not_idle_thread a and valid_pdpt_objs)
+  "dcorres (dc \<oplus> dc) \<top>
+     (cte_at (a, b) and invs and emptyable (a, b) and not_idle_thread a and valid_pdpt_objs)
      (delete_cap (transform_cslot_ptr (a, b))) (cap_delete (a, b))"
   apply (simp add: delete_cap_def liftE_bindE)
   apply (rule corres_guard_imp)
-    apply (rule dcorres_get_cap_lhs[where P=\<top> and slot="(a, b)"
-                  and P'="invs and emptyable (a, b) and not_idle_thread a and valid_pdpt_objs"])
+    apply (rule dcorres_get_cap_lhs[
+                  where P=\<top> and slot="(a, b)"
+                    and P'="invs and emptyable (a, b) and not_idle_thread a and valid_pdpt_objs"])
     apply (rename_tac cap)
     apply (case_tac "can_fast_delete (transform_cap cap)"; simp add: dcorres_chaos_dc_dc)
     apply (simp add: cap_delete_def)

@@ -416,44 +416,45 @@ lemma (in Tcb_AI_1) rec_del_all_caps_in_range:
       and P_Thread: "\<And>x n zt. P (cap.ThreadCap x) \<Longrightarrow> P (cap.Zombie x zt n)"
       and P_CNode: "\<And>x y gd n zt. P (cap.CNodeCap x y gd) \<Longrightarrow> P (cap.Zombie x zt n)"
       and P_Zombie: "\<And>x zt zt' n m. P (cap.Zombie x zt n) \<Longrightarrow> P (cap.Zombie x zt' m)"
-  shows      "s \<turnstile> \<lbrace>\<lambda>(s::'state_ext state). \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>
-                     rec_del args
-                  \<lbrace>\<lambda>rv s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>,
-                  \<lbrace>\<lambda>e s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>"
+  shows
+    "s \<turnstile> \<lbrace>\<lambda>(s::'state_ext state). \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>
+         rec_del args
+         \<lbrace>\<lambda>rv s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>,
+         \<lbrace>\<lambda>e s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>"
 proof (induct rule: rec_del.induct, simp_all only: rec_del_fails)
   case (1 slot exposed s')
   note hyps = "1.hyps"[simplified slot_rdcall.simps rec_del_call.simps simp_thms]
   have empty_slot:
     "\<And>sl info.
-      \<lbrace>\<lambda>s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>
-      empty_slot sl info
-      \<lbrace>\<lambda>_ s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>"
+     \<lbrace>\<lambda>s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>
+     empty_slot sl info
+     \<lbrace>\<lambda>_ s. \<forall>cp \<in> ran (caps_of_state s). P cp\<rbrace>"
     by (wp empty_slot_caps_of_state) (clarsimp simp: P_Null ball_ran_eq)
   show ?case
-  apply (simp add: split_def cong: if_cong)
-  apply (wp hyps empty_slot, simp+)
-       apply ((wp irq_state_independent_AI preemption_point_inv | simp)+)[1]
-      apply (simp only: simp_thms)
-      apply (wp hyps, simp+)
-     apply wp+
-    apply (rule hoare_strengthen_post)
-     apply (rule hoare_vcg_conj_lift)
-      apply (rule finalise_cap_cases[where slot=slot])
-     apply (rule hoare_vcg_conj_lift)
-      apply (rule finalise_cap_equal_cap[where sl=slot])
-     apply (rule finalise_cap_not_cte_wp_at[where P=P, OF P_Null])
-    apply (clarsimp simp: cte_wp_at_caps_of_state del: ballI)
-    apply (erule disjE)
-     apply clarsimp
-    apply (clarsimp simp: is_cap_simps ball_ran_eq)
-    apply (case_tac rv; clarsimp simp: fst_cte_ptrs_def gen_obj_refs_eq)
-      apply (blast intro: P_CNode)
-     apply (blast intro: P_Thread)
-    apply (blast intro: P_Zombie)
-   apply (simp add: is_final_cap_def)
-   apply (wp get_cap_wp)+
-  apply clarsimp
-  done
+    apply (simp add: split_def cong: if_cong)
+    apply (wp hyps empty_slot, simp+)
+         apply ((wp irq_state_independent_AI preemption_point_inv | simp)+)[1]
+        apply (simp only: simp_thms)
+        apply (wp hyps, simp+)
+       apply wp+
+      apply (rule hoare_strengthen_post)
+       apply (rule hoare_vcg_conj_lift)
+        apply (rule finalise_cap_cases[where slot=slot])
+       apply (rule hoare_vcg_conj_lift)
+        apply (rule finalise_cap_equal_cap[where sl=slot])
+       apply (rule finalise_cap_not_cte_wp_at[where P=P, OF P_Null])
+      apply (clarsimp simp: cte_wp_at_caps_of_state del: ballI)
+      apply (erule disjE)
+       apply clarsimp
+      apply (clarsimp simp: is_cap_simps ball_ran_eq)
+      apply (case_tac rv; clarsimp simp: fst_cte_ptrs_def gen_obj_refs_eq)
+        apply (blast intro: P_CNode)
+       apply (blast intro: P_Thread)
+      apply (blast intro: P_Zombie)
+     apply (simp add: is_final_cap_def)
+     apply (wp get_cap_wp)+
+    apply clarsimp
+    done
 next
   case (2 ptr bits n slot s')
   show ?case

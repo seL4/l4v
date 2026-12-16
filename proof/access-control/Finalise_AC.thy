@@ -729,15 +729,17 @@ declare finalise_cap_valid_list[wp]
 context Finalise_AC begin
 
 lemma rec_del_respects'_pre:
-  "s \<turnstile>
-  \<lbrace>(\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag and einvs and
-   simple_sched_action and valid_rec_del_call call and emptyable (slot_rdcall call) and
-   (\<lambda>s. \<not> exposed_rdcall call \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) s) and
-   K (is_subject aag (fst (slot_rdcall call))) and
-   K (case call of ReduceZombieCall cap sl _ \<Rightarrow> \<forall>x \<in> obj_refs_ac cap. is_subject aag x | _ \<Rightarrow> True)\<rbrace>
-  rec_del call
-  \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>,
-  \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>"
+  "s \<turnstile> \<lbrace>(\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag and einvs and simple_sched_action
+        and valid_rec_del_call call and emptyable (slot_rdcall call)
+        and (\<lambda>s. \<not> exposed_rdcall call
+                 \<longrightarrow> ex_cte_cap_wp_to (\<lambda>cp. cap_irqs cp = {}) (slot_rdcall call) s)
+        and K (is_subject aag (fst (slot_rdcall call)))
+        and K (case call of
+                   ReduceZombieCall cap sl _ \<Rightarrow> \<forall>x \<in> obj_refs_ac cap. is_subject aag x
+                 | _ \<Rightarrow> True)\<rbrace>
+       rec_del call
+       \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>,
+       \<lbrace>\<lambda>_. (\<lambda>s. trp \<longrightarrow> integrity aag X st s) and pas_refined aag\<rbrace>"
 proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
   case (1 slot exposed s)
   show ?case
@@ -747,7 +749,7 @@ proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
     apply (rule hoare_pre_spec_validE)
      apply (wp set_cap_integrity_autarch set_cap_pas_refined_not_transferable "1.hyps"
                hoare_weak_lift_imp)
-          apply ((wp preemption_point_inv' | simp add: integrity_subjects_def pas_refined_def)+)[1]
+          apply (wpsimp wp: preemption_point_inv' simp: integrity_subjects_def pas_refined_def)
          apply (simp(no_asm))
          apply (rule spec_strengthen_postE)
           apply (rule spec_valid_conj_liftE1, rule valid_validE_R, rule rec_del_invs)
@@ -764,21 +766,22 @@ proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
         apply (wp set_cap_integrity_autarch set_cap_pas_refined_not_transferable replace_cap_invs
                   final_cap_same_objrefs set_cap_cte_cap_wp_to
                   set_cap_cte_wp_at hoare_vcg_const_Ball_lift hoare_weak_lift_imp
-                       | rule finalise_cap_not_reply_master
-                       | simp add: in_monad)+
+               | rule finalise_cap_not_reply_master
+               | simp add: in_monad)+
        apply (rule hoare_strengthen_post)
-        apply (rule_tac Q="\<lambda>fin s. einvs s \<and> simple_sched_action s \<and> replaceable s slot (fst fin) rv
-                                 \<and> cte_wp_at ((=) rv) slot s \<and> s \<turnstile> (fst fin)
-                                 \<and> ex_cte_cap_wp_to (appropriate_cte_cap rv) slot s
-                                 \<and> emptyable slot s
-                                 \<and> (\<forall>t\<in>obj_refs_ac (fst fin). halted_if_tcb t s)
-                                 \<and> pas_refined aag s \<and> (trp \<longrightarrow> integrity aag X st s)
-                                 \<and> pas_cap_cur_auth aag (fst fin)"
-                   in hoare_vcg_conj_lift)
+        apply (rule_tac Q="\<lambda>fin s. einvs s \<and> simple_sched_action s
+                                   \<and> replaceable s slot (fst fin) rv
+                                   \<and> cte_wp_at ((=) rv) slot s \<and> s \<turnstile> (fst fin)
+                                   \<and> ex_cte_cap_wp_to (appropriate_cte_cap rv) slot s
+                                   \<and> emptyable slot s
+                                   \<and> (\<forall>t\<in>obj_refs_ac (fst fin). halted_if_tcb t s)
+                                   \<and> pas_refined aag s \<and> (trp \<longrightarrow> integrity aag X st s)
+                                   \<and> pas_cap_cur_auth aag (fst fin)"
+                     in hoare_vcg_conj_lift)
          apply (wp finalise_cap_invs[where slot=slot]
                    finalise_cap_replaceable[where sl=slot]
                    finalise_cap_makes_halted[where slot=slot]
-                   finalise_cap_auth' hoare_weak_lift_imp)[1]
+                   finalise_cap_auth' hoare_weak_lift_imp)
         apply (rule finalise_cap_cases[where slot=slot])
        apply (clarsimp simp: cte_wp_at_caps_of_state)
        apply (erule disjE)
@@ -792,10 +795,10 @@ proof (induct arbitrary: st rule: rec_del.induct, simp_all only: rec_del_fails)
        apply (erule_tac s = "{r}" in subst)
        subgoal by (fastforce simp: replaceable_zombie_not_transferable)
       apply (simp add: is_final_cap_def)
-      apply (wp get_cap_auth_wp [where aag = aag])+
+      apply (wp get_cap_auth_wp[where aag=aag])+
     apply (clarsimp simp: pas_refined_wellformed cte_wp_at_caps_of_state conj_comms)
     apply (frule (1) caps_of_state_valid)
-    apply (frule if_unsafe_then_capD [OF caps_of_state_cteD], clarsimp+)
+    apply (frule if_unsafe_then_capD[OF caps_of_state_cteD], clarsimp+)
     apply auto
     done
 next
@@ -827,7 +830,7 @@ next
        apply (simp add: cap_auth_conferred_def aag_cap_auth_def)
       apply (drule(1) pas_refined_mem)
       apply (simp add: cap_auth_conferred_def is_cap_simps)
-     apply (wp | simp)+
+     apply wpsimp
     apply (clarsimp simp add: zombie_is_cap_toE)
     apply (clarsimp simp: cte_wp_at_caps_of_state zombie_ptr_emptyable)
     done
@@ -856,7 +859,7 @@ lemma rec_del_CTEDelete_transferable:
   apply (wp hoare_K_bind | wpc)+
         apply (simp only: validE_E_def, wp)
        apply (match premises in \<open>_ = (_, cleanup::cap)\<close> for cleanup
-                \<Rightarrow> \<open>rule hoare_gen_asmE[where P="cleanup=NullCap"]\<close>)
+              \<Rightarrow> \<open>rule hoare_gen_asmE[where P="cleanup=NullCap"]\<close>)
        apply (simp, wp empty_slot)
       apply (rule hoare_FalseE)
      apply (wp without_preemption_wp)

@@ -6670,140 +6670,6 @@ lemma zombie_alignment_oddity:
     apply clarsimp+
   done
 
-text \<open>
-  In an unexposed call, @{const reduceZombie} asserts that the zombie is not cyclic. In the
-  following, we show that the assertion holds.
-
-  An unexposed call to @{const cteDelete} only comes from an exposed @{const reduceZombie}, where
-  @{const reduceZombie} calls @{const cteDelete} on the last slot covered by some zombie. The
-  following predicate asserts the existence of that zombie in the abstract spec. The zombie can be
-  moved by the unexposed loop (via @{const cap_swap_for_delete}), but it stays in the cspace
-  unchanged.\<close>
-definition zombie_end_slot :: "cslot_ptr \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
-  "zombie_end_slot slot s \<equiv>
-     \<exists>sl. cte_wp_at (\<lambda>cap. \<exists>p zb n. cap = cap.Zombie p zb (Suc n)
-                                    \<and> slot = (p, nat_to_cref (zombie_cte_bits zb) n)) sl s"
-
-lemma zombie_end_slotI:
-  "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s
-   \<Longrightarrow> zombie_end_slot (p, nat_to_cref (zombie_cte_bits zb) n) s"
-  unfolding zombie_end_slot_def
-  by (fastforce elim: cte_wp_at_weakenE)
-
-text \<open>
-  In an unexposed call to @{const cteDelete}, where we perform finalisation of the
-  @{text zombie_end_slot} of a zombie Z1, if the finalisation leaves a cyclic zombie Z2, then Z2 is
-  already removable.
-
-  The reasoning: Zombies are final, so if the cap Z2 in @{text slot} refers to the same object as
-  Z1, then Z1 and Z2 must be the same cap, in the same slot. But @{text slot} is both the end slot
-  of Z1 and the first slot of Z2. So the first and last slots of the zombie coincide: it covers
-  exactly one slot, and is therefore removable.\<close>
-lemma unexposed_cyclic_zombie_removeable:
-  "\<lbrace>\<lambda>s::'z::state_ext state.
-      invs s
-      \<and> zombie_end_slot slot s
-      \<and> cte_wp_at ((=) cap) slot s
-      \<and> (fin \<longrightarrow> is_final_cap' cap s)\<rbrace>
-   finalise_cap cap fin
-   \<lbrace>\<lambda>rv s. first_cslot_of (fst rv) = slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
-proof (rule hoare_name_pre_state, elim conjE)
-  fix s :: "'z state"
-  assume invs: "invs s"
-  assume cap: "cte_wp_at ((=) cap) slot s"
-  assume fin: "fin \<longrightarrow> is_final_cap' cap s"
-  assume z_end: "zombie_end_slot slot s"
-  from z_end obtain sl p zb n
-    where slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)"
-      and z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
-    unfolding zombie_end_slot_def
-    by (fastforce simp: cte_wp_at_caps_of_state)
-  let ?z = "cap.Zombie p zb (Suc n)"
-  \<comment> \<open>Zombies are final, so if the cap in the slot refers to the same object, it is the zombie\<close>
-  have same: "cap = ?z" if "p \<in> obj_refs cap"
-  proof -
-    have "sl = slot"
-    proof (rule ccontr)
-      assume "sl \<noteq> slot"
-      with z cap have "cte_wp_at (Not \<circ> is_zombie) sl s"
-        by (rule zombies_finalD3[THEN conjunct1]) (use invs that in auto)
-      with z show False
-        by (clarsimp simp: cte_wp_at_caps_of_state is_cap_simps)
-    qed
-    with z cap show ?thesis
-      by (clarsimp simp: cte_wp_at_caps_of_state)
-  qed
-  \<comment> \<open>If it is the zombie, and it is in its own first slot, that is its only slot\<close>
-  have removeable: "cap_removeable cap slot" if "is_zombie cap" "first_cslot_of cap = slot"
-  proof -
-    from that slot have "p \<in> obj_refs cap"
-      by (auto simp: is_cap_simps)
-    then have "cap = ?z"
-      by (rule same)
-    moreover
-    from z invs have "s \<turnstile> ?z"
-      by (auto dest: cte_wp_valid_cap)
-    ultimately
-    show ?thesis
-      using that(2) slot
-      by (auto dest: nat_to_cref_replicate_Zombie[OF sym])
-  qed
-  show "\<lbrace>(=) s\<rbrace>
-        finalise_cap cap fin
-        \<lbrace>\<lambda>rv s. first_cslot_of (fst rv) = slot \<longrightarrow> cap_removeable (fst rv) slot\<rbrace>"
-  proof (cases "is_zombie cap")
-    case True
-    \<comment> \<open>finalising a Zombie returns it\<close>
-    then obtain r b m where "cap = cap.Zombie r b m"
-      by (auto simp: is_cap_simps)
-    with removeable show ?thesis
-      by (wpsimp simp: is_cap_simps)
-  next
-    case False
-    with same have "p \<notin> obj_refs cap"
-      by (auto simp: is_cap_simps)
-    with cap fin show ?thesis
-      apply -
-      apply (rule hoare_strengthen_post, rule hoare_weaken_pre)
-        apply (rule finalise_cap_cases[where slot=slot])
-       apply simp
-      (* takes a few seconds *)
-      by (auto simp: slot is_cap_simps gen_obj_refs_def)
-  qed
-qed
-
-lemma finalise_cap_zombie_end_slot:
-  "\<lbrace>zombie_end_slot sl\<rbrace> finalise_cap cap fin \<lbrace>\<lambda>_. zombie_end_slot sl\<rbrace>"
-  unfolding zombie_end_slot_def
-  apply (rule hoare_vcg_ex_lift)
-  apply (rule hoare_pre, rule hoare_strengthen_post, rule finalise_cap_zombie_cap)
-   apply (erule cte_wp_at_weakenE, erule conjunct2)
-  apply (clarsimp simp: is_cap_simps elim!: cte_wp_at_weakenE)
-  done
-
-lemma finalise_cap_zombie:
-  "\<lbrace>\<lambda>_. is_zombie cap\<rbrace> finalise_cap cap fin \<lbrace>\<lambda>rv _. fst rv = cap\<rbrace>"
-  by (cases "is_zombie cap"; simp) (clarsimp simp: is_cap_simps, wpsimp)
-
-lemma set_cap_zombie_end_slot:
-  "\<lbrace>zombie_end_slot sl and cte_wp_at (\<lambda>c. is_zombie c \<longrightarrow> c = cap) slot\<rbrace>
-   set_cap cap slot
-   \<lbrace>\<lambda>_. zombie_end_slot sl\<rbrace>"
-  unfolding zombie_end_slot_def
-  apply (wpsimp wp: hoare_vcg_ex_lift set_cap_cte_wp_at')
-  apply (clarsimp simp: cte_wp_at_caps_of_state)
-  apply (rename_tac s cn cn_idx cap' p zb n)
-  apply (rule_tac x=cn in exI, rule_tac x=cn_idx in exI)
-  apply (auto simp: is_cap_simps)
-  done
-
-lemma rec_del_ReduceZombie_zombie_end_slot:
-  "\<lbrace>\<lambda>s. \<not>exposed \<longrightarrow> zombie_end_slot sl s\<rbrace>
-   rec_del (ReduceZombieCall cap slot exposed)
-   \<lbrace>\<lambda>_ s. \<not>exposed \<longrightarrow> zombie_end_slot sl s\<rbrace>"
-  unfolding zombie_end_slot_def split_paired_Ex
-  by (rule reduce_zombie_cap_somewhere)
-
 primrec rec_del_concrete :: "rec_del_call \<Rightarrow> unit kernel_p set" where
     "rec_del_concrete (CTEDeleteCall ptr ex) = {cteDelete (cte_map ptr) ex}"
   | "rec_del_concrete (ReduceZombieCall cap slot ex) =
@@ -7135,8 +7001,7 @@ next
            apply (clarsimp simp: cte_wp_at_ctes_of)
            apply (frule cte_wp_valid_cap[unfolded cte_wp_at_eq_simp], clarsimp)
            apply (drule cte_wp_at_norm[where p="?target"], clarsimp)
-           apply (drule(1) pspace_relation_cte_wp_at
-                               [OF state_relation_pspace_relation],
+           apply (drule(1) pspace_relation_cte_wp_at[OF state_relation_pspace_relation],
                   clarsimp+)
            apply (clarsimp simp: cte_wp_at_ctes_of)
           apply (erule disjE)
@@ -7145,8 +7010,7 @@ next
           apply (elim exE conjE)
           apply (case_tac new_cap; simp_all)
           apply (clarsimp simp add: is_zombie_def)
-          apply (simp add: assertE_def
-                        split del: if_split)
+          apply (simp add: assertE_def split del: if_split)
           apply (rule corres_req[rotated], subst if_P, assumption)
            apply (simp add: returnOk_def)
           apply (clarsimp simp: zombie_alignment_oddity cte_map_replicate)

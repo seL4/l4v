@@ -541,9 +541,10 @@ context Arch begin arch_global_naming
 lemma post_cap_delete_pre_is_final_cap'[Arch_assms]:
   "\<lbrakk> invs s; caps_of_state s slot = Some cap; is_final_cap' cap s; cap_cleanup_opt cap \<noteq> NullCap \<rbrakk>
    \<Longrightarrow> post_cap_delete_pre (cap_cleanup_opt cap) ((caps_of_state s)(slot \<mapsto> NullCap))"
-  apply (clarsimp simp: cap_cleanup_opt_def cte_wp_at_def post_cap_delete_pre_def arch_cap_cleanup_opt_def
-                      split: cap.split_asm if_split_asm
-                      elim!: ranE dest!: caps_of_state_cteD)
+  apply (clarsimp simp: cap_cleanup_opt_def cte_wp_at_def post_cap_delete_pre_def
+                        arch_cap_cleanup_opt_def
+                 split: cap.split_asm if_split_asm
+                 elim!: ranE dest!: caps_of_state_cteD)
    (* IRQHandlerCap case *)
    apply (drule(2) final_cap_duplicate_irq)
      apply simp+
