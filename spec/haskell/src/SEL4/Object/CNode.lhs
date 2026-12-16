@@ -378,7 +378,7 @@ The "cteDelete" function deletes the capability in a given slot. If it is the la
 
 The run time of "cteDelete" is unbounded under certain circumstances, so the operation must include preemption points. Specifically, deleting the last capability to a CNode or TCB may recursively call "cteDelete". Keeping the kernel's state consistent during such operations is a complex task.
 
-In most cases, deleting a capability simply involves taking a finalisation action relevant to the capability, and then emptying the slot. The finalisation action is implemented in "finaliseCap", in \autoref{sec:object.objecttype.finalise}. However, if the capability refers to an object that contains slots, i.e. a CNode or TCB, "finaliseCap" will return a Zombie which tracks the slots that still need to be deleted. Deleting these slots is a recursive problem which must be handled carefully.
+In most cases, deleting a capability simply involves taking a finalisation action relevant to the capability, and then emptying the slot. The finalisation action is implemented in "finaliseCap", in \autoref{sec:object.objecttype.finalise}. However, if the capability is final, and it refers to an object that contains slots, i.e. a CNode or TCB, "finaliseCap" will return a Zombie which tracks the slots that still need to be deleted. Deleting these slots is a recursive problem which must be handled carefully.
 
 There are two recursive paths: a tail-recursive call from "cteDelete" to itself, and a mutual recursion between "cteDelete" and "reduceZombie". The tail recursive call acts as a loop which repeatedly tries to empty the target "slot", and only exits when the slot is empty.
 

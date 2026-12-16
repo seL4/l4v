@@ -257,21 +257,23 @@ crunch finaliseCap, preemptionPoint, capSwapForDelete
 lemma cteDelete_spec_empty_fail:
   notes spec_empty_fail_bindE'[rotated, wp_split]
   shows "spec_empty_fail (cteDelete slot exposed) s"
-unfolding cteDelete_def
+  unfolding cteDelete_def
 proof (induct rule: cteDelete_spec_empty_fail_induct)
   case (1 slot exposed s)
   show ?case
-  apply (subst cteDelete'_simps_ext)
-  apply (simp only: split_def Let_def K_bind_def fun_app_def)
-  apply (wp spec_empty_whenE' spec_empty_fail_If | wpc
-         | rule 1[unfolded Let_def K_bind_def split_def fun_app_def,
-                  simplified], (simp | intro conjI)+
-         | rule drop_spec_empty_fail | simp)+
-  done
+    apply (subst cteDelete'_simps_ext)
+    apply (simp only: split_def Let_def K_bind_def fun_app_def)
+    apply (wp spec_empty_whenE' spec_empty_fail_If
+           | wpc
+           | rule 1[unfolded Let_def K_bind_def split_def fun_app_def, simplified],
+             (simp | intro conjI)+
+           | rule drop_spec_empty_fail
+           | simp)+
+    done
 qed
 
 lemmas cteDelete_empty_fail[intro!, wp, simp] =
-       cteDelete_spec_empty_fail[THEN use_spec_empty_fail]
+  cteDelete_spec_empty_fail[THEN use_spec_empty_fail]
 
 lemma cteRevoke_spec_empty_fail:
   notes spec_empty_fail_bindE'[wp_split]

@@ -1514,7 +1514,7 @@ lemma no_orphans_finalise_prop_stuff:
 
 lemma cteDelete_no_orphans':
   "\<lbrace> \<lambda>s. no_orphans s \<and> invs' s \<and> sch_act_simple s \<and> (\<not> e \<longrightarrow> ex_cte_cap_to' slot s) \<rbrace>
-    cteDelete slot e
+   cteDelete slot e
    \<lbrace> \<lambda>rv s. no_orphans s \<rbrace>"
   unfolding cteDelete_def
   apply (rule validE_valid, rule hoare_pre, rule hoare_strengthen_postE, rule use_spec)

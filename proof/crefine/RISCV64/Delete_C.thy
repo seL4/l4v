@@ -324,19 +324,19 @@ lemma ccorres_cutMon_locateSlotCap_Zombie:
 
 lemma reduceZombie_ccorres1:
   assumes cte_del_cc:
-    "\<And>slot. \<lbrakk> capZombieNumber cap \<noteq> 0; expo;
-               (slot, s) \<in> fst (locateSlotCap cap
-                               (fromIntegral (capZombieNumber cap - 1)) s) \<rbrakk> \<Longrightarrow>
+    "\<And>slot.
+     \<lbrakk> capZombieNumber cap \<noteq> 0; expo;
+       (slot, s) \<in> fst (locateSlotCap cap (fromIntegral (capZombieNumber cap - 1)) s) \<rbrakk> \<Longrightarrow>
      ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s)
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool False}) []
-     (cutMon ((=) s) (cteDelete slot False)) (Call cteDelete_'proc)"
+       (\<lambda>s. invs' s \<and> sch_act_simple s \<and> ex_cte_cap_to' slot s)
+       ({s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool False}) []
+       (cutMon ((=) s) (cteDelete slot False)) (Call cteDelete_'proc)"
   shows
-  "isZombie cap \<Longrightarrow>
-   ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_' )
-     (invs' and sch_act_simple and cte_wp_at' (\<lambda>cte. cteCap cte = cap) slot)
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool expo}) []
-     (cutMon ((=) s) (reduceZombie cap slot expo)) (Call reduceZombie_'proc)"
+    "isZombie cap \<Longrightarrow>
+     ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
+       (invs' and sch_act_simple and cte_wp_at' (\<lambda>cte. cteCap cte = cap) slot)
+       ({s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool expo}) []
+       (cutMon ((=) s) (reduceZombie cap slot expo)) (Call reduceZombie_'proc)"
   apply (cinit' lift: slot_' exposed_')
    apply (simp add: from_bool_0 del: Collect_const)
    apply (rule_tac P="capZombieNumber cap < 2 ^ word_bits" in ccorres_gen_asm)
@@ -588,10 +588,10 @@ lemma induction_setup_helper:
   by auto
 
 schematic_goal cteDelete_ccorres_induction_helper:
-  "\<And>s slot' exposed'. ?P s slot' exposed'
-        \<Longrightarrow> ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
+  "\<And>s slot' exposed'. ?P s slot' exposed' \<Longrightarrow>
+   ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
      (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed' \<or> ex_cte_cap_to' slot' s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot'} \<inter> {s. exposed_' s = from_bool exposed'}) []
+     ({s. slot_' s = Ptr slot'} \<inter> {s. exposed_' s = from_bool exposed'}) []
      (cutMon ((=) s) (cteDelete slot' exposed')) (Call cteDelete_'proc)"
   unfolding cteDelete_def
   apply (rule ccorres_Call)
@@ -603,18 +603,18 @@ schematic_goal cteDelete_ccorres_induction_helper:
    apply (rule ccorres_rhs_assoc)+
    apply csymbr+
    apply (rule_tac P="\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed' \<or> ex_cte_cap_to' slot' s)"
-               in ccorres_inst[where P'=UNIV])
+                in ccorres_inst[where P'=UNIV])
    apply assumption
   apply simp
   done
 
 lemma cteDelete_ccorres1:
-  notes from_bool_neq_0 [simp del]
+  notes from_bool_neq_0[simp del]
   shows
-  "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-     (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed \<or> ex_cte_cap_to' slot s))
-     (UNIV \<inter> {s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool exposed}) []
-     (cutMon ((=) s) (cteDelete slot exposed)) (Call cteDelete_'proc)"
+    "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
+       (\<lambda>s. invs' s \<and> sch_act_simple s \<and> (exposed \<or> ex_cte_cap_to' slot s))
+       ({s. slot_' s = Ptr slot} \<inter> {s. exposed_' s = from_bool exposed}) []
+       (cutMon ((=) s) (cteDelete slot exposed)) (Call cteDelete_'proc)"
   apply (rule cteDelete_ccorres_induction_helper)
   apply (induct rule: cteDelete'.induct[where ?a0.0=slot and ?a1.0=exposed and ?a2.0=s])
   subgoal premises hyps for slot' expo s'
@@ -652,26 +652,26 @@ lemma cteDelete_ccorres1:
         apply (rule ccorres_drop_cutMon_bind)
         apply (rule ccorres_move_c_guard_cte)
         apply (rule_tac A="\<lambda>s. invs' s \<and> sch_act_simple s \<and> cte_wp_at' ((=) rv) slot' s
-                                \<and> (expo \<or> ex_cte_cap_to' slot' s)
-                                \<and> (final_matters' (cteCap rv)
-                                    \<longrightarrow> rv_isFinal = isFinal (cteCap rv) slot' (cteCaps_of s))"
+                               \<and> (expo \<or> ex_cte_cap_to' slot' s)
+                               \<and> (final_matters' (cteCap rv)
+                                  \<longrightarrow> rv_isFinal = isFinal (cteCap rv) slot' (cteCaps_of s))"
                     and A'=UNIV
-                 in ccorres_guard_imp2)
+                     in ccorres_guard_imp2)
          apply (ctac(no_vcg) add: finaliseCap_ccorres)
           apply (rename_tac rv_finalise fc_ret)
           apply (rule ccorres_add_return)
           apply (elim conjE)
           apply (rule_tac r'="\<lambda>rv rv'. rv' = from_bool (capRemovable (fst rv_finalise) slot')
-                                        \<and> (capRemovable (fst rv_finalise) slot'
-                                            \<longrightarrow> cleanup_info_wf' (snd rv_finalise))"
-                      and xf'=ret__unsigned_long_'
-                   in ccorres_split_nothrow_novcg)
-              apply (rule_tac P="\<lambda>s. capAligned (fst rv_finalise)
-                                      \<and> (isZombie (fst rv_finalise) \<or> fst rv_finalise = NullCap)
-                                      \<and> (capRemovable (fst rv_finalise) slot'
+                                       \<and> (capRemovable (fst rv_finalise) slot'
                                           \<longrightarrow> cleanup_info_wf' (snd rv_finalise))"
+                      and xf'=ret__unsigned_long_'
+                       in ccorres_split_nothrow_novcg)
+              apply (rule_tac P="\<lambda>s. capAligned (fst rv_finalise)
+                                     \<and> (isZombie (fst rv_finalise) \<or> fst rv_finalise = NullCap)
+                                     \<and> (capRemovable (fst rv_finalise) slot'
+                                        \<longrightarrow> cleanup_info_wf' (snd rv_finalise))"
                           and P'=UNIV
-                       in ccorres_from_vcg)
+                           in ccorres_from_vcg)
               apply (rule allI, rule conseqPre, vcg)
               apply (clarsimp simp: return_def)
               apply auto[1]
@@ -802,7 +802,7 @@ lemmas cteDelete_ccorres = ccorres_use_cutMon [OF cteDelete_ccorres1]
 
 lemma cteRevoke_ccorres1:
   "ccorres (cintr \<currency> dc) (liftxf errstate id (K ()) ret__unsigned_long_')
-     (invs' and sch_act_simple) (UNIV \<inter> {s. slot_' s = cte_Ptr slot}) []
+     (invs' and sch_act_simple) {s. slot_' s = cte_Ptr slot} []
      (cutMon ((=) s) (cteRevoke slot)) (Call cteRevoke_'proc)"
   apply (cinit' lift: slot_' simp: whileAnno_def)
    apply simp

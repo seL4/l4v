@@ -1736,9 +1736,9 @@ lemma valid_duplicates_finalise_prop_stuff:
 
 lemma cteDelete_valid_duplicates'':
   "\<lbrace>\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s
-    \<and> (\<not> exposed \<longrightarrow> ex_cte_cap_to' slot s) \<rbrace>
-  cteDelete slot exposed
-  \<lbrace>\<lambda>_ s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s \<rbrace>"
+        \<and> (\<not> exposed \<longrightarrow> ex_cte_cap_to' slot s)\<rbrace>
+   cteDelete slot exposed
+   \<lbrace>\<lambda>_ s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s\<rbrace>"
   unfolding cteDelete_def
   apply (rule validE_valid, rule hoare_pre, rule hoare_strengthen_postE, rule use_spec)
      apply (rule cteDelete'_invs[where p=slot and slot=slot
@@ -1750,8 +1750,8 @@ lemma cteDelete_valid_duplicates'':
 
 lemma cteDelete_valid_duplicates':
   "\<lbrace>invs' and (\<lambda>s. vs_valid_duplicates' (ksPSpace s)) and sch_act_simple and K ex\<rbrace>
-  cteDelete ptr ex
-  \<lbrace>\<lambda>rv s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
+   cteDelete ptr ex
+   \<lbrace>\<lambda>_ s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
   apply (rule hoare_gen_asm)
   apply (rule hoare_pre)
    apply (rule hoare_post_imp[OF _ cteDelete_valid_duplicates''])
@@ -1760,13 +1760,9 @@ lemma cteDelete_valid_duplicates':
   done
 
 lemma cteRevoke_valid_duplicates'[wp]:
-  "\<lbrace>\<lambda>s. invs' s
-        \<and> vs_valid_duplicates' (ksPSpace s)
-        \<and> sch_act_simple s \<rbrace>
-    cteRevoke cte
-  \<lbrace>\<lambda>_ s. invs' s
-       \<and> vs_valid_duplicates' (ksPSpace s)
-       \<and> sch_act_simple s \<rbrace>"
+  "\<lbrace>\<lambda>s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s\<rbrace>
+   cteRevoke cte
+   \<lbrace>\<lambda>_ s. invs' s \<and> vs_valid_duplicates' (ksPSpace s) \<and> sch_act_simple s\<rbrace>"
   apply (rule cteRevoke_preservation)
     apply (wp cteDelete_invs' cteDelete_valid_duplicates' cteDelete_sch_act_simple)
     apply simp+
@@ -1816,8 +1812,9 @@ crunch InterruptDecls_H.invokeIRQHandler
 
 lemma invokeCNode_valid_duplicates'[wp]:
   "\<lbrace>\<lambda>s. invs' s \<and> sch_act_simple s \<and> vs_valid_duplicates' (ksPSpace s)
-  \<and> valid_cnode_inv' cinv s\<rbrace> invokeCNode cinv
-  \<lbrace>\<lambda>_ s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
+        \<and> valid_cnode_inv' cinv s\<rbrace>
+   invokeCNode cinv
+   \<lbrace>\<lambda>_ s. vs_valid_duplicates' (ksPSpace s)\<rbrace>"
   apply (case_tac cinv)
         apply (clarsimp simp: invokeCNode_def | wp | intro conjI)+
        apply (rule valid_validE)

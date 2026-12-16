@@ -1,6 +1,7 @@
 (*
  * Copyright 2014, General Dynamics C4 Systems
- * Copyright 2026, Kry10 <https://kry10.com>
+ * Copyright 2026, Kry10
+ *
  * SPDX-License-Identifier: GPL-2.0-only
  *)
 
@@ -23,61 +24,58 @@ text \<open>
   \<^item> under the invariants, the two functions are equal (see @{text rec_del_rec_del_simplified}).
 
   The finalisation loop is the @{const CTEDeleteCall} case. @{const FinaliseSlotCall} is not used,
-  and is covered by the final @{const fail} case.
-\<close>
-function (sequential)
-  rec_del_simplified :: "rec_del_call \<Rightarrow> (unit,'z::state_ext) p_monad"
-where
-  "rec_del_simplified (CTEDeleteCall slot exposed) s =
-     (doE
-        cap \<leftarrow> without_preemption $ get_cap slot;
-        if cap = NullCap
-        then returnOk ()
-        else (doE
-          is_final \<leftarrow> without_preemption $ is_final_cap cap;
-          (remainder, cleanup_info) \<leftarrow> without_preemption $ finalise_cap cap is_final;
-          if cap_removeable remainder slot
-          then without_preemption $ empty_slot slot cleanup_info
-          else doE
-            without_preemption $ set_cap remainder slot;
-            rec_del_simplified (ReduceZombieCall remainder slot exposed);
-            preemption_point;
-            rec_del_simplified (CTEDeleteCall slot exposed)
-          odE
-        odE)
-      odE) s"
+  and is covered by the final @{const fail} case.\<close>
+function (sequential) rec_del_simplified :: "rec_del_call \<Rightarrow> (unit,'z::state_ext) p_monad" where
+    "rec_del_simplified (CTEDeleteCall slot exposed) s =
+       (doE
+          cap \<leftarrow> without_preemption $ get_cap slot;
+          if cap = NullCap
+          then returnOk ()
+          else (doE
+            is_final \<leftarrow> without_preemption $ is_final_cap cap;
+            (remainder, cleanup_info) \<leftarrow> without_preemption $ finalise_cap cap is_final;
+            if cap_removeable remainder slot
+            then without_preemption $ empty_slot slot cleanup_info
+            else doE
+              without_preemption $ set_cap remainder slot;
+              rec_del_simplified (ReduceZombieCall remainder slot exposed);
+              preemption_point;
+              rec_del_simplified (CTEDeleteCall slot exposed)
+            odE
+          odE)
+        odE) s"
 
-| "rec_del_simplified (ReduceZombieCall (Zombie ptr bits (Suc n)) slot False) s =
-     (doE
-        cn \<leftarrow> returnOk $ first_cslot_of (Zombie ptr bits (Suc n));
-        assertE (cn \<noteq> slot);
-        without_preemption $ cap_swap_for_delete cn slot
-      odE) s"
+  | "rec_del_simplified (ReduceZombieCall (Zombie ptr bits (Suc n)) slot False) s =
+       (doE
+          cn \<leftarrow> returnOk $ first_cslot_of (Zombie ptr bits (Suc n));
+          assertE (cn \<noteq> slot);
+          without_preemption $ cap_swap_for_delete cn slot
+        odE) s"
 
-| "rec_del_simplified (ReduceZombieCall (Zombie ptr bits (Suc n)) slot True) s =
-     (doE
-        end_slot \<leftarrow> returnOk (ptr, nat_to_cref (zombie_cte_bits bits) n);
-        rec_del_simplified (CTEDeleteCall end_slot False);
-        new_cap \<leftarrow> without_preemption $ get_cap slot;
-        if new_cap = Zombie ptr bits (Suc n)
-        then without_preemption $ set_cap (Zombie ptr bits n) slot
-        else assertE (new_cap = NullCap
-                      \<or> is_zombie new_cap
-                         \<and> first_cslot_of new_cap = slot
-                         \<and> first_cslot_of (Zombie ptr bits (Suc n)) \<noteq> slot)
-      odE) s"
+  | "rec_del_simplified (ReduceZombieCall (Zombie ptr bits (Suc n)) slot True) s =
+       (doE
+          end_slot \<leftarrow> returnOk (ptr, nat_to_cref (zombie_cte_bits bits) n);
+          rec_del_simplified (CTEDeleteCall end_slot False);
+          new_cap \<leftarrow> without_preemption $ get_cap slot;
+          if new_cap = Zombie ptr bits (Suc n)
+          then without_preemption $ set_cap (Zombie ptr bits n) slot
+          else assertE (new_cap = NullCap
+                        \<or> is_zombie new_cap
+                          \<and> first_cslot_of new_cap = slot
+                          \<and> first_cslot_of (Zombie ptr bits (Suc n)) \<noteq> slot)
+        odE) s"
 
-| "rec_del_simplified _ s = fail s"
+  | "rec_del_simplified _ s = fail s"
   by pat_completeness auto
 
 text \<open>
-  Termination follows by the same argument as for @{const rec_del} (see @{thm rec_del_termination}).
-\<close>
+  Termination follows by the same argument as for @{const rec_del}
+  (see @{thm rec_del_termination}).\<close>
 termination rec_del_simplified
-  apply (rule rec_del_simplified.termination
-                [where R="inv_image rec_del_recset
-                            (map_prod (case_rec_del_call FinaliseSlotCall FinaliseSlotCall
-                                                         ReduceZombieCall) id)"])
+  apply (rule rec_del_simplified.termination[
+                where R="inv_image rec_del_recset
+                           (map_prod (case_rec_del_call FinaliseSlotCall FinaliseSlotCall
+                                                        ReduceZombieCall) id)"])
      apply (rule wf_inv_image, rule rec_del_recset_wf)
     \<comment> \<open>CTEDeleteCall --> ReduceZombieCall\<close>
     apply (simp add: rec_del_recset_def wf_sum_def rdcall_finalise_ord_lift_def mlex_prod_def)
@@ -139,8 +137,8 @@ termination rec_del_simplified
   apply (simp add: rec_del_recset_def wf_sum_def rdcall_finalise_ord_lift_def mlex_prod_def)
   done
 
-lemmas rec_del_simplified_simps_ext =
-  rec_del_simplified.simps[THEN ext[where f="rec_del_simplified args" for args]]
+lemmas rec_del_simplified_simps_ext = rec_del_simplified.simps[
+                                        THEN ext[where f="rec_del_simplified args" for args]]
 
 text \<open>The top-level delete operation, with @{const rec_del_simplified}.\<close>
 definition cap_delete_simplified :: "cslot_ptr \<Rightarrow> (unit,'z::state_ext) p_monad" where
@@ -158,13 +156,15 @@ lemma empty_slot_NullCap:
 lemma bindE_results_mono:
   assumes "\<And>rv s'. (Inr rv, s') \<in> fst (f s) \<Longrightarrow> fst (g rv s') \<subseteq> fst (g' rv s')"
   shows "fst ((f >>=E g) s) \<subseteq> fst ((f >>=E g') s)"
-  using assms by (fastforce simp: in_bindE)
+  using assms
+  by (fastforce simp: in_bindE)
 
 lemma bindE_liftME_results_mono:
   assumes "fst (f s) \<subseteq> fst (liftME (\<lambda>_. ()) f' s)"
   assumes "\<And>s'. (Inr (), s') \<in> fst (f s) \<Longrightarrow> fst (g s') \<subseteq> fst (g' s')"
   shows "fst ((f >>=E (\<lambda>_. g)) s) \<subseteq> fst ((f' >>=E (\<lambda>_. g')) s)"
-  using assms by (fastforce simp: in_bindE liftME_def in_returnOk)
+  using assms
+  by (fastforce simp: in_bindE liftME_def in_returnOk)
 
 text \<open>
   Every result of @{const rec_del_simplified} is a result of @{const rec_del}, in any state.
@@ -185,8 +185,7 @@ text \<open>
   \<^item> The recursive call in the finalisation loop is a tail call, so @{const empty_slot} can instead
     be called where the loop exits. When the loop exits because the slot contains
     @{const cap.NullCap}, @{const empty_slot} does nothing, so it is only needed when the cap is
-    removeable.
-\<close>
+    removeable.\<close>
 theorem rec_del_simplified_refines:
   "fst (rec_del_simplified call s) \<subseteq> fst (liftME (\<lambda>_. ()) (rec_del call) s)"
 proof (induct rule: rec_del_simplified.induct)
@@ -257,13 +256,13 @@ subsection \<open>Size constraints on CNode and Zombie caps\<close>
 text \<open>
   The equivalence proof only needs an invariant that CNode and Zombie caps in the cspace have
   sensible sizes. This is a simple consequence of @{const valid_objs}, but is much easier to
-  propagate through the equivalence proof than the full invariants.
-\<close>
+  propagate through the equivalence proof than the full invariants.\<close>
 definition zombie_wf :: "cap \<Rightarrow> bool" where
-  "zombie_wf cap \<equiv> case cap of
-     cap.Zombie p zb n \<Rightarrow> zombie_cte_bits zb < word_bits \<and> n \<le> 2 ^ zombie_cte_bits zb
-   | cap.CNodeCap p bits guard \<Rightarrow> bits < word_bits
-   | _ \<Rightarrow> True"
+  "zombie_wf cap \<equiv>
+     case cap of
+         cap.Zombie p zb n \<Rightarrow> zombie_cte_bits zb < word_bits \<and> n \<le> 2 ^ zombie_cte_bits zb
+       | cap.CNodeCap p bits guard \<Rightarrow> bits < word_bits
+       | _ \<Rightarrow> True"
 
 definition zombies_wf :: "'z::state_ext state \<Rightarrow> bool" where
   "zombies_wf s \<equiv> \<forall>cap \<in> ran (caps_of_state s). zombie_wf cap"
@@ -358,7 +357,7 @@ lemma cap_delete_one_zombies_wf[wp]:
   done
 
 lemma suspend_zombies_wf[wp]:
-  "IpcCancel_A.suspend t \<lbrace>zombies_wf\<rbrace>"
+  "suspend t \<lbrace>zombies_wf\<rbrace>"
   unfolding zombies_wf_def
   apply (wp suspend_caps_of_state)
   apply (blast intro: zombie_wf_ran_upd[rule_format] zombie_wf_NullCap)
@@ -417,7 +416,7 @@ next
 qed
 
 lemma rec_del_zombies_wf':
-  "spec_validE s zombies_wf (rec_del call) (\<lambda>_. zombies_wf) (\<lambda>_. zombies_wf)"
+  "s \<turnstile> \<lbrace>zombies_wf\<rbrace> rec_del call \<lbrace>\<lambda>_. zombies_wf\<rbrace>, \<lbrace>\<lambda>_. zombies_wf\<rbrace>"
 proof (induct rule: rec_del.induct, simp_all only: rec_del_fails)
   case (1 slot exposed s)
   show ?case
@@ -474,8 +473,7 @@ text \<open>
 
   The @{term zombie_end_slot} predicate asserts that the slot is the last slot of some zombie cap.
   The zombie can be moved during the unexposed loop (by @{const cap_swap_for_delete}), but it stays
-  in the cspace unchanged.
-\<close>
+  in the cspace unchanged.\<close>
 definition zombie_end_slot :: "cslot_ptr \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
   "zombie_end_slot slot s \<equiv>
      \<exists>p zb n. slot = (p, nat_to_cref (zombie_cte_bits zb) n)
@@ -493,9 +491,9 @@ lemma zombie_end_slotE:
     "slot = (p, nat_to_cref (zombie_cte_bits zb) n)"
     "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
 proof -
-  from assms obtain p zb n where
-    slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)" and
-    "cap.Zombie p zb (Suc n) \<in> ran (caps_of_state s)"
+  from assms obtain p zb n
+    where slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)"
+      and "cap.Zombie p zb (Suc n) \<in> ran (caps_of_state s)"
     unfolding zombie_end_slot_def by blast
   then obtain sl where "caps_of_state s sl = Some (cap.Zombie p zb (Suc n))"
     unfolding ran_def by blast
@@ -532,8 +530,7 @@ text \<open>
   result of that call is some cyclic zombie Z2, then Z1 and Z2 must be the same zombie cap in the
   same slot. This is because zombies are final, and the slot is covered by both Z1 and Z2. Because
   the slot is both the end slot of Z1 and the first slot of Z2, the zombie count is one, and the
-  zombie is therefore removable.
-\<close>
+  zombie is therefore removable.\<close>
 lemma unexposed_cyclic_zombie_removeable:
   assumes wf: "zombies_wf s"
   assumes end_slot: "zombie_end_slot slot s"
@@ -542,14 +539,14 @@ lemma unexposed_cyclic_zombie_removeable:
   assumes cyclic: "cap_cyclic_zombie (fst rv) slot"
   shows "cap_removeable (fst rv) slot"
 proof -
-  from end_slot obtain p zb n sl where
-    slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)" and
-    z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
+  from end_slot obtain p zb n sl
+    where slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)"
+      and z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
     by (rule zombie_end_slotE)
   let ?z = "cap.Zombie p zb (Suc n)"
-  from cyclic obtain zb' m where
-    rv: "fst rv = cap.Zombie p zb' m" and
-    slot': "slot = (p, replicate (zombie_cte_bits zb') False)"
+  from cyclic obtain zb' m
+    where rv: "fst rv = cap.Zombie p zb' m"
+      and slot': "slot = (p, replicate (zombie_cte_bits zb') False)"
     using slot by auto
   have fin': "is_final_cap' cap s'" and refs: "gen_obj_refs (fst rv) = gen_obj_refs cap"
     using use_valid[OF fin finalise_cap_cases[where slot=slot]] cap rv
@@ -626,9 +623,9 @@ lemma finalise_cap_set_cap_zombie_end_slot:
   assumes set: "((), s'') \<in> fst (set_cap (fst rv) slot s')"
   shows "zombie_end_slot slot s''"
 proof -
-  from end_slot obtain p zb n sl where
-    slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)" and
-    z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
+  from end_slot obtain p zb n sl
+    where slot: "slot = (p, nat_to_cref (zombie_cte_bits zb) n)"
+      and z: "cte_wp_at ((=) (cap.Zombie p zb (Suc n))) sl s"
     by (rule zombie_end_slotE)
   let ?z = "cap.Zombie p zb (Suc n)"
   have cap': "cte_wp_at ((=) cap) slot s'"
@@ -660,15 +657,14 @@ text \<open>
   The precondition for the equivalence. In addition to the size constraints on caps:
   \<^item> unexposed @{const CTEDeleteCall} and @{const FinaliseSlotCall} calls must be for the last
     slot of some Zombie in the cspace, which is how @{const rec_del} calls them, and
-  \<^item> exposed @{const ReduceZombieCall} calls must be for the cap in the slot, as usual.
-\<close>
+  \<^item> exposed @{const ReduceZombieCall} calls must be for the cap in the slot, as usual.\<close>
 primrec rec_del_simplified_pre :: "rec_del_call \<Rightarrow> 'z::state_ext state \<Rightarrow> bool" where
-  "rec_del_simplified_pre (CTEDeleteCall slot exposed) =
-     (\<lambda>s. zombies_wf s \<and> (\<not>exposed \<longrightarrow> zombie_end_slot slot s))"
-| "rec_del_simplified_pre (FinaliseSlotCall slot exposed) =
-     (\<lambda>s. zombies_wf s \<and> (\<not>exposed \<longrightarrow> zombie_end_slot slot s))"
-| "rec_del_simplified_pre (ReduceZombieCall cap slot exposed) =
-     (\<lambda>s. zombies_wf s \<and> (exposed \<longrightarrow> cte_wp_at ((=) cap) slot s))"
+    "rec_del_simplified_pre (CTEDeleteCall slot exposed) =
+       (\<lambda>s. zombies_wf s \<and> (\<not>exposed \<longrightarrow> zombie_end_slot slot s))"
+  | "rec_del_simplified_pre (FinaliseSlotCall slot exposed) =
+       (\<lambda>s. zombies_wf s \<and> (\<not>exposed \<longrightarrow> zombie_end_slot slot s))"
+  | "rec_del_simplified_pre (ReduceZombieCall cap slot exposed) =
+       (\<lambda>s. zombies_wf s \<and> (exposed \<longrightarrow> cte_wp_at ((=) cap) slot s))"
 
 lemma bindE_returnOk_unit:
   "(m >>=E (\<lambda>_. returnOk ())) = m"
@@ -707,20 +703,20 @@ text \<open>
   \<^item> The recursive call in the finalisation loop is a tail call, so @{const empty_slot} can
     instead be called where the loop exits. There are two exits. When the slot contains
     @{const cap.NullCap}, @{const empty_slot} does nothing, so it is only needed when the cap
-    is removeable.
-\<close>
+    is removeable.\<close>
 lemma rec_del_rec_del_simplified':
   "rec_del_simplified_pre call s \<Longrightarrow>
    case call of
-     CTEDeleteCall slot exposed \<Rightarrow>
-       liftME (\<lambda>_. ()) (rec_del call) s = rec_del_simplified call s
-   | FinaliseSlotCall slot exposed \<Rightarrow>
-       (doE (success, cleanup_info) \<leftarrow> rec_del call;
-            without_preemption $ when (exposed \<or> success) $ empty_slot slot cleanup_info
-        odE) s
-       = rec_del_simplified (CTEDeleteCall slot exposed) s
-   | ReduceZombieCall cap slot exposed \<Rightarrow>
-       liftME (\<lambda>_. ()) (rec_del call) s = rec_del_simplified call s"
+       CTEDeleteCall slot exposed \<Rightarrow>
+         liftME (\<lambda>_. ()) (rec_del call) s = rec_del_simplified call s
+     | FinaliseSlotCall slot exposed \<Rightarrow>
+         (doE (success, cleanup_info) \<leftarrow> rec_del call;
+              without_preemption $ when (exposed \<or> success) $ empty_slot slot cleanup_info
+          odE) s
+         = rec_del_simplified (CTEDeleteCall slot exposed) s
+     | ReduceZombieCall cap slot exposed \<Rightarrow>
+         liftME (\<lambda>_. ()) (rec_del call) s
+         = rec_del_simplified call s"
 proof (induct rule: rec_del.induct;
        (solves \<open>simp add: rec_del_simps_ext(3,5-) rec_del_simplified_simps_ext(2,4-) liftME_def
                           bindE_assoc\<close>)?)
@@ -778,10 +774,12 @@ next
     \<comment> \<open>The path to the recursive calls, in the form the induction hypotheses want it:\<close>
     have get_cap: "(Inr cap, s) \<in> fst ((without_preemption $ get_cap slot) s)"
       using cap by (simp add: in_get_cap_cte_wp_at)
-    have is_final: "(Inr (is_final_cap' cap s), s) \<in> fst ((without_preemption $ is_final_cap cap) s)"
+    have is_final:
+      "(Inr (is_final_cap' cap s), s) \<in> fst ((without_preemption $ is_final_cap cap) s)"
       by (simp add: is_final_cap_def in_monad)
     have finalise:
-      "(Inr (rem, cleanup), s') \<in> fst ((without_preemption $ finalise_cap cap (is_final_cap' cap s)) s)"
+      "(Inr (rem, cleanup), s')
+       \<in> fst ((without_preemption $ finalise_cap cap (is_final_cap' cap s)) s)"
       using fin by simp
     have set_cap: "(Inr (), s'') \<in> fst ((without_preemption $ set_cap rem slot) s')"
       using set by simp
@@ -899,8 +897,7 @@ qed
 text \<open>
   Under the precondition, @{const rec_del} is equivalent to @{const rec_del_simplified}.
   The precondition follows from the invariants for all exposed calls, and for unexposed calls
-  on the last slot of some zombie (see @{thm invs_zombies_wf} and @{thm zombie_end_slotI}).
-\<close>
+  on the last slot of some zombie (see @{thm invs_zombies_wf} and @{thm zombie_end_slotI}).\<close>
 theorem rec_del_rec_del_simplified:
   "rec_del_simplified_pre (CTEDeleteCall slot exposed) s
    \<Longrightarrow> liftME (\<lambda>_. ()) (rec_del (CTEDeleteCall slot exposed)) s
