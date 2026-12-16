@@ -273,7 +273,7 @@ lemma do_user_op_if_corres'[Arch_assms]:
   done
 
 lemma getActiveIRQ_nf:
-  "no_fail (\<lambda>_. True) (getActiveIRQ in_kernel)"
+  "no_fail (\<lambda>_. True) getActiveIRQ"
   apply (simp add: getActiveIRQ_def)
   apply (rule no_fail_pre)
    apply (rule no_fail_gets no_fail_modify
@@ -283,10 +283,10 @@ lemma getActiveIRQ_nf:
   done
 
 lemma dmo_getActiveIRQ_corres[Arch_assms]:
-  "corres (=) \<top> \<top> (do_machine_op (getActiveIRQ in_kernel)) (doMachineOp (getActiveIRQ in_kernel'))"
+  "corres (=) \<top> \<top> (do_machine_op getActiveIRQ) (doMachineOp getActiveIRQ)"
   apply (rule SubMonad_R.corres_machine_op)
   apply (rule corres_Id)
-    apply (simp add: getActiveIRQ_def non_kernel_IRQs_def)
+    apply (simp add: getActiveIRQ_def)
    apply simp
   apply (rule getActiveIRQ_nf)
   done
@@ -294,9 +294,9 @@ lemma dmo_getActiveIRQ_corres[Arch_assms]:
 lemma dmo'_getActiveIRQ_wp[Arch_assms]:
   "\<lbrace>\<lambda>s. P (irq_at (irq_state (ksMachineState s) + 1) (irq_masks (ksMachineState s)))
           (s\<lparr>ksMachineState := (ksMachineState s\<lparr>irq_state := irq_state (ksMachineState s) + 1\<rparr>)\<rparr>)\<rbrace>
-   doMachineOp (getActiveIRQ in_kernel)
+   doMachineOp getActiveIRQ
    \<lbrace>P\<rbrace>"
-  apply(simp add: doMachineOp_def getActiveIRQ_def non_kernel_IRQs_def)
+  apply(simp add: doMachineOp_def getActiveIRQ_def)
   apply(wp modify_wp | wpc)+
   apply clarsimp
   apply(erule use_valid)
@@ -353,11 +353,6 @@ lemma handleEvent_corres_arch_extras[Arch_assms]:
                  and arch_extras)
           (handle_event event) (handleEvent event)"
   by (fastforce intro: corres_guard2_imp[OF handleEvent_corres])
-
-lemma getActiveIRQ_corres_True_False:
-  "corres_underlying Id False True (=) \<top> \<top> (getActiveIRQ True) (getActiveIRQ False)"
-  unfolding getActiveIRQ_def
-  by (corres simp: non_kernel_IRQs_def)
 
 lemma handle_event_valid_domain_time_IRQ:
   "\<lbrace>\<lambda>s. 0 < domain_time s \<rbrace>

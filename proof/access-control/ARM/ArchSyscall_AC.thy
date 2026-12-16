@@ -98,12 +98,8 @@ lemma set_thread_state_restart_to_running_respects[Arch_assms]:
 
 lemma getActiveIRQ_inv[Arch_assms]:
   "\<forall>f s. P s \<longrightarrow> P (irq_state_update f s) \<Longrightarrow>
-   \<lbrace>P\<rbrace> getActiveIRQ irq \<lbrace>\<lambda>rv. P\<rbrace>"
+   \<lbrace>P\<rbrace> getActiveIRQ \<lbrace>\<lambda>rv. P\<rbrace>"
   by (wpsimp simp: irq_state_independent_def)
-
-lemma getActiveIRQ_rv_None[Arch_assms]:
-  "\<lbrace>\<top>\<rbrace> getActiveIRQ True \<lbrace>\<lambda>rv ms. (rv \<noteq> None \<longrightarrow> the rv \<notin> non_kernel_IRQs)\<rbrace>"
-  by (wpsimp simp: getActiveIRQ_def)
 
 lemma arch_activate_idle_thread_respects[Arch_assms, wp]:
   "arch_activate_idle_thread t \<lbrace>integrity aag X st\<rbrace>"

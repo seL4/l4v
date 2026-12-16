@@ -2336,7 +2336,7 @@ lemmas irq_type_never_invalid = irq_type_never_invalid_left irq_type_never_inval
 
 lemma checkInterrupt_ccorres:
   "ccorres dc xfdc invs' UNIV []
-           (liftE (maybeHandleInterrupt inKernel)) (Call checkInterrupt_'proc)"
+           (liftE maybeHandleInterrupt) (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
   apply (rule ccorres_guard_imp)
@@ -2378,15 +2378,6 @@ lemma ct_active_not_idle'_strengthen:
 lemma invs'_irq_strg:
   "invs' s \<and> (\<forall>y. rv = Some y \<longrightarrow> P y s) \<Longrightarrow> \<forall>y. rv = Some y \<longrightarrow> invs' s \<and> P y s"
   by simp
-
-lemma dmo'_getActiveIRQ_non_kernel[wp]:
-  "\<lbrace>\<top>\<rbrace> doMachineOp (getActiveIRQ True)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> P irq s\<rbrace>"
-  unfolding doMachineOp_def
-  apply wpsimp
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
-  done
 
 lemma handleSyscall_ccorres:
   "ccorres dc xfdc

@@ -353,7 +353,7 @@ lemma arch_globals_equiv_globals_equiv_scheduler[Arch_assms, elim]:
   by (auto simp: arch_globals_equiv_scheduler_def)
 
 lemma getActiveIRQ_ret_no_dmo[Arch_assms, wp]:
-  "\<lbrace>\<top>\<rbrace> getActiveIRQ in_kernel \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
+  "\<lbrace>\<top>\<rbrace> getActiveIRQ \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply (rule hoare_pre)
    apply (insert irq_oracle_max_irq)
@@ -364,7 +364,7 @@ lemma getActiveIRQ_ret_no_dmo[Arch_assms, wp]:
 (*FIXME: Move to scheduler_if*)
 lemma dmo_getActive_IRQ_reads_respect_scheduler[Arch_assms]:
   "reads_respects_scheduler aag l (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                            (do_machine_op (getActiveIRQ in_kernel))"
+                            (do_machine_op getActiveIRQ)"
   apply (simp add: getActiveIRQ_def)
   apply (simp add: dmo_distr dmo_if_distr dmo_gets_distr dmo_modify_distr cong: if_cong)
   apply wp
@@ -415,10 +415,6 @@ lemma integrity_asids_update_reference_state[Arch_assms]:
    \<Longrightarrow> integrity_asids aag {pasSubject aag} x asid s (s\<lparr>kheap := (kheap s)(t \<mapsto> v)\<rparr>)"
   by (clarsimp simp: integrity_asids_def)
 
-lemma getActiveIRQ_no_non_kernel_IRQs[Arch_assms]:
-  "getActiveIRQ True = getActiveIRQ False"
-  by (clarsimp simp: getActiveIRQ_def non_kernel_IRQs_def)
-
 lemma valid_cur_hyp_triv[Arch_assms]:
   "valid_cur_hyp s"
   by (simp add: valid_cur_hyp_def)
@@ -427,27 +423,6 @@ lemma arch_tcb_get_registers_equality[Arch_assms]:
   "arch_tcb_get_registers (tcb_arch tcb) = arch_tcb_get_registers (tcb_arch tcb')
    \<Longrightarrow> tcb_arch tcb = tcb_arch tcb'"
   by (auto simp: arch_tcb_get_registers_def intro: arch_tcb.equality user_context.expand)
-
-lemma getActiveIRQ_ev2[Arch_assms]:
-  "equiv_valid_2 (scheduler_equiv aag)
-                 (scheduler_affects_equiv aag l) (scheduler_affects_equiv aag l)
-                 (\<lambda>irq irq'. irq = irq' \<or> irq = None \<and> irq' \<in> Some ` non_kernel_IRQs)
-                 (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                 (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-   (do_machine_op (getActiveIRQ True)) (do_machine_op (getActiveIRQ False))"
-  apply (simp add: getActiveIRQ_no_non_kernel_IRQs)
-  apply (clarsimp simp: equiv_valid_def2 equiv_valid_2_def)
-  apply (erule use_valid, rule dmo_getActiveIRQ_wp)+
-  apply clarsimp
-  apply (clarsimp simp: scheduler_equiv_def irq_at_def Let_def)
-   apply (clarsimp simp: scheduler_equiv_def domain_fields_equiv_def globals_equiv_scheduler_def
-                         silc_dom_equiv_def equiv_for_def)
-  apply (clarsimp simp: scheduler_affects_equiv_def)
-  apply (intro conjI impI)
-    apply (clarsimp simp: states_equiv_for_def equiv_for_def equiv_asids_def)
-   apply (clarsimp simp: scheduler_globals_frame_equiv_def)
-  apply (clarsimp simp: arch_scheduler_affects_equiv_def)
-  done
 
 lemma arch_prepare_next_domain_reads_respects_g[Arch_assms]:
   "reads_respects_g aag l invs arch_prepare_next_domain"

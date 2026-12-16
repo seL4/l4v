@@ -36,7 +36,7 @@ lemma handleSpuriousIRQ_ccorres:
 
 lemma checkInterrupt_ccorres'[Arch_assms]:
   "ccorres dc xfdc invs' UNIV []
-           (maybeHandleInterrupt inKernel) (Call checkInterrupt_'proc)"
+           maybeHandleInterrupt (Call checkInterrupt_'proc)"
   unfolding maybeHandleInterrupt_def
   apply cinit'
   apply (rule ccorres_guard_imp)

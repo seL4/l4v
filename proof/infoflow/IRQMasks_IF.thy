@@ -87,10 +87,10 @@ locale IRQMasks_IF =
      arch_invoke_irq_control ivk
      \<lbrace>\<lambda>_ s. P (irq_masks_of_state s)\<rbrace>"
   assumes dmo_getActiveIRQ_irq_masks[wp]:
-    "do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
+    "do_machine_op getActiveIRQ \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
   assumes dmo_getActiveIRQ_return_axiom[wp]:
     "\<lbrace>\<top>\<rbrace>
-     do_machine_op (getActiveIRQ in_kernel)
+     do_machine_op getActiveIRQ
      \<lbrace>\<lambda>rv s :: det_state. (\<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ)\<rbrace>"
   assumes activate_thread_irq_masks[wp]:
     "activate_thread \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"

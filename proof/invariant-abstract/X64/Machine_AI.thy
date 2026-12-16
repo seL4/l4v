@@ -98,7 +98,7 @@ text \<open>Does not affect state\<close>
 definition "irq_state_independent P \<equiv> \<forall>f s. P s \<longrightarrow> P (irq_state_update f s)"
 
 lemma getActiveIRQ_inv[wp]:
-  "\<lbrakk>irq_state_independent P\<rbrakk> \<Longrightarrow> getActiveIRQ in_kernel \<lbrace>P\<rbrace>"
+  "\<lbrakk>irq_state_independent P\<rbrakk> \<Longrightarrow> getActiveIRQ \<lbrace>P\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply wp
   apply (simp add: irq_state_independent_def)
@@ -135,7 +135,7 @@ lemma no_fail_freeMemory[simp, wp]:
   done
 
 lemma no_fail_getActiveIRQ[wp]:
-  "no_fail \<top> (getActiveIRQ in_kernel)"
+  "no_fail \<top> getActiveIRQ"
   apply (simp add: getActiveIRQ_def)
   apply (rule no_fail_pre)
    apply wp
@@ -221,7 +221,7 @@ text \<open>Architecture-specific @{term no_irq} preservations\<close>
 lemma no_irq_loadWord: "no_irq (loadWord x)"
   by (wpsimp simp: no_irq_def wp: loadWord_inv)
 
-lemma no_irq_getActiveIRQ: "no_irq (getActiveIRQ in_kernel)"
+lemma no_irq_getActiveIRQ: "no_irq getActiveIRQ"
   by (wpsimp simp: no_irq_def irq_state_independent_def wp: getActiveIRQ_inv)
 
 lemma no_irq_storeWord: "no_irq (storeWord w p)"
@@ -370,25 +370,12 @@ text \<open>Misc WP rules\<close>
 
 lemma getActiveIRQ_le_maxIRQ':
   "\<lbrace>\<lambda>s. \<forall>irq > maxIRQ. irq_masks s irq\<rbrace>
-    getActiveIRQ in_kernel
+    getActiveIRQ
    \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply wpsimp
   apply (rule ccontr)
   apply (simp add: linorder_not_le)
-  done
-
-lemma getActiveIRQ_neq_non_kernel:
-  "\<lbrace>\<top>\<rbrace> getActiveIRQ True \<lbrace>\<lambda>rv s. rv \<notin> Some ` non_kernel_IRQs \<rbrace>"
-  by (wpsimp simp: getActiveIRQ_def)
-
-lemma dmo_getActiveIRQ_non_kernel[wp]:
-  "\<lbrace>\<top>\<rbrace> do_machine_op (getActiveIRQ True)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> P irq s\<rbrace>"
-  unfolding do_machine_op_def
-  apply wpsimp
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
   done
 
 lemma dmo_gets_inv[wp]:

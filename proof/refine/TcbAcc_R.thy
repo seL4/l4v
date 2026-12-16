@@ -68,11 +68,11 @@ locale TcbAcc_R =
      \<lbrakk>st_tcb_at' P t c; (a, c) \<in> state_relation\<rbrakk>
      \<Longrightarrow> st_tcb_at (\<lambda>st. \<exists>st'. thread_state_relation st st' \<and> P st') t a"
   assumes dmo_getirq_inv[wp]:
-    "\<And>P in_kernel. irq_state_independent_H P \<Longrightarrow> doMachineOp (getActiveIRQ in_kernel) \<lbrace>P\<rbrace>"
+    "\<And>P. irq_state_independent_H P \<Longrightarrow> doMachineOp getActiveIRQ \<lbrace>P\<rbrace>"
   assumes getActiveIRQ_masked:
-    "\<And>table in_kernel.
+    "\<And>table.
      \<lbrace>\<lambda>s. valid_irq_masks' table (irq_masks s)\<rbrace>
-     getActiveIRQ in_kernel
+     getActiveIRQ
      \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> table irq \<noteq> irqstate.IRQInactive\<rbrace>"
   assumes setObject_update_TCB_corres':
     "\<And>tcb tcb' new_tcb new_tcb' ptr r.
@@ -375,7 +375,7 @@ context TcbAcc_R begin
 
 lemma doMachineOp_getActiveIRQ_IRQ_active:
   "\<lbrace>valid_irq_states'\<rbrace>
-   doMachineOp (getActiveIRQ in_kernel)
+   doMachineOp getActiveIRQ
    \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> intStateIRQTable (ksInterruptState s) irq \<noteq> IRQInactive\<rbrace>"
   apply (rule hoare_lift_Pf3[where f="ksInterruptState"])
    prefer 2
@@ -388,7 +388,7 @@ lemma doMachineOp_getActiveIRQ_IRQ_active:
 
 lemma doMachineOp_getActiveIRQ_IRQ_active':
   "\<lbrace>valid_irq_states'\<rbrace>
-     doMachineOp (getActiveIRQ in_kernel)
+     doMachineOp getActiveIRQ
    \<lbrace>\<lambda>rv s. rv = Some irq \<longrightarrow> intStateIRQTable (ksInterruptState s) irq \<noteq> IRQInactive\<rbrace>"
   apply (rule hoare_post_imp)
    prefer 2

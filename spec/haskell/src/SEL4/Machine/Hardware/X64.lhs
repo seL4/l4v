@@ -154,8 +154,8 @@ Every table is one small page in size.
 >     cbptr <- ask
 >     liftIO $ Platform.loadWordCallback cbptr $ addrFromPPtr ptr
 
-> getActiveIRQ :: Bool -> MachineMonad (Maybe IRQ)
-> getActiveIRQ _ = do
+> getActiveIRQ :: MachineMonad (Maybe IRQ)
+> getActiveIRQ = do
 >     cbptr <- ask
 >     liftIO $ Platform.getActiveIRQ cbptr
 

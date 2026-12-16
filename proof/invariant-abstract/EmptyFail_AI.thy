@@ -370,11 +370,11 @@ locale EmptyFail_AI_call_kernel = EmptyFail_AI_schedule state_ext_t
   assumes activate_thread_empty_fail[wp]:
     "empty_fail (activate_thread :: (unit, 'state_ext) s_monad)"
   assumes getActiveIRQ_empty_fail[wp]:
-    "empty_fail (getActiveIRQ in_kernel)"
+    "empty_fail getActiveIRQ"
   assumes handle_event_empty_fail[wp]:
     "\<And>event. empty_fail (handle_event event :: (unit, 'state_ext) p_monad)"
   assumes handle_interrupt_empty_fail[wp]:
-    "\<And>in_kernel. empty_fail (maybe_handle_interrupt in_kernel :: (unit, 'state_ext) s_monad)"
+    "empty_fail (maybe_handle_interrupt :: (unit, 'state_ext) s_monad)"
 
 begin
 

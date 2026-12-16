@@ -682,19 +682,12 @@ locale Noninterference =
                         (arch_state s) (arch_state s') (machine_state s) (machine_state s')
      \<Longrightarrow> arch_globals_equiv_scheduler (kheap s) (kheap s') (arch_state s) (arch_state s')"
   assumes getActiveIRQ_ret_no_dmo[wp]:
-    "\<lbrace>\<top>\<rbrace> getActiveIRQ in_kernel \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
+    "\<lbrace>\<top>\<rbrace> getActiveIRQ \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
   assumes dmo_getActive_IRQ_reads_respect_scheduler:
     "reads_respects_scheduler aag l (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                             (do_machine_op (getActiveIRQ in_kernel))"
+                             (do_machine_op getActiveIRQ)"
   assumes handle_spurious_irq_reads_respects_scheduler[wp]:
     "reads_respects_scheduler aag l \<top> handle_spurious_irq"
-  assumes getActiveIRQ_ev2:
-    "equiv_valid_2 (scheduler_equiv aag)
-                   (scheduler_affects_equiv aag l) (scheduler_affects_equiv aag l)
-                   (\<lambda>irq irq'. irq = irq' \<or> irq = None \<and> irq' \<in> Some ` non_kernel_IRQs)
-                   (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                   (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-     (do_machine_op (getActiveIRQ True)) (do_machine_op (getActiveIRQ False))"
   assumes arch_prepare_next_domain_reads_respects_g:
     "reads_equiv_valid_g_inv (affects_equiv aag l) aag invs
      arch_prepare_next_domain"
@@ -3475,22 +3468,6 @@ lemma handle_preemption_agnostic_tc:
 
 context Noninterference begin
 
-lemma handle_non_kernel_IRQ_ev2:
-  "equiv_valid_2 I A A R P (domain_sep_inv False st and K (irq \<le> maxIRQ \<and> irq \<in> non_kernel_IRQs))
-                           LHS (handle_interrupt irq >>= RHS)"
-  unfolding handle_interrupt_def
-  apply (rule EquivValid.gen_asm_ev2_r)
-  apply (prop_tac "\<not>maxIRQ < irq")
-   apply (clarsimp simp: not_less)
-  apply (clarsimp simp: bind_assoc)
-  apply (rule_tac Q="\<lambda>irq _. irq = IRQInactive" in equiv_valid_2_bind_right)
-       apply (rule gen_asm_ev2_r)
-       apply (clarsimp simp: fail_ev2_r)
-      apply (wpsimp simp: get_irq_state_def)+
-   apply (fastforce simp: domain_sep_inv_def)
-  apply simp
-  done
-
 lemma preemption_interrupt_scheduler_invisible:
   assumes domains_distinct[wp]: "pas_domains_distinct (aag :: 'a subject_label PAS)"
   shows "equiv_valid_2 (scheduler_equiv aag) (scheduler_affects_equiv aag l)
@@ -3511,19 +3488,15 @@ lemma preemption_interrupt_scheduler_invisible:
        apply (rule equiv_valid_2_bind_right)
             apply (simp add: liftE_def bind_assoc)
             apply (simp only: option.case_eq_if)
-            apply (rule equiv_valid_2_bind_pre[OF _ getActiveIRQ_ev2])
-                apply (elim disjE)
+            apply (rule equiv_valid_2_bind_pre[where R'="(=)"])
                  apply (simp split del: if_split)
                  apply (rule equiv_valid_2_bind_pre[where R'="(=)" and Q="\<top>\<top>" and Q'="\<top>\<top>"])
                       apply (rule return_ev2)
                       apply simp
                      apply (rule equiv_valid_2)
                      apply (wp handle_interrupt_reads_respects_scheduler[where st=st and st'=st'] | simp)+
-                apply clarsimp
-                apply (rule equiv_valid_2_guard_imp)
-                  apply (rule handle_non_kernel_IRQ_ev2)
-                 apply simp
-                apply fastforce
+                apply (rule equiv_valid_2)
+                apply (rule dmo_getActive_IRQ_reads_respect_scheduler)
                apply (wp dmo_getActiveIRQ_return_axiom[simplified try_some_magic]
                       | simp add: imp_conjR arch_tcb_update_aux2
                       | elim conjE

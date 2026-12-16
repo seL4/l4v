@@ -41,7 +41,7 @@ faults, and system calls; the set of possible events is defined in
 > callKernel ev = do
 >     stateAssert fastpathKernelAssertions "Fast path assertions must hold"
 >     runExceptT $ handleEvent ev
->         `catchError` (\_ -> withoutPreemption $ maybeHandleInterrupt True)
+>         `catchError` (\_ -> withoutPreemption maybeHandleInterrupt)
 >     schedule
 >     activateThread
 >     stateAssert kernelExitAssertions "Kernel exit conditions must hold"

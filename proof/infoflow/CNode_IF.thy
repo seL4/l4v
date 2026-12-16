@@ -554,7 +554,7 @@ lemma preemption_point_def2:
    doE liftE update_work_units;
        rv \<leftarrow> liftE work_units_limit_reached;
        if rv then doE liftE reset_work_units;
-                      liftE (do_machine_op (getActiveIRQ True)) >>=E
+                      liftE (do_machine_op getActiveIRQ) >>=E
                       case_option (returnOk ()) (K (throwError $ ()))
                   odE
        else returnOk()
@@ -646,13 +646,13 @@ lemma reads_respects_f:
 locale CNode_IF_3 = CNode_IF_2 +
   fixes aag :: "'a subject_label PAS"
   assumes dmo_getActiveIRQ_reads_respects:
-    "reads_respects aag l (invs and only_timer_irq_inv irq st) (do_machine_op (getActiveIRQ in_kernel))"
+    "reads_respects aag l (invs and only_timer_irq_inv irq st) (do_machine_op getActiveIRQ)"
   assumes dmo_getActiveIRQ_globals_equiv:
-    "do_machine_op (getActiveIRQ in_kernel) \<lbrace>globals_equiv st\<rbrace>"
+    "do_machine_op getActiveIRQ \<lbrace>globals_equiv st\<rbrace>"
 begin
 
 lemma dmo_getActiveIRQ_reads_respects_g:
-  "reads_respects_g aag l (invs and only_timer_irq_inv irq st) (do_machine_op (getActiveIRQ in_kernel))"
+  "reads_respects_g aag l (invs and only_timer_irq_inv irq st) (do_machine_op getActiveIRQ)"
   apply (rule equiv_valid_guard_imp[OF reads_respects_g])
     apply (rule dmo_getActiveIRQ_reads_respects)
    apply (rule doesnt_touch_globalsI)

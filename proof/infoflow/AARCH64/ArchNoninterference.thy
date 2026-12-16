@@ -692,7 +692,7 @@ lemma arch_globals_equiv_globals_equiv_scheduler[Arch_assms, elim]:
   by (auto simp: arch_globals_equiv_scheduler_def)
 
 lemma getActiveIRQ_ret_no_dmo[Arch_assms, wp]:
-  "\<lbrace>\<top>\<rbrace> getActiveIRQ in_kernel \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
+  "\<lbrace>\<top>\<rbrace> getActiveIRQ \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply (rule hoare_pre)
    apply (insert irq_oracle_max_irq)
@@ -703,7 +703,7 @@ lemma getActiveIRQ_ret_no_dmo[Arch_assms, wp]:
 (*FIXME: Move to scheduler_if*)
 lemma dmo_getActive_IRQ_reads_respect_scheduler[Arch_assms]:
   "reads_respects_scheduler aag l (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                            (do_machine_op (getActiveIRQ in_kernel))"
+                            (do_machine_op getActiveIRQ)"
   apply (simp add: getActiveIRQ_def)
   apply (simp add: dmo_distr dmo_if_distr dmo_gets_distr dmo_modify_distr cong: if_cong)
   apply wp
@@ -728,44 +728,6 @@ lemma integrity_fpu_update_reference_state[Arch_assms]:
   "is_subject aag t
    \<Longrightarrow> integrity_fpu aag {pasSubject aag} x s (s\<lparr>kheap := (kheap s)(t \<mapsto> v)\<rparr>)"
   by (auto simp: integrity_fpu_def fpu_of_state_def)
-
-definition irq_at' :: "bool \<Rightarrow> nat \<Rightarrow> (irq \<Rightarrow> bool) \<Rightarrow> irq option" where
-  "irq_at' in_kernel pos masks \<equiv>
-   let i = irq_oracle pos in (if masks i \<or> in_kernel \<and> i \<in> non_kernel_IRQs then None else Some i)"
-
-lemma dmo_getActiveIRQ_wp':
-  "\<lbrace>\<lambda>s. P (irq_at' in_kernel (irq_state (machine_state s) + 1) (irq_masks (machine_state s)))
-          (s\<lparr>machine_state := (machine_state s\<lparr>irq_state := irq_state (machine_state s) + 1\<rparr>)\<rparr>)\<rbrace>
-   do_machine_op (getActiveIRQ in_kernel)
-   \<lbrace>P\<rbrace>"
-  apply (simp add: do_machine_op_def getActiveIRQ_def non_kernel_IRQs_def)
-  apply (wp modify_wp | wpc)+
-  apply clarsimp
-  apply (erule use_valid)
-   apply (wp modify_wp)
-  apply (auto simp: Let_def non_kernel_IRQs_def irq_at'_def split: if_splits)
-  done
-
-lemma getActiveIRQ_ev2[Arch_assms]:
-  "equiv_valid_2 (scheduler_equiv aag)
-                 (scheduler_affects_equiv aag l) (scheduler_affects_equiv aag l)
-                 (\<lambda>irq irq'. irq = irq' \<or> irq = None \<and> irq' \<in> Some ` non_kernel_IRQs)
-                 (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-                 (\<lambda>s. irq_masks_of_state st = irq_masks_of_state s)
-   (do_machine_op (getActiveIRQ True)) (do_machine_op (getActiveIRQ False))"
-  apply (clarsimp simp: equiv_valid_def2 equiv_valid_2_def)
-  apply (erule use_valid, rule dmo_getActiveIRQ_wp')+
-  apply (intro conjI)
-   apply (clarsimp simp: scheduler_equiv_def irq_at'_def Let_def)
-   apply clarsimp
-   apply (clarsimp simp: scheduler_equiv_def domain_fields_equiv_def globals_equiv_scheduler_def
-                         silc_dom_equiv_def equiv_for_def)
-  apply (clarsimp simp: scheduler_affects_equiv_def)
-  apply (intro conjI impI)
-    apply (clarsimp simp: states_equiv_for_def equiv_for_def equiv_asids_def equiv_hyp_def equiv_fpu_def cur_fpu_for_def)
-   apply (clarsimp simp: scheduler_globals_frame_equiv_def)
-  apply (clarsimp simp: arch_scheduler_affects_equiv_def)
-  done
 
 crunch arch_prepare_next_domain
   for work_units_completed[wp]: "\<lambda>s. P (work_units_completed s)"

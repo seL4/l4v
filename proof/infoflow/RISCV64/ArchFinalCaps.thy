@@ -314,10 +314,6 @@ lemma invoke_tcb_silc_inv[Arch_assms]:
                        authorised_tcb_inv_def emptyable_def
                  split: cap.splits option.splits)+
 
-lemma handle_reserved_irq_non_kernel_IRQs[Arch_assms]:
-  "\<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace> handle_reserved_irq irq \<lbrace>\<lambda>_. P\<rbrace>"
-  unfolding handle_reserved_irq_def by wpsimp
-
 lemmas [Arch_assms] =
   handle_arch_fault_reply_inv
   handle_spurious_irq_inv
@@ -349,13 +345,6 @@ lemma handle_hypervisor_fault_silc_inv[Arch_assms]:
   "\<lbrace>silc_inv aag st and invs and pas_refined aag and is_subject aag o cur_thread and K (is_subject aag t)\<rbrace>
    handle_hypervisor_fault t hvft
    \<lbrace>\<lambda>_. silc_inv aag st\<rbrace>"
-  by wpsimp
-
-(* trivial *)
-lemma handle_reserved_irq_in_kernel_inv[Arch_assms]:
-  "\<lbrace>P and K (irq \<notin> non_kernel_IRQs)\<rbrace>
-   handle_reserved_irq irq
-   \<lbrace>\<lambda>_. P :: det_state \<Rightarrow> bool\<rbrace>"
   by wpsimp
 
 lemmas FinalCaps_3_assms = Arch_assms (* extract accumulated assumptions *)

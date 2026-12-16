@@ -277,12 +277,12 @@ text \<open>
   It 'updates' the irq state to the reflect the passage of
   time since last the irq was gotten, then it gets the active
   IRQ (if there is one).\<close>
-definition getActiveIRQ :: "bool \<Rightarrow> (irq option) machine_monad" where
-  "getActiveIRQ in_kernel \<equiv> do
+definition getActiveIRQ :: "(irq option) machine_monad" where
+  "getActiveIRQ \<equiv> do
      is_masked \<leftarrow> gets $ irq_masks;
      modify (\<lambda>s. s \<lparr> irq_state := irq_state s + 1 \<rparr>);
      active_irq \<leftarrow> gets $ irq_oracle \<circ> irq_state;
-     if is_masked active_irq \<or> (in_kernel \<and> active_irq \<in> non_kernel_IRQs)
+     if is_masked active_irq
      then return None
      else return (Some active_irq)
    od"

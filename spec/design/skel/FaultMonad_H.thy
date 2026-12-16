@@ -92,7 +92,7 @@ where
      workUnits <- liftE $ getWorkUnits;
      whenE (workUnitsLimit <= workUnits) $ doE
        liftE $ setWorkUnits 0;
-       preempt <- liftE $ doMachineOp (getActiveIRQ True);
+       preempt <- liftE $ doMachineOp getActiveIRQ;
        case preempt of
            Some irq => throwError irq
            | None => returnOk ()

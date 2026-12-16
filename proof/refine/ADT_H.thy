@@ -1101,7 +1101,7 @@ definition
 
 definition checkActiveIRQ :: "(kernel_state, bool) nondet_monad" where
   "checkActiveIRQ \<equiv>
-   do irq \<leftarrow> doMachineOp (getActiveIRQ False);
+   do irq \<leftarrow> doMachineOp getActiveIRQ;
       return (irq \<noteq> None)
    od"
 

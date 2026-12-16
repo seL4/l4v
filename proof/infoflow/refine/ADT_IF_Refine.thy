@@ -32,10 +32,8 @@ lemma handle_event_preempted_scheduler_act_sane:
   "\<lbrace>invs and valid_sched and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_active s) and schact_is_rct\<rbrace>
    handle_event e
    \<lbrace>\<lambda>rv s::det_state. rv \<noteq> Inr () \<longrightarrow> scheduler_act_sane s\<rbrace>"
-  apply (rule hoare_strengthen_post)
-   apply (rule handle_event_scheduler_act_sane_ct_not_queued[unfolded validE_E_def validE_def])
-  apply (clarsimp split: sum.splits)
-  done
+  by (rule hoare_strengthen_post, rule handle_event_preempted_sched)
+     clarsimp
 
 definition kernelExit_if where
   "kernelExit_if tc \<equiv> do
@@ -79,7 +77,7 @@ definition prod_lift where
 
 definition handlePreemption_if :: "user_context \<Rightarrow> user_context kernel" where
   "handlePreemption_if tc \<equiv> do
-     maybeHandleInterrupt True;
+     maybeHandleInterrupt;
      stateAssert
        (\<lambda>s. ksDomainTime s = 0 \<longrightarrow> ksSchedulerAction s = ChooseNewThread) [];
      return tc
@@ -107,7 +105,7 @@ definition schedule'_H_if where
 
 definition checkActiveIRQ_if :: "user_context \<Rightarrow> (irq option \<times> user_context) kernel" where
   "checkActiveIRQ_if tc \<equiv> do
-     irq \<leftarrow> doMachineOp (getActiveIRQ False);
+     irq \<leftarrow> doMachineOp getActiveIRQ;
      return (irq, tc)
    od"
 
@@ -140,11 +138,6 @@ lemma kernel_entry_if_no_preempt:
 lemma kernelExit_inv[wp]:
   "kernelExit_if tc \<lbrace>P\<rbrace>"
   by (wpsimp simp: kernelExit_if_def)
-
-lemma corres_ex_abs_lift:
-  "\<lbrakk> corres r S P' f f'; \<lbrace>P\<rbrace> f \<lbrace>\<lambda>_. Q\<rbrace> \<rbrakk>
-   \<Longrightarrow> \<lbrace>ex_abs (P and S) and P'\<rbrace> f' \<lbrace>\<lambda>_. ex_abs Q\<rbrace>"
-  by (fastforce simp: corres_underlying_def valid_def ex_abs_def)
 
 lemmas schedaction_related = sched_act_rct_related
 
@@ -239,11 +232,11 @@ locale ADT_IF_Refine =
        (invs' and (\<lambda>s. ksSchedulerAction s = ResumeCurrentThread) and ct_running')
        (do_user_op_if f tc) (doUserOp_if f tc)"
   and dmo_getActiveIRQ_corres:
-    "corres (=) \<top> \<top> (do_machine_op (getActiveIRQ in_kernel)) (doMachineOp (getActiveIRQ in_kernel))"
+    "corres (=) \<top> \<top> (do_machine_op getActiveIRQ) (doMachineOp getActiveIRQ)"
   and dmo'_getActiveIRQ_wp:
     "\<lbrace>\<lambda>s. P (irq_at (irq_state (ksMachineState s) + 1) (irq_masks (ksMachineState s)))
             (s\<lparr>ksMachineState := (ksMachineState s\<lparr>irq_state := irq_state (ksMachineState s) + 1\<rparr>)\<rparr>)\<rbrace>
-     doMachineOp (getActiveIRQ False)
+     doMachineOp getActiveIRQ
      \<lbrace>P\<rbrace>"
   and handlePreemption_arch_extras[wp]:
     "handlePreemption_if tc \<lbrace>arch_extras\<rbrace>"
@@ -313,6 +306,35 @@ lemma kernelEntry_ex_abs[wp]:
   apply (frule (1) valid_domain_list_from_invs')
   by (fastforce simp: ct_running_related ct_idle_related schedaction_related
                       active_from_running' active_from_running schact_is_rct_def)
+
+lemma kernelEntry_if_preempted_ex_abs:
+  "\<lbrace>invs' and (\<lambda>s. e \<noteq> Interrupt \<longrightarrow> ct_running' s) and (ct_running' or ct_idle')
+          and arch_extras
+          and (\<lambda>s. ksSchedulerAction s = ResumeCurrentThread)
+          and (\<lambda>s. 0 < ksDomainTime s)
+          and ex_abs (einvs and no_domain_caps)\<rbrace>
+   kernelEntry_if e tc
+   \<lbrace>\<lambda>rv s. fst rv \<noteq> Inr () \<longrightarrow>
+            ex_abs (einvs and no_domain_caps and scheduler_act_sane and ct_not_queued) s\<rbrace>"
+  apply (rule hoare_strengthen_post)
+   apply (rule hoare_pre)
+    apply (rule_tac Q="\<lambda>rv s. einvs s \<and> no_domain_caps s \<and>
+                              (fst rv = Inl () \<longrightarrow> scheduler_act_sane s \<and> ct_not_queued s)"
+                and Q'="\<lambda>rv s. einvs s \<and> no_domain_caps s \<and>
+                               (fst rv \<noteq> Inr () \<longrightarrow> scheduler_act_sane s \<and> ct_not_queued s)"
+                 in corres_ex_abs_lift_rv[OF kernel_entry_if_corres])
+     apply (wp kernel_entry_if_invs kernel_entry_if_valid_sched kernel_entry_if_preempted_sched)
+    apply (fastforce simp: prod_lift_def)
+   apply (clarsimp simp: ex_abs_def)
+   apply (rename_tac s')
+   apply (rule_tac x=s' in exI)
+   apply (clarsimp simp: domain_time_rel_eq)
+   apply (frule (1) valid_domain_list_from_invs')
+   apply (fastforce simp: ct_running_related ct_idle_related schedaction_related
+                          active_from_running' active_from_running schact_is_rct_def)
+  apply (clarsimp simp: ex_abs_def)
+  apply blast
+  done
 
 lemma doUserOp_if_ct_in_state[wp]:
   "doUserOp_if f tc \<lbrace>ct_in_state' st\<rbrace>"
@@ -390,7 +412,8 @@ lemma handle_preemption_if_corres:
   done
 
 lemma handlePreemption_ex_abs[wp]:
-  "\<lbrace>invs' and sch_act_sane and ex_abs (einvs and no_domain_caps) and
+  "\<lbrace>invs' and sch_act_sane and
+    ex_abs (einvs and no_domain_caps and scheduler_act_sane and ct_not_queued) and
     (\<lambda>s. 0 < ksDomainTime s)\<rbrace>
    handlePreemption_if tc
    \<lbrace>\<lambda>_. ex_abs (einvs and no_domain_caps)\<rbrace>"
@@ -731,7 +754,9 @@ definition full_invs_if' where
                           ksSchedulerAction (internal_state_if s) = ResumeCurrentThread
           | InIdleMode \<Rightarrow> ct_idle' (internal_state_if s) \<and>
                           ksSchedulerAction (internal_state_if s) = ResumeCurrentThread
-          | KernelPreempted \<Rightarrow> sch_act_sane (internal_state_if s)
+          | KernelPreempted \<Rightarrow> sch_act_sane (internal_state_if s) \<and>
+                              ex_abs (einvs and no_domain_caps and scheduler_act_sane
+                                            and ct_not_queued) (internal_state_if s)
           | _ \<Rightarrow> True)}"
 
 defs step_restrict_def:
@@ -771,11 +796,17 @@ lemma abstract_invs:
           apply (clarsimp simp: active_from_running)
          apply (wp do_user_op_if_invs kernel_entry_if_invs kernel_entry_if_valid_sched; clarsimp)
         (* KernelEntry \<rightarrow> KernelPreempted *)
-        apply (rule preserves_Int1, rule preserves_lifts, simp add: full_invs_if_def)
+        apply (rule preserves_lift_preempted, simp add: full_invs_if_def)
+        apply (rule_tac Q'="\<lambda>rv s'. invs s' \<and> valid_list s' \<and> valid_sched s' \<and> no_domain_caps s' \<and>
+                                   0 < domain_time s' \<and> valid_domain_list s' \<and>
+                                   (fst rv = Inl () \<longrightarrow> scheduler_act_sane s' \<and> ct_not_queued s')"
+                     in hoare_post_imp)
+         apply clarsimp
         subgoal by (wpsimp wp: kernel_entry_if_invs kernel_entry_if_valid_sched
                                kernel_entry_if_valid_domain_list
-                               kernel_entry_if_noIRQ_domain_time_inv;
-                    clarsimp simp: active_from_running)
+                               kernel_entry_if_noIRQ_domain_time_inv
+                               kernel_entry_if_preempted_sched;
+                    clarsimp simp: active_from_running schact_is_rct_def)
        (* KernelEntry \<rightarrow> KernelSchedule (e = Interrupt) *)
        apply (rule preserves_lifts, simp add: full_invs_if_def)
        apply (case_tac "e = Interrupt")
@@ -887,7 +918,9 @@ lemma haskell_invs:
         apply (rule preserves_lift_preempted)
         apply (simp add: full_invs_if'_def imp_conjR)
         apply (wp hoare_drop_imp kernelEntry_if_valid_domain_time)
-         apply (rule kernelEntry_if_preempted_sch_act_sane)
+         apply (rule hoare_vcg_conj_lift)
+          apply (rule kernelEntry_if_preempted_sch_act_sane)
+         apply (rule kernelEntry_if_preempted_ex_abs)
         apply clarsimp
      subgoal for e
        apply (rule preserves_lifts, simp add: full_invs_if'_def)
@@ -1265,6 +1298,11 @@ lemma haskell_to_abs:
           apply (frule valid_device_abs_state_eq[OF invs_machine_state])
           apply (case_tac ba; clarsimp simp: domain_time_rel_eq valid_domain_list_from_invs')
               apply (fastforce simp: active_from_running ct_running_related ct_idle_related schedaction_related)+
+            apply (clarsimp simp: ex_abs_def)
+            apply (rename_tac s' s)
+            apply (frule_tac s=s in absKState_correct[rotated 2], simp, simp)
+            apply (frule_tac s=s in valid_device_abs_state_eq[OF invs_machine_state])
+            apply (simp add: sched_act_cnt_related)
            apply (simp add: sched_act_cnt_related)
           apply (fastforce simp: active_from_running ct_running_related ct_idle_related schedaction_related)+
          apply (simp add: check_active_irq_A_if_def checkActiveIRQ_H_if_def)

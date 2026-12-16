@@ -166,20 +166,18 @@ assumes getFAR_ccorres:
            (Call getFAR_'proc)"
 
 assumes getActiveIRQ_ccorres:
-"\<And>in_kernel.
-  ccorres (\<lambda>(a::irq option) c::32 word.
-       case a of None \<Rightarrow> c = irqInvalid
-       | Some x \<Rightarrow> c = ucast x)
-       ret__unsigned_long_'
-       \<top> UNIV hs
-   (doMachineOp (getActiveIRQ in_kernel)) (Call getActiveIRQ_'proc)"
+  "ccorres (\<lambda>(a::irq option) c::32 word.
+        case a of None \<Rightarrow> c = irqInvalid
+        | Some x \<Rightarrow> c = ucast x)
+        ret__unsigned_long_'
+        \<top> UNIV hs
+        (doMachineOp getActiveIRQ) (Call getActiveIRQ_'proc)"
 
 (* This is not very correct, however our current implementation of Hardware in haskell is stateless *)
 assumes isIRQPending_ccorres:
-  "\<And>in_kernel.
-     ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
-        \<top> UNIV []
-        (doMachineOp (getActiveIRQ in_kernel)) (Call isIRQPending_'proc)"
+  "ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
+      \<top> UNIV []
+      (doMachineOp getActiveIRQ) (Call isIRQPending_'proc)"
 
 assumes armv_contextSwitch_HWASID_ccorres:
   "ccorres dc xfdc \<top> (UNIV \<inter> {s. cap_pd_' s = pde_Ptr pd} \<inter> {s. hw_asid_' s = hwasid}) []

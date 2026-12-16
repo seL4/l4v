@@ -495,7 +495,7 @@ context DetSchedDomainTime_AI_2 begin
 
 lemma maybe_handle_interrupt_valid_domain_time:
   "\<lbrace>\<lambda>s. 0 < domain_time s \<rbrace>
-   maybe_handle_interrupt in_kernel :: (unit, det_ext) s_monad
+   maybe_handle_interrupt :: (unit, det_ext) s_monad
    \<lbrace>\<lambda>_ s. domain_time s = 0 \<longrightarrow> scheduler_action s = choose_new_thread\<rbrace>"
   unfolding maybe_handle_interrupt_def
   apply (wpsimp wp: handle_interrupt_valid_domain_time)
@@ -514,7 +514,7 @@ lemma call_kernel_domain_time_inv_det_ext:
   (* now non-interrupt case *)
   apply (wpsimp wp: schedule_domain_time_left without_preemption_wp
                     maybe_handle_interrupt_valid_domain_time handle_event_domain_time_valid
-                    valid_domain_list_lift[where f="maybe_handle_interrupt in_kernel" for in_kernel])
+                    valid_domain_list_lift[where f=maybe_handle_interrupt])
   done
 
 end

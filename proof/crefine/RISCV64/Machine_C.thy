@@ -48,13 +48,12 @@ assumes maskInterrupt_ccorres:
            (Call maskInterrupt_'proc)"
 
 assumes getActiveIRQ_ccorres:
-"\<And>in_kernel.
-   ccorres (\<lambda>(a::irq option) c::64 word.
+  "ccorres (\<lambda>(a::irq option) c::64 word.
      case a of None \<Rightarrow> c = ucast irqInvalid
      | Some (x::irq) \<Rightarrow> c = ucast x \<and> c \<noteq> ucast irqInvalid)
      ret__unsigned_long_'
      \<top> UNIV hs
- (doMachineOp (getActiveIRQ in_kernel)) (Call getActiveIRQ_'proc)"
+     (doMachineOp getActiveIRQ) (Call getActiveIRQ_'proc)"
 
 assumes ackInterrupt_ccorres:
   "ccorres dc xfdc \<top> UNIV hs
@@ -78,10 +77,9 @@ assumes resetTimer_ccorres:
 
 (* This is not very correct, however our current implementation of Hardware in haskell is stateless *)
 assumes isIRQPending_ccorres:
-  "\<And>in_kernel.
-     ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
-      \<top> UNIV []
-      (doMachineOp (getActiveIRQ in_kernel)) (Call isIRQPending_'proc)"
+  "ccorres (\<lambda>rv rv'. rv' = from_bool (rv \<noteq> None)) ret__unsigned_long_'
+    \<top> UNIV []
+    (doMachineOp getActiveIRQ) (Call isIRQPending_'proc)"
 
 assumes getActiveIRQ_Normal:
   "\<Gamma> \<turnstile> \<langle>Call getActiveIRQ_'proc, Normal s\<rangle> \<Rightarrow> s' \<Longrightarrow> isNormal s'"

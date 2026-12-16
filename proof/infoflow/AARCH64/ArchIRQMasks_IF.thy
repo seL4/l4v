@@ -82,13 +82,13 @@ lemma arch_invoke_irq_control_irq_masks[Arch_assms]:
   by (cases invok) (auto simp: arch_irq_control_inv_valid_def domain_sep_inv_def valid_def)
 
 lemma dmo_getActiveIRQ_irq_masks[Arch_assms, wp]:
-  "do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
+  "do_machine_op getActiveIRQ \<lbrace>\<lambda>s. P (irq_masks_of_state s)\<rbrace>"
   apply (rule hoare_pre, rule dmo_wp)
   apply (simp add: getActiveIRQ_def | wp | simp add: no_irq_def | clarsimp)+
   done
 
 lemma dmo_getActiveIRQ_return_axiom[Arch_assms, wp]:
-  "\<lbrace>\<top>\<rbrace> do_machine_op (getActiveIRQ in_kernel) \<lbrace>\<lambda>rv s. (\<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ)\<rbrace>"
+  "\<lbrace>\<top>\<rbrace> do_machine_op getActiveIRQ \<lbrace>\<lambda>rv s. (\<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ)\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply (rule hoare_pre, rule dmo_wp)
    apply (insert irq_oracle_max_irq)

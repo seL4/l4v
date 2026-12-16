@@ -197,8 +197,8 @@ The following functions define the ARM-specific interface between the kernel and
 > storeWordVM :: PPtr Word -> Word -> MachineMonad ()
 > storeWordVM ptr val = storeWord ptr val
 
-> getActiveIRQ :: Bool -> MachineMonad (Maybe IRQ)
-> getActiveIRQ _ = do
+> getActiveIRQ :: MachineMonad (Maybe IRQ)
+> getActiveIRQ = do
 >     cbptr <- ask
 >     liftIO $ Platform.getActiveIRQ cbptr
 

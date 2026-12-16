@@ -17,7 +17,7 @@ context Arch begin arch_global_naming
 clear_named_theorems Arch_assms (* accumulate assumptions for Machine_R locale *)
 
 lemma dmo_getirq_inv[Arch_assms, wp]:
-  "irq_state_independent_H P \<Longrightarrow> \<lbrace>P\<rbrace> doMachineOp (getActiveIRQ in_kernel) \<lbrace>\<lambda>rv. P\<rbrace>"
+  "irq_state_independent_H P \<Longrightarrow> \<lbrace>P\<rbrace> doMachineOp getActiveIRQ \<lbrace>\<lambda>rv. P\<rbrace>"
   apply (simp add: getActiveIRQ_def doMachineOp_def split_def exec_gets
                    select_f_select[simplified liftM_def]
                    select_modify_comm gets_machine_state_modify)
@@ -26,7 +26,7 @@ lemma dmo_getirq_inv[Arch_assms, wp]:
   done
 
 lemma getActiveIRQ_masked:
-  "\<lbrace>\<lambda>s. valid_irq_masks' table (irq_masks s)\<rbrace> getActiveIRQ in_kernel
+  "\<lbrace>\<lambda>s. valid_irq_masks' table (irq_masks s)\<rbrace> getActiveIRQ
   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> table irq \<noteq> IRQInactive\<rbrace>"
   apply (simp add: getActiveIRQ_def)
   apply wp
@@ -59,21 +59,14 @@ lemma setIRQState_irq_states'[Arch_assms, wp]:
   done
 
 lemma getActiveIRQ_le_maxIRQ:
-  "\<lbrace>irqs_masked' and valid_irq_states'\<rbrace> doMachineOp (getActiveIRQ in_kernel) \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
+  "\<lbrace>irqs_masked' and valid_irq_states'\<rbrace>
+   doMachineOp getActiveIRQ
+   \<lbrace>\<lambda>rv s. \<forall>x. rv = Some x \<longrightarrow> x \<le> maxIRQ\<rbrace>"
   apply (simp add: doMachineOp_def split_def)
   apply wp
   apply (clarsimp simp: maxIRQ_def)
   apply (drule use_valid, rule getActiveIRQ_le_maxIRQ')
    apply (simp add: irqs_masked'_def valid_irq_states'_def maxIRQ_def)+
-  done
-
-lemma doMachineOp_getActiveIRQ_non_kernel[Arch_assms, wp]:
-  "\<lbrace>\<top>\<rbrace> doMachineOp (getActiveIRQ True)
-   \<lbrace>\<lambda>rv s. \<forall>irq. rv = Some irq \<longrightarrow> irq \<in> non_kernel_IRQs \<longrightarrow> P irq s\<rbrace>"
-  unfolding doMachineOp_def
-  apply wpsimp
-  apply (drule use_valid, rule getActiveIRQ_neq_non_kernel, rule TrueI)
-  apply clarsimp
   done
 
 lemma frameRegisters_def'[Arch_assms]:
