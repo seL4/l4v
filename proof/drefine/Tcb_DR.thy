@@ -620,38 +620,35 @@ lemma update_ipc_buffer_valid_objs:
   done
 
 lemma dcorres_tcb_empty_slot:
-  "(thread,idx) = (transform_cslot_ptr slot)
-  \<Longrightarrow> dcorres (dc \<oplus> dc) (\<lambda>_. True)
-  (cte_wp_at (\<lambda>_. True) slot and invs and emptyable slot and not_idle_thread (fst slot) and valid_pdpt_objs)
-  (tcb_empty_thread_slot thread idx) (cap_delete slot)"
-  apply (simp add:liftE_bindE tcb_empty_thread_slot_def)
-  apply (simp add:opt_cap_def gets_the_def assert_opt_def gets_def bind_assoc split_def)
+  "(thread, idx) = transform_cslot_ptr slot \<Longrightarrow>
+   dcorres (dc \<oplus> dc) \<top>
+     (cte_wp_at \<top> slot and invs and emptyable slot and
+      not_idle_thread (fst slot) and valid_pdpt_objs)
+     (tcb_empty_thread_slot thread idx) (cap_delete slot)"
+  apply (simp add: liftE_bindE tcb_empty_thread_slot_def)
+  apply (simp add: opt_cap_def gets_the_def assert_opt_def gets_def bind_assoc split_def)
   apply (rule dcorres_absorb_get_l)
-  apply (clarsimp simp add:cte_at_into_opt_cap)
+  apply (clarsimp simp add: cte_at_into_opt_cap)
   apply (erule impE)
-   apply (clarsimp simp: not_idle_thread_def dest!:invs_valid_idle)
-  apply (simp add:opt_cap_def whenE_def split_def)
+   apply (clarsimp simp: not_idle_thread_def)
+  apply (simp add: opt_cap_def whenE_def split_def)
   apply (intro conjI impI)
-   apply (case_tac slot,clarsimp)
+   apply (case_tac slot, clarsimp)
    apply (rule corres_guard_imp)
      apply (rule delete_cap_corres')
     apply simp
-   apply (clarsimp simp:cte_wp_at_caps_of_state)
-  apply (simp add:cap_delete_def)
+   apply (clarsimp simp: cte_wp_at_caps_of_state)
+  apply (simp add: cap_delete_def)
   apply (subst rec_del_simps_ext)
-  apply (subst rec_del_simps_ext)
-  apply (clarsimp simp:bindE_assoc)
+  apply simp
   apply (subst liftE_bindE)
   apply (rule corres_guard_imp[OF corres_symb_exec_r])
-       apply (rule_tac F = "x = cap.NullCap" in corres_gen_asm2)
-       apply (simp add:bindE_assoc when_def)
-       apply (simp add:IpcCancel_A.empty_slot_def returnOk_liftE)
-       apply (rule corres_symb_exec_r)
-          apply (rule_tac F = "cap = cap.NullCap" in corres_gen_asm2)
-          apply (rule corres_trivial)
-          apply simp
-         apply (simp | wp get_cap_wp)+
-  apply (clarsimp simp:cte_wp_at_caps_of_state)
+       apply (rename_tac cap')
+       apply (rule_tac F="cap' = cap.NullCap" in corres_gen_asm2)
+       apply (rule corres_trivial)
+       apply (simp add: returnOk_def)
+      apply (wpsimp wp: get_cap_wp)+
+  apply (clarsimp simp: cte_wp_at_caps_of_state)
   done
 
 lemma dcorres_tcb_update_ipc_buffer:
