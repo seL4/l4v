@@ -34,7 +34,7 @@ where
   p s"
 by auto
 
-#INCLUDE_HASKELL SEL4/Object/CNode.lhs bodies_only NOT finaliseSlot cteRevoke \
+#INCLUDE_HASKELL SEL4/Object/CNode.lhs bodies_only NOT cteDelete cteRevoke \
   cteDeleteOne noReplyCapsFor archMDBAssertions
 
 end
