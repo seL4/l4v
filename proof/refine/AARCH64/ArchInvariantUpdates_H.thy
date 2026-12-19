@@ -19,17 +19,12 @@ lemma valid_arch_state'_vmid_next_update[simp]:
 
 lemma invs'_armKSNextVMID_update[simp]:
   "invs' (s\<lparr>ksArchState := armKSNextVMID_update f s'\<rparr>) = invs' (s\<lparr>ksArchState := s'\<rparr>)"
-  by (simp add: invs'_def valid_state'_def valid_global_refs'_def global_refs'_def table_refs'_def
-                valid_machine_state'_def valid_arch_state'_def cong: option.case_cong)
-
-lemma invs_no_cicd'_armKSNextVMID_update[simp]:
-  "invs_no_cicd' (s\<lparr>ksArchState := armKSNextVMID_update f s'\<rparr>) = invs_no_cicd' (s\<lparr>ksArchState := s'\<rparr>)"
-  by (simp add: invs_no_cicd'_def valid_state'_def valid_global_refs'_def global_refs'_def table_refs'_def
+  by (simp add: invs'_def valid_global_refs'_def global_refs'_def table_refs'_def
                 valid_machine_state'_def valid_arch_state'_def cong: option.case_cong)
 
 lemma invs'_gsTypes_update:
   "ksA' = ksArchState s \<Longrightarrow> invs' (s \<lparr>ksArchState := gsPTTypes_update f ksA'\<rparr>) = invs' s"
-  by (simp add: invs'_def valid_state'_def valid_global_refs'_def global_refs'_def
+  by (simp add: invs'_def valid_global_refs'_def global_refs'_def
                 valid_machine_state'_def valid_arch_state'_def
            cong: option.case_cong)
 

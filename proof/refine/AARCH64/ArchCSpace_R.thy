@@ -137,10 +137,6 @@ crunch cteInsert
   for valid_arch_state'[Arch_assms, wp]: valid_arch_state'
   (wp: crunch_wps)
 
-lemma acapClass_not_Reply[Arch_assms]:
-  "acapClass acap \<noteq> ReplyClass t"
-  by (cases acap; simp)
-
 lemma isArchMDBParentOf_non_arch[Arch_assms]:
   "\<not>isArchObjectCap cap \<Longrightarrow> isArchMDBParentOf cap cap' b"
   "\<not>isArchObjectCap cap' \<Longrightarrow> isArchMDBParentOf cap cap' b"
@@ -375,43 +371,13 @@ lemma arch_deriveCap_untyped_derived[Arch_assms, wp]:
 
 declare azobj_refs'_only_vcpu[simp]
 
-lemma setupReplyMaster_global_refs[wp]:
-  "\<lbrace>\<lambda>s. valid_global_refs' s \<and> thread \<notin> global_refs' s \<and> tcb_at' thread s
-      \<and> ex_nonz_cap_to' thread s \<and> valid_objs' s\<rbrace>
-    setupReplyMaster thread
-   \<lbrace>\<lambda>rv. valid_global_refs'\<rbrace>"
-  apply (simp add: setupReplyMaster_def locateSlot_conv)
-  apply (wp getCTE_wp')
-  apply (clarsimp simp: capRange_def cte_wp_at_ctes_of objBits_simps)
-  apply (clarsimp simp: ex_nonz_cap_to'_def cte_wp_at_ctes_of)
-  apply (rename_tac "prev_cte")
-  apply (case_tac prev_cte, simp)
-  apply (frule(1) ctes_of_valid_cap')
-  apply (drule(1) valid_global_refsD_with_objSize)+
-  apply (clarsimp simp: valid_cap'_def objBits_simps' vcpuBits_def obj_at'_def
-                 split: capability.split_asm)
-  done
-
-lemma setupReplyMaster_valid_pspace':
-  "\<lbrace>valid_pspace' and tcb_at' t\<rbrace>
-   setupReplyMaster t
-   \<lbrace>\<lambda>rv. valid_pspace'\<rbrace>"
-  apply (simp add: valid_pspace'_def)
-  apply (wp setupReplyMaster_valid_mdb)
-   apply (simp_all add: valid_pspace'_def)
-  done
-
-crunch setupReplyMaster
-  for valid_arch'[wp]: "valid_arch_state'"
-  (wp: crunch_wps simp: crunch_simps)
-
 lemma ex_nonz_tcb_cte_caps'[Arch_assms]:
   "\<lbrakk>ex_nonz_cap_to' t s; tcb_at' t s; valid_objs' s; sl \<in> dom tcb_cte_cases\<rbrakk> \<Longrightarrow>
    ex_cte_cap_to' (t + sl) s"
   apply (clarsimp simp: ex_nonz_cap_to'_def ex_cte_cap_to'_def cte_wp_at_ctes_of)
   apply (subgoal_tac "s \<turnstile>' cteCap cte")
    apply (rule_tac x=cref in exI, rule_tac x=cte in exI)
-   apply (clarsimp simp: valid_cap'_def obj_at'_def dom_def AARCH64.typ_at_to_obj_at_arches
+   apply (clarsimp simp: valid_cap'_def obj_at'_def dom_def AARCH64.typ_at_to_obj_at_arches ko_wp_at'_def
                   split: cte.split_asm capability.split_asm)
   apply (case_tac cte)
   apply (clarsimp simp: ctes_of_valid_cap')
@@ -430,21 +396,6 @@ lemma ex_nonz_cap_not_global':
                   split: cte.split_asm capability.split_asm)
   apply (case_tac cte)
   apply (clarsimp simp: ctes_of_valid_cap')
-  done
-
-lemma setupReplyMaster_invs'[Arch_assms, wp]:
-  "\<lbrace>invs' and tcb_at' t and ex_nonz_cap_to' t\<rbrace>
-   setupReplyMaster t
-   \<lbrace>\<lambda>rv. invs'\<rbrace>"
-  apply (simp add: invs'_def valid_state'_def)
-   apply (wpsimp wp: setupReplyMaster_valid_pspace' sch_act_wf_lift tcb_in_cur_domain'_lift
-                     ct_idle_or_in_cur_domain'_lift
-                     valid_queues_lift cur_tcb_lift hoare_vcg_disj_lift sym_heap_sched_pointers_lift
-                     valid_bitmaps_lift valid_irq_node_lift valid_dom_schedule'_lift
-          | rule refl)+
-  apply (clarsimp simp: ex_nonz_tcb_cte_caps' valid_pspace'_def
-                        gen_objBits_simps tcbReplySlot_def
-                        ex_nonz_cap_not_global' dom_def)
   done
 
 lemma arch_update_setCTE_mdb[Arch_assms]:
@@ -566,8 +517,6 @@ lemma arch_update_setCTE_mdb[Arch_assms]:
    apply (clarsimp simp: is_arch_update'_def isCap_simps)
   apply (rule conjI)
    apply clarsimp
-  apply (simp add: reply_masters_rvk_fb_def)
-  apply (erule ball_ran_fun_updI)
   apply (clarsimp simp add: is_arch_update'_def isCap_simps)
   done
 

@@ -229,7 +229,7 @@ definition endpoint_bits :: nat where
   "endpoint_bits \<equiv> 4"
 
 definition ntfn_bits :: nat where
-  "ntfn_bits \<equiv> 5"
+  "ntfn_bits \<equiv> 6"
 
 definition reply_bits :: nat where
   "reply_bits \<equiv> 5"
