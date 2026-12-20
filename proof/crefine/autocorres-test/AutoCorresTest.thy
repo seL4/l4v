@@ -383,13 +383,13 @@ thm kernel_all_substitute.cap_get_capType'_def
 autocorres
   [
    skip_heap_abs, skip_word_abs, ts_rules = nondet, (* for compatibility *)
-   scope = cteDelete finaliseSlot reduceZombie,
+   scope = cteDelete reduceZombie,
    scope_depth = 0,
    c_locale = kernel_all_substitute
   ] "../c/build/$L4V_ARCH/kernel_all.c_pp"
 
 context kernel_m begin
-thm cteDelete'.simps finaliseSlot'.simps reduceZombie'.simps
+thm cteDelete'.simps reduceZombie'.simps
 end
 
 text \<open>Test call to recursive function group\<close>
