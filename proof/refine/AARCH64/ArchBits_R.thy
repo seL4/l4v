@@ -27,13 +27,6 @@ lemma atcbContext_set_set[Arch_assms, simp]:
   "atcbContextSet x (atcbContextSet y atcb) = atcbContextSet x atcb"
   by (cases atcb, simp add: atcbContextSet_def)
 
-lemma objBitsKO_less_word_bits[Arch_assms]:
-  "objBitsKO ko < word_bits"
-  unfolding objBits_def
-  by (case_tac ko;
-      simp add: pageBits_def pteBits_def vcpuBits_def objBits_simps' word_bits_def
-         split: arch_kernel_object.split)
-
 lemma objBitsKO_neq_0[Arch_assms]:
   "objBitsKO ko \<noteq> 0"
   unfolding objBits_def
@@ -58,6 +51,10 @@ lemmas isCap_simps = gen_isCap_simps arch_isCap_simps isArchSGISignalCap_def isA
 lemma pageBits_le_maxUntypedSizeBits[Arch_assms, simp]:
   "pageBits \<le> maxUntypedSizeBits"
   by (simp add: pageBits_def maxUntypedSizeBits_def)
+
+lemma maxUntypedSizeBits_less_word_bits[Arch_assms]:
+  "maxUntypedSizeBits < word_bits"
+  by (simp add: maxUntypedSizeBits_def word_bits_def)
 
 text \<open>Miscellaneous facts about low level constructs\<close>
 

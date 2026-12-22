@@ -137,20 +137,22 @@ lemma obj_size_relation:
 lemma same_region_as_relation[Arch_assms]:
   "\<lbrakk> cap_relation c d; cap_relation c' d' \<rbrakk> \<Longrightarrow> same_region_as c c' = sameRegionAs d d'"
   apply (cases c)
-             apply clarsimp
-            apply (clarsimp simp: global.sameRegionAs_def isCap_simps Let_def is_physical_relation)
-            apply (auto simp: obj_ref_of_relation obj_size_relation cong: conj_cong)[1]
+               apply clarsimp
+              apply (clarsimp simp: global.sameRegionAs_def isCap_simps Let_def is_physical_relation)
+              apply (auto simp: obj_ref_of_relation obj_size_relation cong: conj_cong)[1]
+             apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
+            apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
            apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
-          apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
+          apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def bits_of_def)[1]
          apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
-        apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def bits_of_def)[1]
+        apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
        apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
       apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
      apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def is_irq_control_descendant_def
                                  arch_cap.is_SGISignalCap_def isIRQControlCapDescendant_ex
                                  acap_relation_SGISignalCap)[1]
-    apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
-   apply (cases c', auto simp: global.sameRegionAs_def isCap_simps Let_def)[1]
+    apply (cases c', auto simp: global.sameRegionAs_def isCap_simps)[1]
+   apply (cases c', auto simp: global.sameRegionAs_def isCap_simps)[1]
   apply simp
   apply (cases c')
              apply (clarsimp simp: same_arch_region_as_relation |
@@ -228,7 +230,7 @@ proof -
   apply (cases c)
             apply (simp_all add: simps)[5]
        defer
-       apply (simp_all add: simps)[4]
+       apply (simp_all add: simps)[6]
    apply (clarsimp simp: simps the_arch_cap_def)
    apply (rename_tac arch_cap)
    apply (case_tac arch_cap; simp add: simps arch_update_cap_data_def
@@ -309,19 +311,6 @@ lemma cap_asid_base_mask'[Arch_assms, simp]:
          simp_all add: AARCH64_H.maskCapRights_def isCap_simps Let_def)
   done
 
-lemma tcb_cases_related2:
-  "tcb_cte_cases (v - x) = Some (getF, setF) \<Longrightarrow>
-   \<exists>getF' setF' restr. tcb_cap_cases (tcb_cnode_index (unat ((v - x) >> cte_level_bits))) = Some (getF', setF', restr)
-          \<and> cte_map (x, tcb_cnode_index (unat ((v - x) >> cte_level_bits))) = v
-          \<and> (\<forall>tcb tcb'. tcb_relation tcb tcb' \<longrightarrow> cap_relation (getF' tcb) (cteCap (getF tcb')))
-          \<and> (\<forall>tcb tcb' cap cte. tcb_relation tcb tcb' \<longrightarrow> cap_relation cap (cteCap cte)
-                        \<longrightarrow> tcb_relation (setF' (\<lambda>x. cap) tcb) (setF (\<lambda>x. cte) tcb'))"
-  apply (clarsimp simp: tcb_cte_cases_def tcb_relation_def cte_level_bits_def cteSizeBits_def
-                        tcb_cap_cases_simps[simplified]
-                 split: if_split_asm)
-  apply (simp_all add: tcb_cnode_index_def cte_level_bits_def cte_map_def field_simps to_bl_1)
-  done
-
 lemma cte_map_pulls_tcb_to_abstract:
   "\<lbrakk> y = cte_map z; pspace_relation (kheap s) (ksPSpace s');
      ksPSpace s' x = Some (KOTCB tcb);
@@ -331,7 +320,7 @@ lemma cte_map_pulls_tcb_to_abstract:
                   \<and> (z = (x, tcb_cnode_index (unat ((y - x) >> cte_level_bits))))"
   apply (rule pspace_dom_relatedE, assumption+)
   apply (erule(1) obj_relation_cutsE;
-         clarsimp simp: other_obj_relation_def other_aobj_relation_def
+         clarsimp simp: other_aobj_relation_def
                   split: Structures_A.kernel_object.split_asm
                          AARCH64_A.arch_kernel_obj.split_asm if_split_asm)
   apply (drule tcb_cases_related2)
@@ -425,9 +414,7 @@ proof -
      apply (rule obj_relation_cutsE, assumption+, simp_all split: if_split_asm)[1]
      apply (clarsimp simp: cte_relation_def rel)
     apply (rule obj_relation_cutsE, assumption+, simp_all add: s'')
-     apply (clarsimp simp: cte_relation_def)
-    apply (clarsimp simp: is_other_obj_relation_type other_obj_relation_def
-                   split: Structures_A.kernel_object.split_asm)
+    apply (clarsimp simp: cte_relation_def)
     done
 qed
 
@@ -451,14 +438,14 @@ lemma set_cap_not_quite_corres_prequel[Arch_assms]:
    apply (frule tcb_cases_related2)
    apply (clarsimp simp: set_cap_def2 split_def bind_def get_object_def
                          simpler_gets_def assert_def fail_def return_def
-                         set_object_def get_def put_def)
+                         set_object_def get_def put_def gets_the_def)
    apply (erule(2) pspace_relation_update_tcbs)
    apply (simp add: c)
   apply clarsimp
   apply (frule(5) cte_map_pulls_cte_to_abstract[OF p])
   apply (clarsimp simp: set_cap_def split_def bind_def get_object_def
                         simpler_gets_def assert_def a_type_def fail_def return_def
-                        set_object_def get_def put_def domI)
+                        set_object_def get_def gets_the_def put_def domI)
   apply (erule(1) valid_objsE)
   apply (clarsimp simp: valid_obj_def valid_cs_def valid_cs_size_def exI)
   apply (rule conjI, clarsimp)
@@ -477,31 +464,6 @@ lemma set_cap_not_quite_corres_prequel[Arch_assms]:
     apply clarsimp
    apply (simp add: c)
   apply (simp add: wf_cs_insert)
-  done
-
-(* FIXME: move *)
-lemma pspace_relation_cte_wp_atI'[Arch_assms]:
-  "\<lbrakk> pspace_relation (kheap s) (ksPSpace s');
-     cte_wp_at' ((=) cte) x s'; valid_objs s \<rbrakk>
-   \<Longrightarrow> \<exists>c slot. cte_wp_at ((=) c) slot s \<and> cap_relation c (cteCap cte) \<and> x = cte_map slot"
-  apply (simp add: cte_wp_at_cases')
-  apply (elim disjE conjE exE)
-   apply (erule(1) pspace_dom_relatedE)
-   apply (erule(1) obj_relation_cutsE, simp_all split: if_split_asm)[1]
-   apply (intro exI, rule conjI[OF _ conjI [OF _ refl]])
-    apply (simp add: cte_wp_at_cases domI well_formed_cnode_invsI)
-   apply (simp split: if_split_asm)
-  apply (erule(1) pspace_dom_relatedE)
-  apply (erule(1) obj_relation_cutsE, simp_all split: if_split_asm)
-   apply (subgoal_tac "n = x - y", clarsimp)
-    apply (drule tcb_cases_related2, clarsimp)
-    apply (intro exI, rule conjI)
-     apply (erule(1) cte_wp_at_tcbI[where t="(a, b)" for a b, simplified])
-     apply fastforce
-    apply simp
-   apply clarsimp
-  apply (simp add: other_obj_relation_def
-            split: Structures_A.kernel_object.split_asm arch_kernel_obj.split_asm)
   done
 
 lemma same_region_as_final_matters[Arch_assms]:
@@ -834,9 +796,7 @@ lemma is_derived'_genD[Arch_assms]:
    \<not> isIRQControlCap cap' \<and>
    badge_derived' cap' cap \<and>
    (isUntypedCap cap \<longrightarrow> descendants_of' p m = {}) \<and>
-   (isReplyCap cap = isReplyCap cap') \<and>
-   (isReplyCap cap \<longrightarrow> capReplyMaster cap) \<and>
-   (isReplyCap cap' \<longrightarrow> \<not> capReplyMaster cap')"
+   (isReplyCap cap = isReplyCap cap')"
   by (simp add: AARCH64.is_derived'_def)
 
 lemma acap_relation_capBadge[Arch_assms]:
@@ -849,16 +809,20 @@ lemma obj_relation_cuts_in_obj_range[Arch_assms]:
    \<Longrightarrow> y \<in> obj_range x ko"
   apply (cases ko; simp)
    apply (clarsimp split: if_split_asm)
-   apply (subgoal_tac "cte_at (x, ya) s")
-    apply (drule(2) cte_at_cte_map_in_obj_bits)
-    apply (simp add: obj_range_def)
-   apply (fastforce intro: cte_wp_at_cteI)
+    apply (subgoal_tac "cte_at (x, ya) s")
+     apply (drule(2) cte_at_cte_map_in_obj_bits)
+     apply (simp add: obj_range_def)
+    apply (fastforce intro: cte_wp_at_cteI)
+   apply (prop_tac "y = x")
+    apply (meson old.prod.inject singletonD)
+   apply simp
+   apply (frule(1) pspace_alignedD)
   apply (frule(1) pspace_alignedD)
   apply (frule valid_obj_sizes, erule ranI)
   apply (rename_tac arch_kernel_obj)
   apply (case_tac arch_kernel_obj; simp)
    apply (clarsimp simp only: obj_range_def atLeastAtMost_iff
-                              obj_bits.simps arch_kobj_size.simps)
+                              obj_bits.simps arch_kobj_size.simps scBits_simps)
    apply (rule context_conjI)
     apply (erule is_aligned_no_wrap')
     apply (simp add: table_size_def)
@@ -931,8 +895,7 @@ lemma updateMDB_pspace_relation[Arch_assms]:
    apply (rule pspace_dom_relatedE, assumption+)
    apply (rule obj_relation_cutsE, assumption+;
           clarsimp split: Structures_A.kernel_object.split_asm
-                          AARCH64_A.arch_kernel_obj.split_asm if_split_asm
-                    simp: other_obj_relation_def)
+                          AARCH64_A.arch_kernel_obj.split_asm if_split_asm)
    apply (frule(1) tcb_cte_cases_aligned_helpers(1))
    apply (frule(1) tcb_cte_cases_aligned_helpers(2))
    apply (clarsimp simp del: diff_neg_mask)
@@ -983,18 +946,17 @@ lemma is_derived_eq[Arch_assms]:
   apply (cases "isIRQControlCap d'")
    apply (frule(1) master_cap_relation)
    apply (clarsimp simp: isCap_simps cap_master_cap_def
-                         is_zombie_def is_reply_cap_def is_master_reply_cap_def
+                         is_zombie_def is_reply_cap_def
                   split: cap_relation_split_asm arch_cap.split_asm)[1]
   apply (frule(1) master_cap_relation)
   apply (frule(1) cap_badge_relation)
   apply (frule cap_asid_cap_relation)
   apply (frule(1) capBadge_ordering_relation)
   apply (case_tac d)
-             apply (simp_all add: isCap_simps is_cap_simps cap_master_cap_def
-                                  capMasterCap_def
-                           split: cap_relation_split_asm arch_cap.split_asm)
-      apply fastforce
-     by (auto simp: up_ucast_inj_eq split:arch_cap.splits arch_capability.splits option.splits)
+               apply (simp_all add: isCap_simps is_cap_simps cap_master_cap_def
+                                    capMasterCap_def
+                             split: cap_relation_split_asm arch_cap.split_asm)
+        by (auto simp: up_ucast_inj_eq split:arch_cap.splits arch_capability.splits option.splits)
 
 lemma isMDBParentOf_eq_parent:
   "\<lbrakk> isMDBParentOf c cte;
